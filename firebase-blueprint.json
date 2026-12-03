@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with role-based access in the video production CMS",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique Firebase Auth User UID" },
+        "email": { "type": "string", "description": "User email address" },
+        "displayName": { "type": "string", "description": "Display name of the team member" },
+        "role": { "type": "string", "enum": ["ADMIN", "EDITOR", "PRODUCER"], "description": "RBAC user role" },
+        "createdAt": { "type": "string", "description": "ISO timestamp of registration" }
+      },
+      "required": ["id", "email", "role"]
+    },
+    "CategoryGroup": {
+      "title": "CategoryGroup",
+      "description": "Tier 0 top-level category group organizing main categories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique group ID (e.g. GRP-PERSON)" },
+        "name": { "type": "string", "description": "Group display name" },
+        "icon": { "type": "string", "description": "Group icon key" },
+        "color": { "type": "string", "description": "Tailwind color token" },
+        "description": { "type": "string" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "icon", "color"]
+    },
+    "CategoryTag": {
+      "title": "CategoryTag",
+      "description": "3-tier category tag hierarchy (Tier 1 Main vs Tier 2 Subcategory linked to Tier 0 CategoryGroup)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique tag identifier (e.g. TAG-0004)" },
+        "name": { "type": "string", "description": "Category or entity name" },
+        "groupType": { "type": "string", "enum": ["THEME", "PERSON", "ACTION", "GENERAL"] },
+        "groupId": { "type": "string", "description": "Parent Tier 0 CategoryGroup ID (e.g. GRP-PERSON)" },
+        "color": { "type": "string", "description": "Tailwind color token" },
+        "tier": { "type": "number", "description": "1 for Main Category, 2 for Subcategory" },
+        "parentId": { "type": "string", "description": "Parent category ID if Tier 2" },
+        "entityType": { "type": "string", "enum": ["PERSON", "ANIMAL", "TOPIC", "ACTION", "GENERAL"] },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "tier", "color"]
+    },
+    "RawSource": {
+      "title": "RawSource",
+      "description": "Long-form source livestream or video (SRC-XXXX) with 1:N split footage references",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique source identifier (e.g. SRC-0001)" },
+        "title": { "type": "string", "description": "Source livestream or video title" },
+        "originalUrl": { "type": "string", "description": "Original URL or Google Drive folder URL" },
+        "platform": { "type": "string", "enum": ["TIKTOK", "FACEBOOK", "YOUTUBE", "INSTAGRAM", "TWITCH", "OTHER"] },
+        "channelOrCreator": { "type": "string", "description": "Source channel or creator name" },
+        "totalDuration": { "type": "string", "description": "Duration in HH:MM:SS" },
+        "tags": { "type": "array", "description": "Array of assigned category tag IDs" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "splitFootageIds": { "type": "array", "description": "Array of FT-XXXX IDs cut from this source" }
+      },
+      "required": ["id", "title", "platform", "tags", "splitFootageIds"]
+    },
+    "Footage": {
+      "title": "Footage",
+      "description": "Individual video clip cut from live or standalone with usage history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique footage identifier" },
+        "title": { "type": "string", "description": "Clip highlight title" },
+        "durationSeconds": { "type": "number", "description": "Duration in seconds" },
+        "sourceLiveDate": { "type": "string" },
+        "sourceLiveTitle": { "type": "string" },
+        "tags": { "type": "array", "description": "Array of assigned category tag IDs" },
+        "primaryCategoryId": { "type": "string" },
+        "subcategoryIds": { "type": "array" },
+        "cooldownStatus": { "type": "string", "enum": ["NEW_UNTOUCHED", "READY_FRESH", "RECENT_COOLDOWN", "HIGH_VELOCITY"] },
+        "usageHistory": { "type": "array", "description": "History of episode usages" },
+        "totalUsageCount": { "type": "number" },
+        "usageLast90Days": { "type": "number" },
+        "daysSinceLastUsed": { "type": "number" },
+        "driveUrl": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "mascotNotes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "durationSeconds", "tags"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Master Episode combining 5 ranked footage slots",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique episode ID" },
+        "title": { "type": "string", "description": "Episode title" },
+        "sequenceNumber": { "type": "number" },
+        "categoryGroupId": { "type": "string", "description": "Tier 0 Category Group ID" },
+        "productionTarget": { "type": "string", "enum": ["MAIN_CATEGORY_VARIETY", "SINGLE_SUBCATEGORY_SPECIAL"] },
+        "targetSubcategoryId": { "type": "string" },
+        "mainCategoryTagId": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT_PLANNING", "IN_EDITING", "RENDER_READY", "PUBLISHED", "ARCHIVED"] },
+        "recipeUsed": { "type": "string" },
+        "targetDurationSeconds": { "type": "number" },
+        "rankings": { "type": "array", "description": "5 ranked slots from 1 to 5" },
+        "creatorId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "supabaseSyncInfo": { "type": "object", "description": "Kontent OS export receipt (recordId, syncedAt, channelId, status)" }
+      },
+      "required": ["id", "title", "productionTarget", "rankings", "status"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global Time-Decay Velocity and cooldown rules",
+      "type": "object",
+      "properties": {
+        "cooldownDays": { "type": "number" },
+        "maxUsagePer90Days": { "type": "number" },
+        "minAvgDaysBetweenUses": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["cooldownDays", "maxUsagePer90Days", "minAvgDaysBetweenUses"]
+    },
+    "DriveSyncRecord": {
+      "title": "DriveSyncRecord",
+      "description": "Folder-specific Google Drive sync record for server-side delta ingestion and audit history",
+      "type": "object",
+      "properties": {
+        "folderId": { "type": "string", "description": "Google Drive unique folder ID" },
+        "folderName": { "type": "string", "description": "Display name of the Google Drive folder" },
+        "lastSyncTimestamp": { "type": "string", "description": "ISO 8601 timestamp of the latest successful sync scan" },
+        "lastSyncVideoCount": { "type": "number", "description": "Number of new videos imported during the latest sync" },
+        "totalClipsInFolder": { "type": "number", "description": "Total cumulative clips ingested from this folder" },
+        "updatedAt": { "type": "string", "description": "ISO 8601 timestamp when this record was updated" },
+        "updatedBy": { "type": "string", "description": "User email or identifier who performed the sync" }
+      },
+      "required": ["folderId", "lastSyncTimestamp", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles and RBAC permissions"
+    },
+    "/category_groups/{groupId}": {
+      "schema": "CategoryGroup",
+      "description": "Global Tier 0 category groups"
+    },
+    "/categories/{categoryId}": {
+      "schema": "CategoryTag",
+      "description": "Global Tier 1 and Tier 2 category tags"
+    },
+    "/sources/{sourceId}": {
+      "schema": "RawSource",
+      "description": "Source livestreams and long-form videos (SRC-XXXX) for 1:N splitting"
+    },
+    "/footages/{footageId}": {
+      "schema": "Footage",
+      "description": "Footage archive with cooldown analytics"
+    },
+    "/episodes/{episodeId}": {
+      "schema": "Episode",
+      "description": "Top 5 Master Episodes and production pipeline"
+    },
+    "/system_settings/{settingId}": {
+      "schema": "SystemSettings",
+      "description": "Global cooldown policy settings"
+    },
+    "/drive_sync_records/{folderId}": {
+      "schema": "DriveSyncRecord",
+      "description": "Tracks folder delta sync timestamps and ingestion stats across sessions"
+    }
+  }
+}

@@ -1,0 +1,218 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { safeLocalStorageSet } from '../services/idbStorageService';
+
+export interface CmsSupabaseDbConfig {
+  url: string;
+  anonKey: string;
+  enabled: boolean;
+  updatedAt?: string;
+}
+
+const CMS_SUPABASE_DB_STORAGE_KEY = 'riangrueanglan_cms_supabase_db_config_v1';
+
+export const DEFAULT_CMS_SUPABASE_DB_CONFIG: CmsSupabaseDbConfig = {
+  url: (import.meta.env.VITE_CMS_SUPABASE_URL as string) || '',
+  anonKey: (import.meta.env.VITE_CMS_SUPABASE_ANON_KEY as string) || '',
+  enabled: true,
+};
+
+let cachedClient: SupabaseClient | null = null;
+let cachedClientKey = '';
+
+const configListeners = new Set<(config: CmsSupabaseDbConfig) => void>();
+
+export function loadCmsSupabaseDbConfig(): CmsSupabaseDbConfig {
+  try {
+    const raw = localStorage.getItem(CMS_SUPABASE_DB_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CmsSupabaseDbConfig>;
+      return {
+        url: (parsed.url ?? DEFAULT_CMS_SUPABASE_DB_CONFIG.url).trim(),
+        anonKey: (parsed.anonKey ?? DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey).trim(),
+        enabled: parsed.enabled !== undefined ? Boolean(parsed.enabled) : true,
+        updatedAt: parsed.updatedAt,
+      };
+    }
+  } catch (err) {
+    console.warn('Failed to load CMS Supabase DB config:', err);
+  }
+  return DEFAULT_CMS_SUPABASE_DB_CONFIG;
+}
+
+export function saveCmsSupabaseDbConfig(config: CmsSupabaseDbConfig): CmsSupabaseDbConfig {
+  const normalized: CmsSupabaseDbConfig = {
+    url: (config.url || '').trim().replace(/\/+$/, ''),
+    anonKey: (config.anonKey || '').trim(),
+    enabled: config.enabled !== undefined ? Boolean(config.enabled) : true,
+    updatedAt: new Date().toISOString(),
+  };
+  safeLocalStorageSet(CMS_SUPABASE_DB_STORAGE_KEY, JSON.stringify(normalized));
+  cachedClient = null;
+  cachedClientKey = '';
+  configListeners.forEach((fn) => {
+    try {
+      fn(normalized);
+    } catch (e) {
+      console.warn('CMS Supabase config listener error:', e);
+    }
+  });
+  return normalized;
+}
+
+export function subscribeCmsSupabaseDbConfig(
+  listener: (config: CmsSupabaseDbConfig) => void
+): () => void {
+  configListeners.add(listener);
+  listener(loadCmsSupabaseDbConfig());
+  return () => {
+    configListeners.delete(listener);
+  };
+}
+
+export function isCmsSupabaseConfigured(
+  config: CmsSupabaseDbConfig = loadCmsSupabaseDbConfig()
+): boolean {
+  return Boolean(
+    config.enabled &&
+      config.url &&
+      /^https?:\/\/.+/i.test(config.url) &&
+      config.anonKey &&
+      config.anonKey.length > 15
+  );
+}
+
+export function getCmsSupabaseClient(
+  overrideConfig?: CmsSupabaseDbConfig
+): SupabaseClient | null {
+  const cfg = overrideConfig || loadCmsSupabaseDbConfig();
+  if (!isCmsSupabaseConfigured(cfg)) return null;
+
+  const key = `${cfg.url}::${cfg.anonKey}`;
+  if (cachedClient && cachedClientKey === key && !overrideConfig) {
+    return cachedClient;
+  }
+
+  const client = createClient(cfg.url, cfg.anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  if (!overrideConfig) {
+    cachedClient = client;
+    cachedClientKey = key;
+  }
+  return client;
+}
+
+/**
+ * Complete SQL Setup Script for creating the 7 CMS tables, B-Tree indexes on updated_at,
+ * permissive anon/authenticated RLS policies, and enabling Realtime on cms_system_settings.
+ */
+export const CMS_SUPABASE_SQL_SCHEMA = `-- ============================================================================
+-- เรียงเรื่องลั่น CMS — สคริปต์สร้างตารางฐานข้อมูลหลักบน Supabase (PostgreSQL)
+-- วิธีใช้: คัดลอกโค้ดทั้งหมดนี้ไปวางในเมนู SQL Editor ของ Supabase แล้วกดปุ่ม Run
+-- ============================================================================
+
+-- 1. ตารางฟุตเทจ (cms_footages)
+CREATE TABLE IF NOT EXISTS public.cms_footages (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cms_footages_updated_at ON public.cms_footages (updated_at);
+
+-- 2. ตารางตอน 5 อันดับ (cms_episodes)
+CREATE TABLE IF NOT EXISTS public.cms_episodes (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cms_episodes_updated_at ON public.cms_episodes (updated_at);
+
+-- 3. ตารางคลิปต้นฉบับ 1:N (cms_sources)
+CREATE TABLE IF NOT EXISTS public.cms_sources (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cms_sources_updated_at ON public.cms_sources (updated_at);
+
+-- 4. ตารางหมวดหมู่ / แท็ก 3 ชั้น (cms_categories)
+CREATE TABLE IF NOT EXISTS public.cms_categories (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cms_categories_updated_at ON public.cms_categories (updated_at);
+
+-- 5. ตารางกลุ่มหมวดหมู่ (cms_category_groups)
+CREATE TABLE IF NOT EXISTS public.cms_category_groups (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cms_category_groups_updated_at ON public.cms_category_groups (updated_at);
+
+-- 6. ตารางตั้งค่าระบบและสัญญาณซิงก์เรียลไทม์ (cms_system_settings)
+CREATE TABLE IF NOT EXISTS public.cms_system_settings (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+
+-- 7. ตารางประวัติการซิงก์โฟลเดอร์ Google Drive (cms_drive_sync_records)
+CREATE TABLE IF NOT EXISTS public.cms_drive_sync_records (
+  id TEXT PRIMARY KEY,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL
+);
+
+-- ============================================================================
+-- เปิดสิทธิ์การเข้าถึง (RLS Policies) สำหรับทีมงานผ่าน API Key ของโปรเจกต์
+-- ============================================================================
+ALTER TABLE public.cms_footages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_episodes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_category_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_system_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cms_drive_sync_records ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "cms_footages_all_access" ON public.cms_footages;
+CREATE POLICY "cms_footages_all_access" ON public.cms_footages FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_episodes_all_access" ON public.cms_episodes;
+CREATE POLICY "cms_episodes_all_access" ON public.cms_episodes FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_sources_all_access" ON public.cms_sources;
+CREATE POLICY "cms_sources_all_access" ON public.cms_sources FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_categories_all_access" ON public.cms_categories;
+CREATE POLICY "cms_categories_all_access" ON public.cms_categories FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_category_groups_all_access" ON public.cms_category_groups;
+CREATE POLICY "cms_category_groups_all_access" ON public.cms_category_groups FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_system_settings_all_access" ON public.cms_system_settings;
+CREATE POLICY "cms_system_settings_all_access" ON public.cms_system_settings FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records;
+CREATE POLICY "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records FOR ALL USING (true) WITH CHECK (true);
+
+-- ============================================================================
+-- เปิดใช้งาน Realtime บนตาราง cms_system_settings และตารางหลัก
+-- ============================================================================
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'cms_system_settings'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.cms_system_settings;
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+`;
