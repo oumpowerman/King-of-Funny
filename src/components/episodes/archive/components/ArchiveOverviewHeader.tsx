@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Package,
@@ -47,9 +47,42 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const handlePointerDownOutside = (e: MouseEvent | TouchEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDownOutside);
+    document.addEventListener('touchstart', handlePointerDownOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDownOutside);
+      document.removeEventListener('touchstart', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
 
   return (
-    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+    <div
+      className={`relative ios-glass-panel border border-white/90 rounded-2xl p-3 sm:p-3.5 space-y-2.5 ${
+        isMenuOpen ? 'z-30' : 'z-10'
+      }`}
+    >
       {/* Slim Top Control Row: View Mode Switcher + Live Count + Manage Dropdown */}
       <div className="flex items-center justify-between gap-2 relative">
         <div className="inline-flex items-center gap-0.5 p-1 bg-indigo-50/75 border border-indigo-100/80 rounded-xl shadow-2xs min-w-0">
@@ -98,8 +131,8 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
           </button>
         </div>
 
-        {/* Right: Manage Dropdown Trigger */}
-        <div className="shrink-0">
+        {/* Right: Manage Dropdown Trigger + Menu Container */}
+        <div ref={menuContainerRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
@@ -124,21 +157,10 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
               <ChevronDown className="w-3.5 h-3.5" />
             </motion.span>
           </button>
-        </div>
 
-        {/* Shared Dropdown Menu */}
-        <AnimatePresence>
-          {isMenuOpen && (
-            <>
-              <motion.div
-                key="manage-backdrop"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.12 }}
-                className="fixed inset-0 z-30"
-                onClick={() => setIsMenuOpen(false)}
-              />
+          {/* Shared Dropdown Menu */}
+          <AnimatePresence>
+            {isMenuOpen && (
               <motion.div
                 key="manage-menu"
                 initial={
@@ -211,9 +233,9 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
                   </button>
                 )}
               </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* Slim 4 KPI Strip */}
