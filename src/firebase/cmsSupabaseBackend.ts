@@ -101,28 +101,48 @@ export async function testCmsSupabaseDatabase(
       requiredTables.map(async (tableName) => {
         const { count, error } = await client
           .from(tableName)
-          .select('id', { count: 'exact', head: true });
+          .select('id', { count: 'exact' })
+          .limit(1);
         return { tableName, count: count ?? 0, error };
       })
     );
 
     for (const chk of checks) {
       if (chk.error) {
-        const code = (chk.error as { code?: string }).code || '';
-        const msg = chk.error.message || '';
+        const errObj = chk.error as {
+          code?: string;
+          message?: string;
+          details?: string;
+          hint?: string;
+        };
+        const code = (errObj.code || '').trim();
+        const msg = (errObj.message || '').trim();
+        const details = (errObj.details || '').trim();
+        const hint = (errObj.hint || '').trim();
+        const combined = `${code} ${msg} ${details} ${hint}`.toLowerCase();
+
         if (
           code === '42P01' ||
           code === 'PGRST205' ||
-          msg.includes('does not exist') ||
-          msg.includes('schema cache')
+          code === 'PGRST106' ||
+          combined.includes('does not exist') ||
+          combined.includes('schema cache') ||
+          combined.includes('could not find the table') ||
+          combined.includes('relation')
         ) {
           missingTables.push(chk.tableName);
         } else {
+          const readableError =
+            msg ||
+            details ||
+            hint ||
+            code ||
+            'กรุณาตรวจสอบว่า Project URL และ Anon Public Key ถูกต้อง และรันสคริปต์ SQL สร้างตารางใน Supabase SQL Editor แล้ว';
           return {
             connected: false,
             tablesReady: false,
             missingTables: [],
-            message: `เชื่อมต่อไม่สำเร็จ: ${msg}`,
+            message: `เชื่อมต่อไม่สำเร็จ: ${readableError}`,
           };
         }
       } else {
@@ -138,7 +158,7 @@ export async function testCmsSupabaseDatabase(
         connected: true,
         tablesReady: false,
         missingTables,
-        message: `เชื่อมต่อ Supabase สำเร็จ แต่ยังไม่ได้สร้างตาราง (${missingTables.length} ตาราง) — กดปุ่ม "คัดลอกสคริปต์ SQL" ไปรันใน Supabase SQL Editor ได้เลย`,
+        message: `เชื่อมต่อโปรเจกต์ Supabase สำเร็จ! แต่ยังไม่ได้สร้างตาราง SQL (${missingTables.length} ตาราง: ${missingTables.slice(0, 3).join(', ')}${missingTables.length > 3 ? '...' : ''}) — กดปุ่ม "1. คัดลอกสคริปต์ SQL สร้างตาราง" ไปวางรันในเมนู SQL Editor ของ Supabase แล้วกดตรวจสอบอีกครั้งได้เลยครับ`,
       };
     }
 
@@ -147,7 +167,7 @@ export async function testCmsSupabaseDatabase(
       tablesReady: true,
       missingTables: [],
       counts,
-      message: `พร้อมใช้งาน 100% (บน Supabase มีฟุตเทจ ${counts.footages} · EP ${counts.episodes} · ต้นฉบับ ${counts.sources} · แท็ก ${counts.categories})`,
+      message: `เชื่อมต่อและตรวจสอบตารางสำเร็จ พร้อมใช้งาน 100% (บน Supabase มีฟุตเทจ ${counts.footages.toLocaleString('th-TH')} · EP ${counts.episodes.toLocaleString('th-TH')} · ต้นฉบับ ${counts.sources.toLocaleString('th-TH')} · แท็ก ${counts.categories.toLocaleString('th-TH')})`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || '');
@@ -155,7 +175,7 @@ export async function testCmsSupabaseDatabase(
       connected: false,
       tablesReady: false,
       missingTables: [],
-      message: `ไม่สามารถเชื่อมต่อ Supabase ได้ (${msg})`,
+      message: `ไม่สามารถเชื่อมต่อ Supabase ได้ (${msg || 'ตรวจสอบ Project URL หรืออินเทอร์เน็ต'})`,
     };
   }
 }
@@ -400,10 +420,10 @@ export async function fetchCmsServerCounts(): Promise<{
 
   try {
     const [epRes, ftRes, srcRes, catRes] = await Promise.all([
-      client.from(CMS_TABLES.episodes).select('id', { count: 'exact', head: true }),
-      client.from(CMS_TABLES.footages).select('id', { count: 'exact', head: true }),
-      client.from(CMS_TABLES.sources).select('id', { count: 'exact', head: true }),
-      client.from(CMS_TABLES.categories).select('id', { count: 'exact', head: true }),
+      client.from(CMS_TABLES.episodes).select('id', { count: 'exact' }).limit(1),
+      client.from(CMS_TABLES.footages).select('id', { count: 'exact' }).limit(1),
+      client.from(CMS_TABLES.sources).select('id', { count: 'exact' }).limit(1),
+      client.from(CMS_TABLES.categories).select('id', { count: 'exact' }).limit(1),
     ]);
 
     if (epRes.error || ftRes.error || srcRes.error || catRes.error) {

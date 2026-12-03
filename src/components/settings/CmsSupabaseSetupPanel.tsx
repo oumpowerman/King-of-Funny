@@ -108,20 +108,7 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
       const verify = await testCmsSupabaseDatabase(saved);
       setCheckResult(verify);
 
-      if (!verify.connected) {
-        setMigrationBanner({
-          ok: false,
-          message: verify.message,
-        });
-        return;
-      }
-
-      if (!verify.tablesReady) {
-        setMigrationBanner({
-          ok: false,
-          message:
-            'ยังไม่ได้สร้างตาราง SQL บนโปรเจกต์ Supabase นี้ — กรุณากดปุ่ม "1. คัดลอกสคริปต์ SQL สร้างตาราง" ไปวางรันในเมนู SQL Editor ของ Supabase ก่อนครับ',
-        });
+      if (!verify.connected || !verify.tablesReady) {
         return;
       }
 
@@ -132,7 +119,7 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
 
       setMigrationBanner({
         ok: true,
-        message: `ส่งข้อมูลคลังทั้งหมดขึ้น Supabase สำเร็จ! (ฟุตเทจ ${localCounts.footage} · EP ${localCounts.episodes} · ต้นฉบับ ${localCounts.sources} · หมวดหมู่แท็ก ${localCounts.categories})`,
+        message: `ส่งข้อมูลคลังทั้งหมดขึ้น Supabase สำเร็จ! (ฟุตเทจ ${localCounts.footage.toLocaleString('th-TH')} · EP ${localCounts.episodes.toLocaleString('th-TH')} · ต้นฉบับ ${localCounts.sources.toLocaleString('th-TH')} · หมวดหมู่แท็ก ${localCounts.categories.toLocaleString('th-TH')})`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err || '');

@@ -11,6 +11,11 @@ import {
   SyncCollectionKey,
   updateCachedSyncPulse,
 } from '../../firebase/firestoreService';
+import {
+  isCmsSupabaseConfigured,
+  loadCmsSupabaseDbConfig,
+  subscribeCmsSupabaseDbConfig,
+} from '../../firebase/cmsSupabaseConfig';
 import { cmsRepository } from '../../services/cmsRepository';
 import { idbStorageService } from '../../services/idbStorageService';
 import {
@@ -58,6 +63,19 @@ export function useCMSCloudAndStorageSync(
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() =>
     cmsRepository.getLastCloudSyncTimestamp()
   );
+  const [cloudBackendKey, setCloudBackendKey] = useState<string>(() => {
+    const cfg = loadCmsSupabaseDbConfig();
+    return isCmsSupabaseConfigured(cfg) ? `supabase::${cfg.url}::${cfg.anonKey}` : 'firestore';
+  });
+
+  useEffect(() => {
+    return subscribeCmsSupabaseDbConfig((cfg) => {
+      const nextKey = isCmsSupabaseConfigured(cfg)
+        ? `supabase::${cfg.url}::${cfg.anonKey}`
+        : 'firestore';
+      setCloudBackendKey((prev) => (prev === nextKey ? prev : nextKey));
+    });
+  }, []);
 
   const isWipingCloudRef = useRef<boolean>(false);
   const isApplyingMultiTabRef = useRef<boolean>(false);
@@ -655,7 +673,7 @@ export function useCMSCloudAndStorageSync(
       unsubSummaryStats();
       unsubSettings();
     };
-  }, []);
+  }, [cloudBackendKey]);
 
   const {
     isManualSyncing,
