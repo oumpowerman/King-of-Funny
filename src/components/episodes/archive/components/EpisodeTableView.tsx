@@ -56,11 +56,11 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
 
   if (paginatedEpisodes.length === 0) {
     return (
-      <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-10 text-center space-y-2 shadow-2xs">
-        <p className="text-sm font-bold text-[#2D2926]">
+      <div className="ios-glass-panel border border-white/90 rounded-2xl p-10 text-center space-y-2">
+        <p className="text-sm font-bold text-slate-900">
           ไม่พบคลิปหลักที่ตรงกับเงื่อนไขการค้นหา
         </p>
-        <p className="text-xs text-[#787066]">
+        <p className="text-xs text-slate-500">
           ลองปรับตัวกรองหมวดหมู่ หมวดย่อย สถานะ หรือล้างคำค้นหา
         </p>
       </div>
@@ -78,26 +78,26 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
             ? { duration: 0 }
             : { duration: 0.2, ease: SLIDE_EASE }
         }
-        className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl overflow-hidden shadow-2xs"
+        className="ios-glass-panel border border-white/90 rounded-2xl overflow-hidden"
       >
-        <div className="overflow-x-auto scrollbar-earth">
+        <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#FAF6F0] border-b border-[#E8DFD3] text-xs font-bold text-[#5C544C]">
+              <tr className="bg-gradient-to-r from-sky-50/75 via-indigo-50/65 to-pink-50/65 border-b border-indigo-100/80 text-xs font-extrabold text-slate-700">
                 {/* 1. ID Column */}
                 <th
                   onClick={() => onToggleSortColumn?.('ID')}
-                  className="py-2.5 px-3.5 w-44 cursor-pointer select-none hover:bg-[#F2ECE0] transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-3.5 w-44 cursor-pointer select-none hover:bg-indigo-100/45 transition-colors group/th whitespace-nowrap"
                   title="สลับเรียงลำดับรหัส EP"
                 >
                   <div className="flex items-center gap-1">
                     <span>รหัส &amp; ซีรีส์</span>
                     {sortBy === 'ID_ASC' ? (
-                      <ArrowUp className="w-3.5 h-3.5 text-[#244B2F]" />
+                      <ArrowUp className="w-3.5 h-3.5 text-emerald-600" />
                     ) : sortBy === 'ID_DESC' ? (
-                      <ArrowDown className="w-3.5 h-3.5 text-[#6B4616]" />
+                      <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-[#A89E92] opacity-40 group-hover/th:opacity-100 transition-opacity" />
+                      <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-50 group-hover/th:opacity-100 transition-opacity" />
                     )}
                   </div>
                 </th>
@@ -105,53 +105,53 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 {/* 2. Main Title Column */}
                 <th
                   onClick={() => onToggleSortColumn?.('TITLE')}
-                  className="py-2.5 px-3.5 cursor-pointer select-none hover:bg-[#F2ECE0] transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-3.5 cursor-pointer select-none hover:bg-indigo-100/45 transition-colors group/th whitespace-nowrap"
                   title="สลับเรียงลำดับชื่อคลิป (ก-ฮ / ฮ-ก)"
                 >
                   <div className="flex items-center gap-1">
                     <span>ชื่อคลิป &amp; 5 อันดับ</span>
                     {sortBy === 'TITLE_ASC' ? (
-                      <ArrowUp className="w-3.5 h-3.5 text-[#1B4B67]" />
+                      <ArrowUp className="w-3.5 h-3.5 text-sky-600" />
                     ) : sortBy === 'TITLE_DESC' ? (
-                      <ArrowDown className="w-3.5 h-3.5 text-[#1B4B67]" />
+                      <ArrowDown className="w-3.5 h-3.5 text-sky-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-[#A89E92] opacity-40 group-hover/th:opacity-100 transition-opacity" />
+                      <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-50 group-hover/th:opacity-100 transition-opacity" />
                     )}
                   </div>
                 </th>
 
                 {/* 3. Category */}
-                <th className="py-2.5 px-3.5 w-44 whitespace-nowrap">หมวดหมู่</th>
+                <th className="py-3 px-3.5 w-44 whitespace-nowrap">หมวดหมู่</th>
 
                 {/* 4. Completeness Status */}
-                <th className="py-2.5 px-3.5 w-40 whitespace-nowrap">สถานะ</th>
+                <th className="py-3 px-3.5 w-40 whitespace-nowrap">สถานะ</th>
 
                 {/* 5. Footage Proportion */}
-                <th className="py-2.5 px-3.5 w-36 whitespace-nowrap">สัดส่วนฟุต</th>
+                <th className="py-3 px-3.5 w-36 whitespace-nowrap">สัดส่วนฟุต</th>
 
                 {/* 6. Date Column */}
                 <th
                   onClick={() => onToggleSortColumn?.('DATE')}
-                  className="py-2.5 px-3.5 w-32 cursor-pointer select-none hover:bg-[#F2ECE0] transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-3.5 w-32 cursor-pointer select-none hover:bg-indigo-100/45 transition-colors group/th whitespace-nowrap"
                   title="สลับเรียงลำดับวันที่สร้าง"
                 >
                   <div className="flex items-center gap-1">
                     <span>วันที่สร้าง</span>
                     {sortBy === 'DATE_DESC' ? (
-                      <ArrowDown className="w-3.5 h-3.5 text-[#6B4616]" />
+                      <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
                     ) : sortBy === 'DATE_ASC' ? (
-                      <ArrowUp className="w-3.5 h-3.5 text-[#244B2F]" />
+                      <ArrowUp className="w-3.5 h-3.5 text-emerald-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-[#A89E92] opacity-40 group-hover/th:opacity-100 transition-opacity" />
+                      <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-50 group-hover/th:opacity-100 transition-opacity" />
                     )}
                   </div>
                 </th>
 
                 {/* 7. Action */}
-                <th className="py-2.5 px-3 w-12 text-right whitespace-nowrap" />
+                <th className="py-3 px-3 w-12 text-right whitespace-nowrap" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDE5D8] text-xs">
+            <tbody className="divide-y divide-indigo-100/60 text-xs">
               {paginatedEpisodes.map((ep) => {
                 const mix = getEpisodeFootageMix(ep);
                 const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
@@ -163,21 +163,21 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                     onClick={() => onSelectEpisode(ep.id)}
                     className={`cursor-pointer transition-colors group ${
                       !completeness.isComplete
-                        ? 'hover:bg-[#FAF0E6]/70 bg-[#FFFDF9]'
-                        : 'hover:bg-[#FAF3E6]/70'
+                        ? 'bg-amber-50/35 hover:bg-amber-50/75'
+                        : 'bg-white/45 hover:bg-indigo-50/60'
                     }`}
                   >
-                    <td className="py-2.5 px-3.5 whitespace-nowrap max-w-[190px]">
-                      <div className="font-mono font-bold text-[#6B4616] tabular-nums">
+                    <td className="py-3 px-3.5 whitespace-nowrap max-w-[190px]">
+                      <div className="font-mono font-bold text-indigo-700 tabular-nums">
                         {ep.id}
                       </div>
-                      <div className="text-[11px] font-semibold text-[#244B2F] truncate mt-0.5">
+                      <div className="text-[11px] font-semibold text-emerald-700 truncate mt-0.5">
                         {seriesInfo.seriesName} · EP.{seriesInfo.parsedEpisodeNo}
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3.5 min-w-[260px] max-w-[440px]">
-                      <div className="font-bold text-[#2D2926] text-xs sm:text-sm truncate group-hover:text-[#6B4616] transition-colors">
+                    <td className="py-3 px-3.5 min-w-[260px] max-w-[440px]">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover:text-indigo-700 transition-colors">
                         {ep.title}
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
@@ -199,10 +199,10 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                                   ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
                                   : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
                               }
-                              className={`group/thumb inline-flex items-center gap-1 px-1 py-0.5 rounded-lg border transition-colors ${
+                              className={`group/thumb inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border transition-colors ${
                                 ft
-                                  ? 'bg-[#FAF6F0] hover:bg-[#F2ECE0] border-[#E4DDD3] hover:border-[#DEC5A0] cursor-pointer shadow-2xs'
-                                  : 'bg-[#F7F3EC] border-[#E8DFD3] text-[#A69B8D] cursor-default'
+                                  ? 'bg-white/85 hover:bg-indigo-50/85 border-indigo-100/90 hover:border-indigo-300 cursor-pointer shadow-2xs'
+                                  : 'bg-slate-50/75 border-slate-200/75 text-slate-400 cursor-default'
                               }`}
                             >
                               <div className="relative w-7 h-5 rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
@@ -214,13 +214,13 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                                     </div>
                                   </>
                                 ) : (
-                                  <Film className="w-2.5 h-2.5 text-[#A69B8D]" />
+                                  <Film className="w-2.5 h-2.5 text-slate-400" />
                                 )}
                                 <span className="absolute top-0.2 left-0.2 px-0.5 rounded bg-black/75 text-white font-mono font-black text-[7px] leading-none pointer-events-none tabular-nums">
                                   #{slot.rank}
                                 </span>
                               </div>
-                              <span className="font-mono text-[10px] font-bold text-[#6B4616] tabular-nums">
+                              <span className="font-mono text-[10px] font-bold text-indigo-700 tabular-nums">
                                 {slot.footageId || '—'}
                               </span>
                             </div>
@@ -229,7 +229,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3.5">
+                    <td className="py-3 px-3.5">
                       <div className="flex flex-wrap gap-1.5">
                         <TagPill tag={tagMap[ep.mainCategoryTagId]} />
                         {ep.targetSubcategoryId &&
@@ -239,35 +239,35 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <td className="py-3 px-3.5 whitespace-nowrap">
                       <EpisodeCompletenessBadge episode={ep} />
                     </td>
 
-                    <td className="py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap text-[11px]">
-                      <span className="inline-flex items-center gap-1 text-[#23546E] font-bold">
-                        <Sparkles className="w-2.5 h-2.5 text-[#2E6B8A]" />
+                    <td className="py-3 px-3.5 font-mono tabular-nums whitespace-nowrap text-[11px]">
+                      <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
+                        <Sparkles className="w-2.5 h-2.5 text-sky-600" />
                         <span>ใหม่ {mix.newCount}</span>
                       </span>
-                      <span className="text-[#CFC4B6] mx-1">·</span>
-                      <span className="inline-flex items-center gap-1 text-[#244B2F] font-bold">
-                        <CheckCircle2 className="w-2.5 h-2.5 text-[#386B46]" />
+                      <span className="text-slate-300 mx-1">·</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
                         <span>วนใช้ {mix.recycledCount}</span>
                       </span>
                     </td>
 
-                    <td className="py-2.5 px-3.5 font-mono tabular-nums text-[#5C544C] whitespace-nowrap">
+                    <td className="py-3 px-3.5 font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
                         {ep.publishSlot === 'MORNING_0600' ? (
-                          <Sun className="w-3 h-3 text-[#B57B2E]" />
+                          <Sun className="w-3 h-3 text-amber-500" />
                         ) : (
-                          <Moon className="w-3 h-3 text-[#4F758B]" />
+                          <Moon className="w-3 h-3 text-indigo-500" />
                         )}
                         <span>{formatThaiDate(ep.publishDate)}</span>
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                      <ChevronRight className="w-4 h-4 text-[#8C7A65] group-hover:text-[#5C3A0E] inline-block transition-colors" />
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 inline-block transition-colors" />
                     </td>
                   </tr>
                 );

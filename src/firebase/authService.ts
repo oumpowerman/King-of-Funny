@@ -12,6 +12,12 @@ import {
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './config';
 import { firestoreService } from './firestoreService';
+import { isCmsSupabaseConfigured } from './cmsSupabaseConfig';
+import {
+  CMS_TABLES,
+  fetchCmsSingleRow,
+  upsertCmsSingleRow,
+} from './cmsSupabaseBackend';
 
 export type UserRole = 'ADMIN' | 'EDITOR' | 'PRODUCER';
 
@@ -158,10 +164,47 @@ export const authService = {
     savePersistedDriveToken(token, options);
   },
 
-  // Fetch or create user profile doc in Firestore
+  // Fetch or create user profile doc in Supabase CMS (if configured) or Firestore
   async getUserProfile(user: User, fallbackRole?: UserRole): Promise<UserProfile> {
     const defaultRole = fallbackRole || loadPersistedRole();
     try {
+      if (isCmsSupabaseConfigured()) {
+        const profileKey = `user_profile_${user.uid}`;
+        const existing = await fetchCmsSingleRow<UserProfile>(
+          CMS_TABLES.system_settings,
+          profileKey
+        );
+        if (existing) {
+          const resolvedRole = (existing.role as UserRole) || defaultRole;
+          savePersistedRole(resolvedRole);
+          return {
+            id: user.uid,
+            email: user.email || existing.email || 'anonymous@studio.local',
+            displayName: user.displayName || existing.displayName || 'Team Member',
+            role: resolvedRole,
+            createdAt: existing.createdAt,
+            lastLoginAt: existing.lastLoginAt,
+          };
+        }
+
+        const newProfile: UserProfile = {
+          id: user.uid,
+          email: user.email || `${user.uid.slice(0, 8)}@studio.local`,
+          displayName: user.displayName || `Editor #${user.uid.slice(0, 4)}`,
+          role: defaultRole,
+          createdAt: new Date().toISOString(),
+          lastLoginAt: new Date().toISOString(),
+        };
+        await upsertCmsSingleRow(
+          CMS_TABLES.system_settings,
+          profileKey,
+          newProfile as unknown as Record<string, unknown>,
+          true
+        );
+        savePersistedRole(defaultRole);
+        return newProfile;
+      }
+
       const userDocRef = doc(db, 'users', user.uid);
       const snapshot = await getDoc(userDocRef);
 
@@ -197,7 +240,7 @@ export const authService = {
       savePersistedRole(defaultRole);
       return newProfile;
     } catch (err) {
-      console.warn('Failed to fetch/save user profile from Firestore:', err);
+      console.warn('Failed to fetch/save user profile:', err);
       return {
         id: user.uid,
         email: user.email || 'offline@studio.local',
@@ -229,51 +272,57 @@ export const authService = {
     const displayName =
       customName || (role === 'ADMIN' ? 'หัวหน้าโปรดิวเซอร์ (Admin)' : 'ผู้ตัดต่อคลิป (Editor)');
 
-    // 1. If already signed in with a Firebase user (e.g. Google), update their role in Firestore
+    // 1. If already signed in with a Firebase user (e.g. Google), update their role in Cloud
     if (auth.currentUser) {
       const currentUser = auth.currentUser;
-      try {
-        const userDocRef = doc(db, 'users', currentUser.uid);
-        await setDoc(
-          userDocRef,
-          {
-            id: currentUser.uid,
-            email: currentUser.email || `${role.toLowerCase()}@studio.local`,
-            displayName: currentUser.displayName || displayName,
-            role,
-            lastLoginAt: new Date().toISOString(),
-          },
-          { merge: true }
-        );
-      } catch (err) {
-        console.warn('Could not update role in Firestore users doc:', err);
-      }
-
-      return {
+      const updatedProfile: UserProfile = {
         id: currentUser.uid,
         email: currentUser.email || `${role.toLowerCase()}@studio.local`,
         displayName: currentUser.displayName || displayName,
         role,
         lastLoginAt: new Date().toISOString(),
       };
+      try {
+        if (isCmsSupabaseConfigured()) {
+          await upsertCmsSingleRow(
+            CMS_TABLES.system_settings,
+            `user_profile_${currentUser.uid}`,
+            updatedProfile as unknown as Record<string, unknown>,
+            true
+          );
+        } else {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          await setDoc(userDocRef, updatedProfile, { merge: true });
+        }
+      } catch (err) {
+        console.warn('Could not update role in Cloud users doc:', err);
+      }
+
+      return updatedProfile;
     }
 
     // 2. Try Anonymous Auth only if enabled; if restricted (auth/admin-restricted-operation), fallback cleanly to local session profile
     try {
       const cred = await signInAnonymously(auth);
       await updateProfile(cred.user, { displayName });
-      const userDocRef = doc(db, 'users', cred.user.uid);
-      await setDoc(
-        userDocRef,
-        {
-          id: cred.user.uid,
-          email: `${role.toLowerCase()}-${cred.user.uid.slice(0, 5)}@studio.local`,
-          displayName,
-          role,
-          lastLoginAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
+      const anonProfile: UserProfile = {
+        id: cred.user.uid,
+        email: `${role.toLowerCase()}-${cred.user.uid.slice(0, 5)}@studio.local`,
+        displayName,
+        role,
+        lastLoginAt: new Date().toISOString(),
+      };
+      if (isCmsSupabaseConfigured()) {
+        await upsertCmsSingleRow(
+          CMS_TABLES.system_settings,
+          `user_profile_${cred.user.uid}`,
+          anonProfile as unknown as Record<string, unknown>,
+          true
+        );
+      } else {
+        const userDocRef = doc(db, 'users', cred.user.uid);
+        await setDoc(userDocRef, anonProfile, { merge: true });
+      }
       return this.getUserProfile(cred.user, role);
     } catch {
       // Anonymous auth is disabled in Firebase Console (normal default) -> return instant session profile

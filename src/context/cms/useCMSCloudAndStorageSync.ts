@@ -12,6 +12,7 @@ import {
   updateCachedSyncPulse,
 } from '../../firebase/firestoreService';
 import {
+  bootstrapCmsSupabaseConfigFromCloud,
   isCmsSupabaseConfigured,
   loadCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
@@ -69,6 +70,7 @@ export function useCMSCloudAndStorageSync(
   });
 
   useEffect(() => {
+    void bootstrapCmsSupabaseConfigFromCloud();
     return subscribeCmsSupabaseDbConfig((cfg) => {
       const nextKey = isCmsSupabaseConfigured(cfg)
         ? `supabase::${cfg.url}::${cfg.anonKey}`

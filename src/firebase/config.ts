@@ -97,6 +97,16 @@ export async function testFirestoreConnection(): Promise<boolean> {
     return false;
   }
   try {
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('riangrueanglan_cms_supabase_db_config_v1')
+        : null;
+    if (raw) {
+      const parsed = JSON.parse(raw) as { url?: string; anonKey?: string; enabled?: boolean };
+      if (parsed && parsed.enabled !== false && parsed.url && parsed.anonKey) {
+        return true;
+      }
+    }
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch {

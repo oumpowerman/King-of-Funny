@@ -20,6 +20,7 @@ import {
   isCmsSupabaseConfigured,
   loadCmsSupabaseDbConfig,
   saveCmsSupabaseDbConfig,
+  subscribeCmsSupabaseDbConfig,
 } from '../../firebase/cmsSupabaseConfig';
 import {
   CmsSupabaseConnectionCheckResult,
@@ -62,11 +63,13 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
   const isActive = isCmsSupabaseConfigured(config);
 
   useEffect(() => {
-    const initial = loadCmsSupabaseDbConfig();
-    setConfig(initial);
-    if (isCmsSupabaseConfigured(initial)) {
-      void handleVerifyConnection(initial, false);
-    }
+    const unsub = subscribeCmsSupabaseDbConfig((nextCfg) => {
+      setConfig(nextCfg);
+      if (isCmsSupabaseConfigured(nextCfg)) {
+        void handleVerifyConnection(nextCfg, false);
+      }
+    });
+    return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

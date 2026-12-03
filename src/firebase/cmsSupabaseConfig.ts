@@ -1,4 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from './config';
 import { safeLocalStorageSet } from '../services/idbStorageService';
 
 export interface CmsSupabaseDbConfig {
@@ -9,6 +11,7 @@ export interface CmsSupabaseDbConfig {
 }
 
 const CMS_SUPABASE_DB_STORAGE_KEY = 'riangrueanglan_cms_supabase_db_config_v1';
+const FIRESTORE_BOOTSTRAP_DOC_ID = 'cms_supabase_db_config';
 
 export const DEFAULT_CMS_SUPABASE_DB_CONFIG: CmsSupabaseDbConfig = {
   url: (import.meta.env.VITE_CMS_SUPABASE_URL as string) || '',
@@ -18,6 +21,7 @@ export const DEFAULT_CMS_SUPABASE_DB_CONFIG: CmsSupabaseDbConfig = {
 
 let cachedClient: SupabaseClient | null = null;
 let cachedClientKey = '';
+let bootstrapAttempted = false;
 
 const configListeners = new Set<(config: CmsSupabaseDbConfig) => void>();
 
@@ -39,7 +43,10 @@ export function loadCmsSupabaseDbConfig(): CmsSupabaseDbConfig {
   return DEFAULT_CMS_SUPABASE_DB_CONFIG;
 }
 
-export function saveCmsSupabaseDbConfig(config: CmsSupabaseDbConfig): CmsSupabaseDbConfig {
+export function saveCmsSupabaseDbConfig(
+  config: CmsSupabaseDbConfig,
+  syncToCloudBootstrap = true
+): CmsSupabaseDbConfig {
   const normalized: CmsSupabaseDbConfig = {
     url: (config.url || '').trim().replace(/\/+$/, ''),
     anonKey: (config.anonKey || '').trim(),
@@ -56,7 +63,52 @@ export function saveCmsSupabaseDbConfig(config: CmsSupabaseDbConfig): CmsSupabas
       console.warn('CMS Supabase config listener error:', e);
     }
   });
+
+  // Also store in Firestore bootstrap document so other browsers/devices can auto-discover it
+  if (syncToCloudBootstrap && isCmsSupabaseConfigured(normalized)) {
+    void setDoc(
+      doc(db, 'system_settings', FIRESTORE_BOOTSTRAP_DOC_ID),
+      normalized,
+      { merge: true }
+    ).catch(() => {});
+  }
+
   return normalized;
+}
+
+/**
+ * If this browser does not have a Supabase CMS config in localStorage yet,
+ * attempts a single 1-read lookup from Firestore `system_settings/cms_supabase_db_config`
+ * so peer devices automatically connect without re-typing the API key.
+ */
+export async function bootstrapCmsSupabaseConfigFromCloud(): Promise<CmsSupabaseDbConfig | null> {
+  if (bootstrapAttempted) return null;
+  bootstrapAttempted = true;
+
+  const current = loadCmsSupabaseDbConfig();
+  if (isCmsSupabaseConfigured(current)) {
+    return current;
+  }
+
+  try {
+    const snap = await getDoc(doc(db, 'system_settings', FIRESTORE_BOOTSTRAP_DOC_ID));
+    if (snap.exists()) {
+      const remote = snap.data() as Partial<CmsSupabaseDbConfig>;
+      if (remote && remote.url && remote.anonKey) {
+        return saveCmsSupabaseDbConfig(
+          {
+            url: remote.url,
+            anonKey: remote.anonKey,
+            enabled: remote.enabled !== undefined ? Boolean(remote.enabled) : true,
+          },
+          false
+        );
+      }
+    }
+  } catch {
+    // Ignore if Firestore read quota is currently exhausted
+  }
+  return null;
 }
 
 export function subscribeCmsSupabaseDbConfig(

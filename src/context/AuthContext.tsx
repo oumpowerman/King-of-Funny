@@ -8,6 +8,11 @@ import {
 } from '../firebase/authService';
 import { firestoreService } from '../firebase/firestoreService';
 import { testFirestoreConnection } from '../firebase/config';
+import {
+  isCmsSupabaseConfigured,
+  loadCmsSupabaseDbConfig,
+  subscribeCmsSupabaseDbConfig,
+} from '../firebase/cmsSupabaseConfig';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -37,6 +42,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
     authService.getDriveAccessToken()
   );
+  const [cloudBackendKey, setCloudBackendKey] = useState<string>(() => {
+    const cfg = loadCmsSupabaseDbConfig();
+    return isCmsSupabaseConfigured(cfg) ? `supabase::${cfg.url}::${cfg.anonKey}` : 'firestore';
+  });
+
+  useEffect(() => {
+    return subscribeCmsSupabaseDbConfig((cfg) => {
+      const nextKey = isCmsSupabaseConfigured(cfg)
+        ? `supabase::${cfg.url}::${cfg.anonKey}`
+        : 'firestore';
+      setCloudBackendKey((prev) => (prev === nextKey ? prev : nextKey));
+    });
+  }, []);
 
   useEffect(() => {
     // Test initial connection
@@ -126,7 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubDriveAuth();
       if (expiryTimeout) clearTimeout(expiryTimeout);
     };
-  }, []);
+  }, [cloudBackendKey]);
 
   const loginWithEmail = async (email: string, pass: string) => {
     setIsLoading(true);
