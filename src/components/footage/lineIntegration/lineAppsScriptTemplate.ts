@@ -1,4 +1,4 @@
-import firebaseConfig from '../../../../firebase-applet-config.json';
+import { firebaseConfig, firestoreDatabaseId } from '../../../firebase/config';
 
 export interface ParsedLineFootageCommand {
   type: 'ADD_FOOTAGE' | 'CHECK_QUEUE' | 'HELP' | 'IGNORE';
@@ -106,7 +106,7 @@ export function generateLineAppsScriptCode(lineChannelAccessToken?: string): str
 
 const LINE_CHANNEL_ACCESS_TOKEN = '${tokenValue}';
 const FIREBASE_PROJECT_ID = '${firebaseConfig.projectId}';
-const FIRESTORE_DATABASE_ID = '${firebaseConfig.firestoreDatabaseId}';
+const FIRESTORE_DATABASE_ID = '${firestoreDatabaseId}';
 const FIREBASE_API_KEY = '${firebaseConfig.apiKey}';
 
 const FIRESTORE_BASE_URL =

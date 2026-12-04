@@ -1,10 +1,10 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Key, Lock, ShieldCheck } from 'lucide-react';
-import { User } from 'firebase/auth';
+import { AppAuthUser } from '../../../firebase/authService';
 
 interface DriveWorkspaceAuthBannerProps {
-  currentUser: User | null;
+  currentUser: AppAuthUser | null;
   isGoogleDriveConnected: boolean;
   onSignInWithGoogle: () => void;
   apiKey: string;

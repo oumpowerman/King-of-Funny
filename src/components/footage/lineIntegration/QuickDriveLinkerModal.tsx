@@ -1,20 +1,35 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
+  CloudUpload,
   Copy,
   ExternalLink,
   FileCode,
+  FileVideo,
   Film,
   FolderCheck,
   Link2,
+  Loader2,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
 import { useDebouncedCloudSync } from '../../../hooks/useDebouncedCloudSync';
+import {
+  DriveAutoUploadConfig,
+  ItemAutoUploadProgress,
+  detectSocialPlatform,
+  executeAutoDriveUploadForFootage,
+  getSocialPlatformLabel,
+  loadDriveAutoUploadConfig,
+  resolveTargetDateFolderName,
+  saveDriveAutoUploadConfig,
+} from '../../../services/socialDriveAutoUploadService';
 import type { Footage } from '../../../types/footage.types';
 import {
   formatThaiDate,
@@ -24,6 +39,10 @@ import {
 import { BaseModal } from '../../ui/BaseModal';
 import { CloudSyncStatusBadge } from '../../ui/CloudSyncStatusBadge';
 import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
+import {
+  BatchQueueStatus,
+  DriveAutoUploadControlPanel,
+} from './DriveAutoUploadControlPanel';
 
 interface QuickDriveLinkerModalProps {
   isOpen: boolean;
@@ -38,7 +57,9 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   onClose,
   onSelectForTraceability,
 }) => {
-  const { computedFootage, updateFootage } = useCMS();
+  const { computedFootage, updateFootage, settings } = useCMS();
+  const { driveAccessToken, isGoogleDriveConnected, signInWithGoogle } =
+    useAuth();
 
   const [scopeFilter, setScopeFilter] = useState<'SOCIAL_ONLY' | 'ALL_MISSING'>(
     'ALL_MISSING'
@@ -48,6 +69,25 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
 
   // Keep track of IDs that were missing Drive when the modal opened so rows don't abruptly disappear mid-typing
   const [sessionTargetIds, setSessionTargetIds] = useState<string[]>([]);
+
+  // Auto-Uploader Configuration & State
+  const [autoUploadConfig, setAutoUploadConfig] =
+    useState<DriveAutoUploadConfig>(() => loadDriveAutoUploadConfig());
+  const [itemUploadProgressMap, setItemUploadProgressMap] = useState<
+    Record<string, ItemAutoUploadProgress>
+  >({});
+  const [dragOverFootageId, setDragOverFootageId] = useState<string | null>(
+    null
+  );
+  const [isSigningInDrive, setIsSigningInDrive] = useState<boolean>(false);
+  const [batchStatus, setBatchStatus] = useState<BatchQueueStatus>({
+    isRunning: false,
+    total: 0,
+    processed: 0,
+    succeeded: 0,
+    failed: 0,
+  });
+  const batchAbortRef = useRef<boolean>(false);
 
   const {
     summary: syncSummary,
@@ -71,11 +111,54 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         .filter((ft) => !hasRealDriveLink(ft.driveFileUrl))
         .map((ft) => ft.id);
       setSessionTargetIds(missingIds);
+
+      // Load fresh auto-upload config and hydrate from CMS settings if root folder is empty
+      const loaded = loadDriveAutoUploadConfig();
+      if (!loaded.rootParentFolderUrlOrId) {
+        const cmsSavedFirst = settings.savedDriveFolders?.[0];
+        if (cmsSavedFirst?.folderUrl) {
+          loaded.rootParentFolderUrlOrId = cmsSavedFirst.folderUrl;
+          loaded.rootParentFolderName = cmsSavedFirst.folderName;
+        } else if (settings.driveRootFolderUrl) {
+          loaded.rootParentFolderUrlOrId = settings.driveRootFolderUrl;
+          loaded.rootParentFolderName = 'โฟลเดอร์หลัก CMS';
+        }
+      }
+      setAutoUploadConfig(loaded);
+      setItemUploadProgressMap({});
+      setBatchStatus({
+        isRunning: false,
+        total: 0,
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+      });
+      batchAbortRef.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
+  const handleUpdateAutoUploadConfig = useCallback(
+    (next: DriveAutoUploadConfig) => {
+      const saved = saveDriveAutoUploadConfig(next);
+      setAutoUploadConfig(saved);
+    },
+    []
+  );
+
+  const handleConnectGoogleDrive = useCallback(async () => {
+    setIsSigningInDrive(true);
+    try {
+      await signInWithGoogle();
+    } catch {
+      // handled in AuthContext
+    } finally {
+      setIsSigningInDrive(false);
+    }
+  }, [signInWithGoogle]);
+
   const handleCloseModal = useCallback(() => {
+    batchAbortRef.current = true;
     void flushAll();
     onClose();
   }, [flushAll, onClose]);
@@ -91,7 +174,11 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const socialOnlyCount = useMemo(
     () =>
       queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(ft.id, 'driveFileUrl', ft.driveFileUrl || '');
+        const liveDrive = getFieldValue(
+          ft.id,
+          'driveFileUrl',
+          ft.driveFileUrl || ''
+        );
         return Boolean(ft.originalUrl?.trim()) && !hasRealDriveLink(liveDrive);
       }).length,
     [queueFootages, getFieldValue]
@@ -100,7 +187,11 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const remainingMissingCount = useMemo(
     () =>
       queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(ft.id, 'driveFileUrl', ft.driveFileUrl || '');
+        const liveDrive = getFieldValue(
+          ft.id,
+          'driveFileUrl',
+          ft.driveFileUrl || ''
+        );
         return !hasRealDriveLink(liveDrive);
       }).length,
     [queueFootages, getFieldValue]
@@ -109,7 +200,11 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const completedInSessionCount = useMemo(
     () =>
       queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(ft.id, 'driveFileUrl', ft.driveFileUrl || '');
+        const liveDrive = getFieldValue(
+          ft.id,
+          'driveFileUrl',
+          ft.driveFileUrl || ''
+        );
         return hasRealDriveLink(liveDrive);
       }).length,
     [queueFootages, getFieldValue]
@@ -131,6 +226,169 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     });
   }, [queueFootages, scopeFilter, searchQuery, getFieldValue]);
 
+  // Items in the current view that have a social URL and still need a Drive link
+  const eligibleSocialQueueItems = useMemo(
+    () =>
+      filteredItems.filter((ft) => {
+        const liveDrive = getFieldValue(
+          ft.id,
+          'driveFileUrl',
+          ft.driveFileUrl || ''
+        );
+        return Boolean(ft.originalUrl?.trim()) && !hasRealDriveLink(liveDrive);
+      }),
+    [filteredItems, getFieldValue]
+  );
+
+  const updateItemProgress = useCallback(
+    (footageId: string, progress: ItemAutoUploadProgress) => {
+      setItemUploadProgressMap((prev) => ({
+        ...prev,
+        [footageId]: progress,
+      }));
+    },
+    []
+  );
+
+  /**
+   * Executes automatic upload for a single footage item (from Social URL or dropped/selected MP4 File)
+   */
+  const handleSingleItemAutoUpload = useCallback(
+    async (ft: Footage, localVideoFile?: File): Promise<boolean> => {
+      const liveTitle = getFieldValue(ft.id, 'title', ft.title);
+      const liveStandardFileName = generateStandardFileName(ft.id, liveTitle);
+
+      if (!driveAccessToken) {
+        updateItemProgress(ft.id, {
+          phase: 'ERROR',
+          statusText: 'ยังไม่ได้เชื่อมต่อสิทธิ์ Google Drive',
+          errorMessage:
+            'กรุณากดปุ่ม "เชื่อมต่อ Google Drive ก่อนอัปโหลด" ด้านบนเพื่ออนุญาตสิทธิ์สร้างโฟลเดอร์รายวันและอัปโหลดคลิปครับ',
+        });
+        return false;
+      }
+
+      try {
+        const completed = await executeAutoDriveUploadForFootage({
+          accessToken: driveAccessToken,
+          config: autoUploadConfig,
+          footageId: ft.id,
+          footageTitle: liveTitle,
+          footageCreatedAt: ft.createdAt,
+          socialUrl: ft.originalUrl,
+          standardFileName: liveStandardFileName,
+          localVideoFile,
+          onProgress: (prog) => updateItemProgress(ft.id, prog),
+        });
+
+        // Immediately bind the uploaded Google Drive file URL & standardized fileName to CMS (Supabase / Firestore + IDB)
+        scheduleUpdate(
+          ft.id,
+          {
+            driveFileUrl: completed.webViewLink,
+            standardFileName: completed.fileName,
+          },
+          { immediate: true }
+        );
+        return true;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'เกิดข้อผิดพลาดในการดึงและอัปโหลดไฟล์ขึ้น Google Drive';
+        updateItemProgress(ft.id, {
+          phase: 'ERROR',
+          statusText: 'อัปโหลดขึ้น Drive ไม่สำเร็จ',
+          errorMessage: msg,
+        });
+        return false;
+      }
+    },
+    [
+      autoUploadConfig,
+      driveAccessToken,
+      getFieldValue,
+      scheduleUpdate,
+      updateItemProgress,
+    ]
+  );
+
+  /**
+   * Runs sequential batch queue over all eligible social items
+   */
+  const handleStartBatchQueue = useCallback(async () => {
+    const queue = eligibleSocialQueueItems;
+    if (queue.length === 0) return;
+
+    if (!driveAccessToken) {
+      await handleConnectGoogleDrive();
+      return;
+    }
+
+    batchAbortRef.current = false;
+    setBatchStatus({
+      isRunning: true,
+      total: queue.length,
+      processed: 0,
+      succeeded: 0,
+      failed: 0,
+      currentFootageId: queue[0]?.id,
+      currentFootageTitle: queue[0]?.title,
+    });
+
+    let succeeded = 0;
+    let failed = 0;
+
+    for (let i = 0; i < queue.length; i++) {
+      if (batchAbortRef.current) {
+        break;
+      }
+      const item = queue[i];
+      const liveTitle = getFieldValue(item.id, 'title', item.title);
+
+      setBatchStatus((prev) => ({
+        ...prev,
+        currentFootageId: item.id,
+        currentFootageTitle: liveTitle,
+      }));
+
+      const ok = await handleSingleItemAutoUpload(item);
+      if (ok) {
+        succeeded += 1;
+      } else {
+        failed += 1;
+      }
+
+      setBatchStatus((prev) => ({
+        ...prev,
+        processed: i + 1,
+        succeeded,
+        failed,
+      }));
+    }
+
+    setBatchStatus((prev) => ({
+      ...prev,
+      isRunning: false,
+      currentFootageId: undefined,
+      currentFootageTitle: undefined,
+    }));
+  }, [
+    driveAccessToken,
+    eligibleSocialQueueItems,
+    getFieldValue,
+    handleConnectGoogleDrive,
+    handleSingleItemAutoUpload,
+  ]);
+
+  const handleStopBatchQueue = useCallback(() => {
+    batchAbortRef.current = true;
+    setBatchStatus((prev) => ({
+      ...prev,
+      isRunning: false,
+    }));
+  }, []);
+
   const handleCopyFileName = async (id: string, fileName: string) => {
     try {
       await navigator.clipboard.writeText(fileName);
@@ -150,6 +408,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       e.preventDefault();
       scheduleUpdate(id, { driveFileUrl: pasted }, { immediate: true });
     }
+  };
+
+  const handleCardFileDrop = (
+    ft: Footage,
+    e: React.DragEvent<HTMLDivElement>
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverFootageId(null);
+
+    const droppedFile = e.dataTransfer?.files?.[0];
+    if (!droppedFile) return;
+    void handleSingleItemAutoUpload(ft, droppedFile);
   };
 
   const headerRight = (
@@ -231,18 +502,32 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={handleCloseModal}
-      title="คิววางลิงก์ Google Drive ด่วน (จาก LINE / Social)"
-      subtitle="กดเปิดลิงก์ต้นฉบับ ➔ คัดลอกชื่อไฟล์ไปอัปโหลด ➔ วางลิงก์ Drive (หน่วงพิมพ์ 0.55 วิ / วางลิงก์บันทึกทันที)"
+      title="คิววางลิงก์ & ดึงคลิป Social ขึ้น Google Drive ตามวันอัตโนมัติ"
+      subtitle="ดึงคลิปจากลิงก์ Social หรือลากไฟล์ .MP4 วางที่การ์ด ➔ ระบบสร้างโฟลเดอร์ตามวัน (YYYY-MM-DD) ตั้งชื่อ CLP-XXXX และผูกลิงก์อัตโนมัติ"
       icon={<FolderCheck className="w-4 h-4 text-indigo-600" />}
       headerRight={headerRight}
       headerContent={headerContent}
       footer={footer}
-      maxWidthClass="max-w-4xl"
-      heightClass="h-[92dvh] max-h-[92dvh] sm:h-[85vh] sm:max-h-[85vh]"
-      bodyClassName="p-3.5 sm:p-5 bg-white/45 space-y-2.5"
+      maxWidthClass="max-w-5xl"
+      heightClass="h-[92dvh] max-h-[92dvh] sm:h-[88vh] sm:max-h-[88vh]"
+      bodyClassName="p-3.5 sm:p-5 bg-white/45 space-y-3"
     >
+      {/* Top Control Panel: Root Folder + Date Folder Mode + Batch Queue Runner */}
+      <DriveAutoUploadControlPanel
+        config={autoUploadConfig}
+        onUpdateConfig={handleUpdateAutoUploadConfig}
+        savedFolders={settings.savedDriveFolders || []}
+        isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
+        isSigningInDrive={isSigningInDrive}
+        onConnectGoogleDrive={handleConnectGoogleDrive}
+        eligibleSocialQueueCount={eligibleSocialQueueItems.length}
+        batchStatus={batchStatus}
+        onStartBatchQueue={() => void handleStartBatchQueue()}
+        onStopBatchQueue={handleStopBatchQueue}
+      />
+
       {filteredItems.length === 0 ? (
-        <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
+        <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
           <div className="w-11 h-11 rounded-2xl bg-emerald-50/90 border border-emerald-200/85 text-emerald-600 flex items-center justify-center mb-3 shadow-2xs">
             <CheckCircle2 className="w-5 h-5" />
           </div>
@@ -261,24 +546,56 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
             'driveFileUrl',
             ft.driveFileUrl || ''
           );
-          const liveStandardFileName = generateStandardFileName(ft.id, liveTitle);
+          const liveStandardFileName = generateStandardFileName(
+            ft.id,
+            liveTitle
+          );
           const isDriveReady = hasRealDriveLink(liveDriveUrl);
           const hasSocial = Boolean(ft.originalUrl?.trim());
+          const socialPlatform = detectSocialPlatform(ft.originalUrl);
+          const socialPlatformLabel = getSocialPlatformLabel(socialPlatform);
+          const targetDateFolderName = resolveTargetDateFolderName(
+            ft.createdAt,
+            autoUploadConfig
+          );
           const isCopied = copiedId === ft.id;
           const rowSyncStatus = getItemStatus(ft.id);
+          const uploadProgress = itemUploadProgressMap[ft.id];
+          const isRowUploading =
+            uploadProgress?.phase === 'EXTRACTING_SOCIAL' ||
+            uploadProgress?.phase === 'ENSURING_FOLDER' ||
+            uploadProgress?.phase === 'UPLOADING_DRIVE';
+          const isDragOver = dragOverFootageId === ft.id;
 
           return (
             <div
               key={ft.id}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragOverFootageId !== ft.id) {
+                  setDragOverFootageId(ft.id);
+                }
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragOverFootageId === ft.id) {
+                  setDragOverFootageId(null);
+                }
+              }}
+              onDrop={(e) => handleCardFileDrop(ft, e)}
               className={`rounded-2xl border p-3.5 transition-all space-y-2.5 shadow-2xs ${
-                rowSyncStatus.state === 'ERROR'
+                isDragOver
+                  ? 'bg-sky-50/90 border-sky-400 ring-2 ring-sky-200/80'
+                  : rowSyncStatus.state === 'ERROR'
                   ? 'bg-rose-50/85 border-rose-200/90'
                   : isDriveReady
                   ? 'bg-emerald-50/60 border-emerald-200/85'
                   : 'ios-glass-card border-white/90 hover:border-indigo-200/90'
               }`}
             >
-              {/* Row 1: ID + Date + Drive Status + Live Cloud Sync Status + Quick Actions */}
+              {/* Row 1: ID + Date + Target Date Folder Pill + Drive Status + Quick Upload Actions */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-mono text-xs font-bold shrink-0 shadow-2xs">
@@ -287,7 +604,14 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                   </span>
 
                   <span className="text-[11px] font-mono text-slate-500 tabular-nums">
-                    {formatThaiDate(ft.createdAt)}
+                    สร้าง: {formatThaiDate(ft.createdAt)}
+                  </span>
+
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50/90 border border-indigo-200/80 text-indigo-800 font-mono text-[10px] font-bold tabular-nums"
+                    title="ชื่อโฟลเดอร์รายวันปลายทางใน Google Drive"
+                  >
+                    <span>โฟลเดอร์: {targetDateFolderName}</span>
                   </span>
 
                   {isDriveReady ? (
@@ -311,22 +635,68 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
+                  {/* Auto-Extract Social & Upload to Date Folder Button */}
+                  {hasSocial && (
+                    <button
+                      type="button"
+                      disabled={isRowUploading}
+                      onClick={() => void handleSingleItemAutoUpload(ft)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:opacity-55 text-white text-[11px] font-extrabold transition-all cursor-pointer shadow-2xs"
+                      title={`ดึงคลิปจาก ${socialPlatformLabel} เปลี่ยนชื่อเป็น ${liveStandardFileName} และอัปโหลดเข้าโฟลเดอร์ ${targetDateFolderName} บน Google Drive อัตโนมัติ`}
+                    >
+                      {isRowUploading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <CloudUpload className="w-3 h-3" />
+                      )}
+                      <span>ดึง {socialPlatformLabel} ขึ้น Drive</span>
+                    </button>
+                  )}
+
+                  {/* Local MP4 File Picker / Drag-and-Drop Fallback Upload Button */}
+                  <label
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors shadow-2xs ${
+                      isRowUploading
+                        ? 'opacity-50 pointer-events-none bg-slate-100 border-slate-200 text-slate-500'
+                        : 'bg-emerald-50/95 hover:bg-emerald-100/90 border-emerald-200/90 text-emerald-900 cursor-pointer'
+                    }`}
+                    title={`เลือกไฟล์ .MP4 จากเครื่อง (หรือลากไฟล์มาวางบนการ์ดนี้) เพื่อตั้งชื่อ ${liveStandardFileName} และอัปโหลดเข้าโฟลเดอร์ ${targetDateFolderName} อัตโนมัติ`}
+                  >
+                    <FileVideo className="w-3 h-3 text-emerald-600" />
+                    <span>อัปโหลดไฟล์ MP4</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/*"
+                      disabled={isRowUploading}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          void handleSingleItemAutoUpload(ft, file);
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
                   {/* Copy Standard File Name Button */}
                   <button
                     type="button"
-                    onClick={() => handleCopyFileName(ft.id, liveStandardFileName)}
+                    onClick={() =>
+                      handleCopyFileName(ft.id, liveStandardFileName)
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/85 hover:bg-indigo-50/80 border border-indigo-100/90 text-[11px] font-bold text-slate-700 hover:text-indigo-900 transition-colors cursor-pointer shadow-2xs"
                     title={`คัดลอกชื่อไฟล์: ${liveStandardFileName}`}
                   >
                     {isCopied ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-600" />
-                        <span className="text-emerald-800">คัดลอกชื่อไฟล์แล้ว</span>
+                        <span className="text-emerald-800">คัดลอกชื่อแล้ว</span>
                       </>
                     ) : (
                       <>
                         <FileCode className="w-3 h-3 text-indigo-400" />
-                        <span className="font-mono max-w-[140px] sm:max-w-[200px] truncate">
+                        <span className="font-mono max-w-[125px] sm:max-w-[170px] truncate">
                           {liveStandardFileName}
                         </span>
                         <Copy className="w-3 h-3 text-indigo-400" />
@@ -340,10 +710,11 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                       href={ft.originalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50/90 hover:bg-sky-100/90 border border-sky-200/85 text-sky-800 text-[11px] font-bold transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50/90 hover:bg-sky-100/90 border border-sky-200/85 text-sky-800 text-[11px] font-bold transition-colors shadow-2xs"
+                      title="เปิดลิงก์ต้นฉบับในแท็บใหม่"
                     >
                       <ExternalLink className="w-3 h-3 text-sky-600" />
-                      <span>เปิดลิงก์ Social</span>
+                      <span className="hidden sm:inline">เปิดลิงก์</span>
                     </a>
                   )}
 
@@ -395,7 +766,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                     }
                     onPaste={(e) => handleDrivePaste(ft.id, e)}
                     onBlur={() => void flushItem(ft.id)}
-                    placeholder="วางลิงก์ Google Drive ที่นี่ (https://drive.google.com/file/d/...)..."
+                    placeholder="วางลิงก์ Google Drive ที่นี่ หรือกดปุ่มดึงขึ้น Drive อัตโนมัติด้านบน..."
                     className={`w-full pl-8 pr-3 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
                       isDriveReady
                         ? 'bg-white/95 border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'
@@ -405,13 +776,61 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Social Link Preview */}
-              {hasSocial && (
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate px-0.5">
-                  <Link2 className="w-3 h-3 text-sky-600 shrink-0" />
-                  <span className="font-mono truncate">{ft.originalUrl}</span>
+              {/* Per-Row Live Auto-Upload Progress / Error Feedback Banner */}
+              {uploadProgress && uploadProgress.phase !== 'IDLE' && (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
+                    uploadProgress.phase === 'ERROR'
+                      ? 'bg-rose-50/90 border-rose-200 text-rose-900'
+                      : uploadProgress.phase === 'SUCCESS'
+                      ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900'
+                      : 'bg-sky-50/90 border-sky-200 text-sky-950'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {isRowUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 shrink-0" />
+                    ) : uploadProgress.phase === 'SUCCESS' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {uploadProgress.statusText}
+                      {uploadProgress.errorMessage
+                        ? ` — ${uploadProgress.errorMessage}`
+                        : ''}
+                    </span>
+                  </div>
+
+                  {uploadProgress.driveFileUrl && (
+                    <a
+                      href={uploadProgress.driveFileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:underline shrink-0"
+                    >
+                      <span>เปิดไฟล์บน Drive</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                 </div>
               )}
+
+              {/* Optional Social Link Preview + Drag-and-Drop Hint */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-0.5">
+                {hasSocial ? (
+                  <div className="flex items-center gap-1.5 truncate min-w-0">
+                    <Link2 className="w-3 h-3 text-sky-600 shrink-0" />
+                    <span className="font-mono truncate">{ft.originalUrl}</span>
+                  </div>
+                ) : (
+                  <span className="text-slate-400">ไม่มีลิงก์ Social ต้นฉบับ</span>
+                )}
+                <span className="text-[10px] text-indigo-500 font-semibold shrink-0">
+                  ลากไฟล์ .MP4 วางบนการ์ดนี้เพื่ออัปโหลดเข้าโฟลเดอร์ {targetDateFolderName} ได้ทันที
+                </span>
+              </div>
             </div>
           );
         })

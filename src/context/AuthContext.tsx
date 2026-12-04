@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User } from 'firebase/auth';
 import {
+  AppAuthUser,
   authService,
   loadPersistedDriveTokenPayload,
   UserProfile,
@@ -15,7 +15,7 @@ import {
 } from '../firebase/cmsSupabaseConfig';
 
 interface AuthContextType {
-  currentUser: User | null;
+  currentUser: AppAuthUser | null;
   userProfile: UserProfile | null;
   role: UserRole;
   isAdmin: boolean;
@@ -23,8 +23,6 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
-  loginWithEmail: (email: string, pass: string) => Promise<void>;
-  registerWithEmail: (email: string, pass: string, name: string, role?: UserRole) => Promise<void>;
   quickLoginAsRole: (role: UserRole, customName?: string) => Promise<void>;
   signInWithGoogle: () => Promise<string>;
   driveAccessToken: string | null;
@@ -34,8 +32,10 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [currentUser, setCurrentUser] = useState<AppAuthUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -44,7 +44,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
   const [cloudBackendKey, setCloudBackendKey] = useState<string>(() => {
     const cfg = loadCmsSupabaseDbConfig();
-    return isCmsSupabaseConfigured(cfg) ? `supabase::${cfg.url}::${cfg.anonKey}` : 'firestore';
+    return isCmsSupabaseConfigured(cfg)
+      ? `supabase::${cfg.url}::${cfg.anonKey}`
+      : 'firestore';
   });
 
   useEffect(() => {
@@ -57,10 +59,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    // Test initial connection
     testFirestoreConnection();
 
-    // Listen to Firebase Auth state
+    // Listen to direct Google Identity Services (GIS) auth session state
     const unsubscribe = authService.onAuthChange(async (user) => {
       setCurrentUser(user);
       if (user) {
@@ -112,7 +113,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const localPayload = loadPersistedDriveTokenPayload();
 
         if (cloudAuth && cloudAuth.token && cloudAuth.expiresAt > now) {
-          // Valid token on Cloud -> sync to localStorage and state on this machine
           authService.setDriveAccessToken(cloudAuth.token, {
             expiresAt: cloudAuth.expiresAt,
             connectedEmail: cloudAuth.connectedEmail,
@@ -120,8 +120,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
           setDriveAccessToken(cloudAuth.token);
           scheduleExpiry(cloudAuth.expiresAt);
-        } else if (localPayload && localPayload.token && localPayload.expiresAt > now) {
-          // Valid token in local browser -> auto-upload to Cloud so other devices receive it
+        } else if (
+          localPayload &&
+          localPayload.token &&
+          localPayload.expiresAt > now
+        ) {
           authService.setDriveAccessToken(localPayload.token, {
             expiresAt: localPayload.expiresAt,
             connectedEmail: localPayload.connectedEmail,
@@ -130,7 +133,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setDriveAccessToken(localPayload.token);
           scheduleExpiry(localPayload.expiresAt);
         } else {
-          // Both expired or empty
           authService.setDriveAccessToken(null, { syncToCloud: false });
           setDriveAccessToken(null);
         }
@@ -146,31 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [cloudBackendKey]);
 
-  const loginWithEmail = async (email: string, pass: string) => {
-    setIsLoading(true);
-    try {
-      const profile = await authService.login(email, pass);
-      setUserProfile(profile);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const registerWithEmail = async (
-    email: string,
-    pass: string,
-    name: string,
-    role: UserRole = 'ADMIN'
-  ) => {
-    setIsLoading(true);
-    try {
-      const profile = await authService.register(email, pass, name, role);
-      setUserProfile(profile);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const quickLoginAsRole = async (role: UserRole, customName?: string) => {
     setIsLoading(true);
     try {
@@ -184,7 +161,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = async (): Promise<string> => {
     setIsLoading(true);
     try {
-      const { user, accessToken, profile } = await authService.signInWithGoogle();
+      const { user, accessToken, profile } =
+        await authService.signInWithGoogle();
       setCurrentUser(user);
       setUserProfile(profile);
       setDriveAccessToken(accessToken);
@@ -202,7 +180,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: `session-${savedRole.toLowerCase()}`,
       email: savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
       displayName:
-        savedRole === 'ADMIN' ? 'หัวหน้าโปรดิวเซอร์ (Admin)' : 'ผู้ตัดต่อ (Editor)',
+        savedRole === 'ADMIN'
+          ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
+          : 'ผู้ตัดต่อ (Editor)',
       role: savedRole,
     });
   };
@@ -210,7 +190,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentRole: UserRole = userProfile?.role || 'EDITOR';
   const isAdmin = currentRole === 'ADMIN' || currentRole === 'PRODUCER';
   const isEditor = currentRole === 'EDITOR' || isAdmin;
-  // Connected if a valid (non-expired) driveAccessToken is available locally or via Cloud Sync
   const isGoogleDriveConnected = Boolean(driveAccessToken);
 
   return (
@@ -224,8 +203,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthModalOpen,
         setIsAuthModalOpen,
-        loginWithEmail,
-        registerWithEmail,
         quickLoginAsRole,
         signInWithGoogle,
         driveAccessToken,

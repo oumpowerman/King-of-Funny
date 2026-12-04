@@ -1,16 +1,3 @@
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  signInAnonymously,
-  signInWithPopup,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  User,
-  updateProfile,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from './config';
 import { firestoreService } from './firestoreService';
 import { isCmsSupabaseConfigured } from './cmsSupabaseConfig';
 import {
@@ -18,8 +5,20 @@ import {
   fetchCmsSingleRow,
   upsertCmsSingleRow,
 } from './cmsSupabaseBackend';
+import {
+  requestGoogleDriveTokenViaGis,
+  revokeGoogleDriveTokenViaGis,
+} from '../services/googleIdentityAuthService';
 
 export type UserRole = 'ADMIN' | 'EDITOR' | 'PRODUCER';
+
+export interface AppAuthUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL?: string | null;
+  isAnonymous?: boolean;
+}
 
 export interface UserProfile {
   id: string;
@@ -31,6 +30,8 @@ export interface UserProfile {
 }
 
 const DRIVE_TOKEN_STORAGE_KEY = 'rrl_google_drive_token_v1';
+const AUTH_USER_STORAGE_KEY = 'rrl_google_auth_user_v1';
+const ROLE_STORAGE_KEY = 'rrl_active_user_role_v1';
 const DRIVE_TOKEN_TTL_MS = 50 * 60 * 1000; // 50 minutes (Google OAuth access tokens last 60 mins)
 
 export interface PersistedDriveTokenPayload {
@@ -98,16 +99,29 @@ export function savePersistedDriveToken(
   }
 }
 
-// Token cache for Google Workspace Drive API (backed by localStorage + Firestore Cloud for 50-minute cross-tab & cross-device reuse)
-let cachedDriveAccessToken: string | null = loadPersistedDriveToken();
+function loadPersistedAuthUser(): AppAuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AppAuthUser;
+    if (!parsed || !parsed.uid) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
-const googleDriveProvider = new GoogleAuthProvider();
-googleDriveProvider.addScope('https://www.googleapis.com/auth/drive.readonly');
-googleDriveProvider.setCustomParameters({
-  prompt: 'select_account',
-});
-
-const ROLE_STORAGE_KEY = 'rrl_active_user_role_v1';
+function savePersistedAuthUser(user: AppAuthUser | null): void {
+  try {
+    if (!user) {
+      localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadPersistedRole(): UserRole {
   try {
@@ -129,21 +143,46 @@ function savePersistedRole(role: UserRole): void {
   }
 }
 
+// Token & auth state listeners (pure Google Identity Services — zero Firebase Auth)
+let cachedDriveAccessToken: string | null = loadPersistedDriveToken();
+let currentAuthUser: AppAuthUser | null = loadPersistedAuthUser();
+const authListeners = new Set<(user: AppAuthUser | null) => void>();
+
+function notifyAuthListeners(user: AppAuthUser | null): void {
+  currentAuthUser = user;
+  savePersistedAuthUser(user);
+  authListeners.forEach((listener) => {
+    try {
+      listener(user);
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+function makeStableUidFromEmail(email: string): string {
+  return `gis_${email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+}
+
 export const authService = {
   getPersistedRole(): UserRole {
     return loadPersistedRole();
   },
 
-  // Listen to auth state changes
-  onAuthChange(callback: (user: User | null) => void) {
-    return onAuthStateChanged(auth, (user) => {
-      // Preserve valid local/cloud Drive token within its 50-minute window even across devices
-      const validToken = loadPersistedDriveToken();
-      if (validToken) {
-        cachedDriveAccessToken = validToken;
-      }
-      callback(user);
+  // Subscribe to local GIS auth session state (zero Firebase Auth)
+  onAuthChange(callback: (user: AppAuthUser | null) => void) {
+    authListeners.add(callback);
+    const validToken = loadPersistedDriveToken();
+    if (validToken) {
+      cachedDriveAccessToken = validToken;
+    }
+    // Emit initial state asynchronously to mirror auth lifecycle cleanly
+    queueMicrotask(() => {
+      callback(currentAuthUser);
     });
+    return () => {
+      authListeners.delete(callback);
+    };
   },
 
   getDriveAccessToken(): string | null {
@@ -162,10 +201,23 @@ export const authService = {
   ) {
     cachedDriveAccessToken = token;
     savePersistedDriveToken(token, options);
+
+    if (token && options?.connectedEmail && !currentAuthUser) {
+      const hydratedUser: AppAuthUser = {
+        uid: makeStableUidFromEmail(options.connectedEmail),
+        email: options.connectedEmail,
+        displayName: options.connectedEmail.split('@')[0] || 'Google Drive User',
+        isAnonymous: false,
+      };
+      notifyAuthListeners(hydratedUser);
+    }
   },
 
-  // Fetch or create user profile doc in Supabase CMS (if configured) or Firestore
-  async getUserProfile(user: User, fallbackRole?: UserRole): Promise<UserProfile> {
+  // Fetch or create user profile in Supabase CMS (if configured) or local session
+  async getUserProfile(
+    user: AppAuthUser,
+    fallbackRole?: UserRole
+  ): Promise<UserProfile> {
     const defaultRole = fallbackRole || loadPersistedRole();
     try {
       if (isCmsSupabaseConfigured()) {
@@ -179,7 +231,7 @@ export const authService = {
           savePersistedRole(resolvedRole);
           return {
             id: user.uid,
-            email: user.email || existing.email || 'anonymous@studio.local',
+            email: user.email || existing.email || 'team@studio.local',
             displayName: user.displayName || existing.displayName || 'Team Member',
             role: resolvedRole,
             createdAt: existing.createdAt,
@@ -190,7 +242,7 @@ export const authService = {
         const newProfile: UserProfile = {
           id: user.uid,
           email: user.email || `${user.uid.slice(0, 8)}@studio.local`,
-          displayName: user.displayName || `Editor #${user.uid.slice(0, 4)}`,
+          displayName: user.displayName || 'Team Member',
           role: defaultRole,
           createdAt: new Date().toISOString(),
           lastLoginAt: new Date().toISOString(),
@@ -204,160 +256,93 @@ export const authService = {
         savePersistedRole(defaultRole);
         return newProfile;
       }
-
-      const userDocRef = doc(db, 'users', user.uid);
-      const snapshot = await getDoc(userDocRef);
-
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        const resolvedRole = (data.role as UserRole) || defaultRole;
-        savePersistedRole(resolvedRole);
-        return {
-          id: user.uid,
-          email: user.email || data.email || 'anonymous@studio.local',
-          displayName: user.displayName || data.displayName || 'Team Member',
-          role: resolvedRole,
-          createdAt: data.createdAt,
-          lastLoginAt: data.lastLoginAt,
-        };
-      }
-
-      // Create new profile doc
-      const newProfile: UserProfile = {
-        id: user.uid,
-        email: user.email || `${user.uid.slice(0, 8)}@studio.local`,
-        displayName: user.displayName || `Editor #${user.uid.slice(0, 4)}`,
-        role: defaultRole,
-        createdAt: new Date().toISOString(),
-        lastLoginAt: new Date().toISOString(),
-      };
-
-      await setDoc(userDocRef, {
-        ...newProfile,
-        serverCreatedAt: serverTimestamp(),
-      });
-
-      savePersistedRole(defaultRole);
-      return newProfile;
     } catch (err) {
       console.warn('Failed to fetch/save user profile:', err);
-      return {
-        id: user.uid,
-        email: user.email || 'offline@studio.local',
-        displayName: user.displayName || 'Team Member',
-        role: defaultRole,
-      };
     }
+
+    savePersistedRole(defaultRole);
+    return {
+      id: user.uid,
+      email: user.email || 'team@studio.local',
+      displayName: user.displayName || 'Team Member',
+      role: defaultRole,
+      lastLoginAt: new Date().toISOString(),
+    };
   },
 
-  // Sign up with Email & Password
-  async register(email: string, pass: string, displayName: string, role: UserRole = 'ADMIN') {
-    savePersistedRole(role);
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    if (displayName) {
-      await updateProfile(cred.user, { displayName });
-    }
-    return this.getUserProfile(cred.user, role);
-  },
-
-  // Sign in with Email & Password
-  async login(email: string, pass: string) {
-    const cred = await signInWithEmailAndPassword(auth, email, pass);
-    return this.getUserProfile(cred.user);
-  },
-
-  // Quick 1-Click Team Member Role Switch (Works with Google user or Local Session without requiring Anonymous Auth)
+  // Quick 1-Click Team Member Role Switch (100% local + Supabase profile sync, zero Firebase Auth)
   async quickLoginAs(role: UserRole, customName?: string): Promise<UserProfile> {
     savePersistedRole(role);
     const displayName =
-      customName || (role === 'ADMIN' ? 'หัวหน้าโปรดิวเซอร์ (Admin)' : 'ผู้ตัดต่อคลิป (Editor)');
+      customName ||
+      (role === 'ADMIN' ? 'หัวหน้าโปรดิวเซอร์ (Admin)' : 'ผู้ตัดต่อคลิป (Editor)');
 
-    // 1. If already signed in with a Firebase user (e.g. Google), update their role in Cloud
-    if (auth.currentUser) {
-      const currentUser = auth.currentUser;
+    if (currentAuthUser) {
       const updatedProfile: UserProfile = {
-        id: currentUser.uid,
-        email: currentUser.email || `${role.toLowerCase()}@studio.local`,
-        displayName: currentUser.displayName || displayName,
-        role,
-        lastLoginAt: new Date().toISOString(),
-      };
-      try {
-        if (isCmsSupabaseConfigured()) {
-          await upsertCmsSingleRow(
-            CMS_TABLES.system_settings,
-            `user_profile_${currentUser.uid}`,
-            updatedProfile as unknown as Record<string, unknown>,
-            true
-          );
-        } else {
-          const userDocRef = doc(db, 'users', currentUser.uid);
-          await setDoc(userDocRef, updatedProfile, { merge: true });
-        }
-      } catch (err) {
-        console.warn('Could not update role in Cloud users doc:', err);
-      }
-
-      return updatedProfile;
-    }
-
-    // 2. Try Anonymous Auth only if enabled; if restricted (auth/admin-restricted-operation), fallback cleanly to local session profile
-    try {
-      const cred = await signInAnonymously(auth);
-      await updateProfile(cred.user, { displayName });
-      const anonProfile: UserProfile = {
-        id: cred.user.uid,
-        email: `${role.toLowerCase()}-${cred.user.uid.slice(0, 5)}@studio.local`,
-        displayName,
+        id: currentAuthUser.uid,
+        email: currentAuthUser.email || `${role.toLowerCase()}@studio.local`,
+        displayName: currentAuthUser.displayName || displayName,
         role,
         lastLoginAt: new Date().toISOString(),
       };
       if (isCmsSupabaseConfigured()) {
-        await upsertCmsSingleRow(
-          CMS_TABLES.system_settings,
-          `user_profile_${cred.user.uid}`,
-          anonProfile as unknown as Record<string, unknown>,
-          true
-        );
-      } else {
-        const userDocRef = doc(db, 'users', cred.user.uid);
-        await setDoc(userDocRef, anonProfile, { merge: true });
+        try {
+          await upsertCmsSingleRow(
+            CMS_TABLES.system_settings,
+            `user_profile_${currentAuthUser.uid}`,
+            updatedProfile as unknown as Record<string, unknown>,
+            true
+          );
+        } catch (err) {
+          console.warn('Could not update role in Supabase profile:', err);
+        }
       }
-      return this.getUserProfile(cred.user, role);
-    } catch {
-      // Anonymous auth is disabled in Firebase Console (normal default) -> return instant session profile
-      return {
-        id: `session-${role.toLowerCase()}`,
-        email: role === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
-        displayName,
-        role,
-        lastLoginAt: new Date().toISOString(),
-      };
+      return updatedProfile;
     }
+
+    return {
+      id: `session-${role.toLowerCase()}`,
+      email: role === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
+      displayName,
+      role,
+      lastLoginAt: new Date().toISOString(),
+    };
   },
 
-  // Sign in with Google (OAuth with Drive Scope — Primary Firebase Auth Provider)
+  // Direct Google OAuth via Google Identity Services (GIS) — NO Firebase Auth required
   async signInWithGoogle(
     role?: UserRole
-  ): Promise<{ user: User; accessToken: string; profile: UserProfile }> {
+  ): Promise<{ user: AppAuthUser; accessToken: string; profile: UserProfile }> {
     const targetRole = role || loadPersistedRole();
-    const cred = await signInWithPopup(auth, googleDriveProvider);
-    const googleCredential = GoogleAuthProvider.credentialFromResult(cred);
-    const accessToken = googleCredential?.accessToken || '';
+    const { accessToken, expiresAt, userInfo } =
+      await requestGoogleDriveTokenViaGis();
+
+    const authUser: AppAuthUser = {
+      uid: makeStableUidFromEmail(userInfo.email),
+      email: userInfo.email,
+      displayName: userInfo.displayName,
+      photoURL: userInfo.photoURL || null,
+      isAnonymous: false,
+    };
+
     cachedDriveAccessToken = accessToken;
     savePersistedDriveToken(accessToken, {
-      connectedEmail: cred.user.email || undefined,
+      expiresAt,
+      connectedEmail: userInfo.email,
       syncToCloud: true,
     });
+    notifyAuthListeners(authUser);
 
-    const profile = await this.getUserProfile(cred.user, targetRole);
-    return { user: cred.user, accessToken, profile };
+    const profile = await this.getUserProfile(authUser, targetRole);
+    return { user: authUser, accessToken, profile };
   },
 
-  // Sign out
+  // Sign out & revoke GIS Google Drive token
   async logout() {
+    const tokenToRevoke = cachedDriveAccessToken || loadPersistedDriveToken();
+    revokeGoogleDriveTokenViaGis(tokenToRevoke);
     cachedDriveAccessToken = null;
     savePersistedDriveToken(null);
-    await signOut(auth);
+    notifyAuthListeners(null);
   },
 };

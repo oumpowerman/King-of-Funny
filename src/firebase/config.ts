@@ -1,5 +1,4 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
@@ -56,11 +55,8 @@ export const googleOAuthClientId =
 
 export const defaultGoogleDriveApiKey = cleanEnvValue(env.VITE_GOOGLE_DRIVE_API_KEY) || '';
 
-// Initialize Firebase App
+// Initialize Firebase App (legacy Firestore fallback only; Authentication now uses direct Google Identity Services)
 export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-
-// Initialize Auth
-export const auth = getAuth(app);
 
 // Initialize Firestore with provisioned named databaseId from firebase-applet-config.json
 // Ignore '(default)' from .env if firebase-applet-config.json specifies a provisioned database ID
