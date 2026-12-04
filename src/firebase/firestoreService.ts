@@ -69,6 +69,7 @@ import {
 } from './firestoreDriveSync';
 
 import {
+  safeMergeDatabaseToCloud,
   seedInitialDatabase,
   clearAllClipsFromCloud,
   clearAllCategoriesFromCloud,
@@ -592,7 +593,7 @@ export const firestoreService = {
         'archive_summary_stats',
         onUpdate,
         onError,
-        10_000
+        4_000
       );
     }
     const docRef = doc(db, 'system_settings', 'archive_summary_stats');
@@ -694,6 +695,7 @@ export const firestoreService = {
   saveSettings,
 
   // Admin & Seed delegates
+  safeMergeDatabaseToCloud,
   seedInitialDatabase,
   clearAllClipsFromCloud,
   clearAllCategoriesFromCloud,

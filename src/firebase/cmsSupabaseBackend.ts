@@ -261,10 +261,9 @@ export async function upsertCmsSingleRow(
   const client = getCmsSupabaseClient();
   if (!client) throw new Error('Supabase CMS client is not configured');
 
-  const nowIso =
-    typeof payload.updatedAt === 'string' && payload.updatedAt
-      ? payload.updatedAt
-      : new Date().toISOString();
+  // Always stamp a fresh write timestamp for PostgreSQL updated_at so peer delta queries
+  // (.gt('updated_at', bufferedSince)) never miss edits or outbox retries with stale client timestamps.
+  const nowIso = new Date().toISOString();
 
   let finalData = sanitizeForFirestore({
     ...payload,
@@ -320,15 +319,16 @@ export async function batchUpsertCmsRows(
 
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
+      const batchNowIso = new Date().toISOString();
       const rows = chunk.map((item) => {
-        const updatedAt =
-          typeof item.data.updatedAt === 'string' && item.data.updatedAt
-            ? item.data.updatedAt
-            : new Date().toISOString();
+        const sanitized = sanitizeForFirestore({
+          ...item.data,
+          updatedAt: batchNowIso,
+        }) as Record<string, unknown>;
         return {
           id: item.id,
-          updated_at: updatedAt,
-          data: sanitizeForFirestore(item.data),
+          updated_at: batchNowIso,
+          data: sanitized,
         };
       });
 
@@ -442,21 +442,78 @@ export async function fetchCmsServerCounts(): Promise<{
   }
 }
 
+export type CmsRealtimeConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'polling_fallback';
+
+let cmsRealtimeState: CmsRealtimeConnectionState = 'idle';
+const realtimeStateListeners = new Set<
+  (state: CmsRealtimeConnectionState) => void
+>();
+
+function setCmsRealtimeState(next: CmsRealtimeConnectionState): void {
+  if (cmsRealtimeState === next) return;
+  cmsRealtimeState = next;
+  realtimeStateListeners.forEach((fn) => {
+    try {
+      fn(next);
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+export function getCmsRealtimeStatus(): CmsRealtimeConnectionState {
+  return cmsRealtimeState;
+}
+
+export function subscribeCmsRealtimeStatus(
+  listener: (state: CmsRealtimeConnectionState) => void
+): () => void {
+  realtimeStateListeners.add(listener);
+  listener(cmsRealtimeState);
+  return () => {
+    realtimeStateListeners.delete(listener);
+  };
+}
+
+export type CmsLiveEntityCollection =
+  | 'footages'
+  | 'episodes'
+  | 'sources'
+  | 'categories'
+  | 'category_groups';
+
+export interface CmsRealtimeRowEvent {
+  collection: CmsLiveEntityCollection;
+  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
+  id: string;
+  updatedAt?: string;
+  data?: Record<string, unknown>;
+}
+
 /**
  * Subscribes to a specific row in `cms_system_settings` (or any table) using:
  * 1. Immediate initial fetch
- * 2. Supabase Realtime postgres_changes subscription
- * 3. Lightweight fallback poll on tab focus / interval so sync works even if Realtime publication wasn't enabled
+ * 2. Supabase Realtime postgres_changes subscription with live connection status tracking
+ * 3. Adaptive fallback poll (4s when Realtime isn't SUBSCRIBED, 25s gentle heartbeat when SUBSCRIBED)
+ *    plus immediate refresh on tab focus, visibilitychange, and network reconnect.
  */
 export function subscribeCmsSingleRow<T>(
   tableName: string,
   rowId: string,
   onUpdate: (data: T | null) => void,
   onError?: (err: Error) => void,
-  pollIntervalMs = 12_000
+  pollIntervalMs = 4_000
 ): () => void {
   let cancelled = false;
   let lastJson = '';
+  let isRealtimeSubscribed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const isPrimarySignalRow =
+    tableName === CMS_TABLES.system_settings && rowId === 'archive_summary_stats';
 
   const emitIfChanged = (val: T | null) => {
     if (cancelled) return;
@@ -478,7 +535,30 @@ export function subscribeCmsSingleRow<T>(
     }
   };
 
+  const scheduleNextPoll = () => {
+    if (cancelled) return;
+    if (timer) clearTimeout(timer);
+    // When Realtime WebSocket is actively SUBSCRIBED, keep a gentle 25s safety heartbeat.
+    // Otherwise poll swiftly (default 4s) while the tab is visible so sync stays responsive.
+    const nextDelay = isRealtimeSubscribed
+      ? Math.max(25_000, pollIntervalMs)
+      : Math.min(pollIntervalMs, 4_500);
+    timer = setTimeout(() => {
+      if (cancelled) return;
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void fetchLatest().finally(() => scheduleNextPoll());
+      } else {
+        scheduleNextPoll();
+      }
+    }, nextDelay);
+  };
+
   void fetchLatest();
+  scheduleNextPoll();
+
+  if (isPrimarySignalRow) {
+    setCmsRealtimeState('connecting');
+  }
 
   const client = getCmsSupabaseClient();
   const channel = client
@@ -506,33 +586,139 @@ export function subscribeCmsSingleRow<T>(
             }
           }
         )
-        .subscribe()
+        .subscribe((status) => {
+          if (cancelled) return;
+          if (status === 'SUBSCRIBED') {
+            isRealtimeSubscribed = true;
+            if (isPrimarySignalRow) setCmsRealtimeState('connected');
+            // Catch up any change that happened during handshake
+            void fetchLatest();
+            scheduleNextPoll();
+          } else if (
+            status === 'CHANNEL_ERROR' ||
+            status === 'TIMED_OUT' ||
+            status === 'CLOSED'
+          ) {
+            isRealtimeSubscribed = false;
+            if (isPrimarySignalRow) setCmsRealtimeState('polling_fallback');
+            scheduleNextPoll();
+          }
+        })
     : null;
 
-  const timer = setInterval(() => {
-    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-      void fetchLatest();
-    }
-  }, pollIntervalMs);
-
-  const handleVisibility = () => {
-    if (document.visibilityState === 'visible') {
+  const handleWake = () => {
+    if (
+      !cancelled &&
+      (typeof document === 'undefined' || document.visibilityState === 'visible')
+    ) {
       void fetchLatest();
     }
   };
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibility);
+    document.addEventListener('visibilitychange', handleWake);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', handleWake);
+    window.addEventListener('online', handleWake);
   }
 
   return () => {
     cancelled = true;
-    clearInterval(timer);
+    if (timer) clearTimeout(timer);
+    if (isPrimarySignalRow) {
+      setCmsRealtimeState('idle');
+    }
     if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', handleVisibility);
+      document.removeEventListener('visibilitychange', handleWake);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', handleWake);
+      window.removeEventListener('online', handleWake);
     }
     if (client && channel) {
       void client.removeChannel(channel);
     }
+  };
+}
+
+/**
+ * Single multiplexed Supabase Realtime channel listening directly to INSERT/UPDATE/DELETE
+ * events across all 5 core CMS tables so peer edits (or LINE Bot / external updates)
+ * appear on screen in sub-second real time with 0 extra HTTP reads.
+ */
+export function subscribeCmsRealtimeTableEvents(
+  onRowEvent: (event: CmsRealtimeRowEvent) => void
+): () => void {
+  const client = getCmsSupabaseClient();
+  if (!client) return () => {};
+
+  let cancelled = false;
+  const tableToCollection: Array<{
+    table: string;
+    collection: CmsLiveEntityCollection;
+  }> = [
+    { table: CMS_TABLES.footages, collection: 'footages' },
+    { table: CMS_TABLES.episodes, collection: 'episodes' },
+    { table: CMS_TABLES.sources, collection: 'sources' },
+    { table: CMS_TABLES.categories, collection: 'categories' },
+    { table: CMS_TABLES.category_groups, collection: 'category_groups' },
+  ];
+
+  let channel = client.channel(
+    `cms_live_entities_${Math.random().toString(36).slice(2, 8)}`
+  );
+
+  tableToCollection.forEach(({ table, collection }) => {
+    channel = channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table,
+      },
+      (payload) => {
+        if (cancelled) return;
+        const eventType = payload.eventType as 'INSERT' | 'UPDATE' | 'DELETE';
+        if (eventType === 'DELETE') {
+          const oldRow = payload.old as Partial<SqlJsonRow> | undefined;
+          const deletedId = typeof oldRow?.id === 'string' ? oldRow.id : '';
+          if (deletedId) {
+            onRowEvent({
+              collection,
+              eventType: 'DELETE',
+              id: deletedId,
+            });
+          }
+          return;
+        }
+
+        const newRow = payload.new as Partial<SqlJsonRow> | undefined;
+        const rowId =
+          typeof newRow?.id === 'string'
+            ? newRow.id
+            : typeof (newRow?.data as { id?: unknown } | undefined)?.id === 'string'
+            ? String((newRow?.data as { id: string }).id)
+            : '';
+
+        if (rowId && newRow?.data && typeof newRow.data === 'object') {
+          onRowEvent({
+            collection,
+            eventType,
+            id: rowId,
+            updatedAt:
+              typeof newRow.updated_at === 'string' ? newRow.updated_at : undefined,
+            data: newRow.data as Record<string, unknown>,
+          });
+        }
+      }
+    );
+  });
+
+  channel.subscribe();
+
+  return () => {
+    cancelled = true;
+    void client.removeChannel(channel);
   };
 }
 

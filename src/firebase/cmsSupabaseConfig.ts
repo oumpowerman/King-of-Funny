@@ -31,8 +31,8 @@ export function loadCmsSupabaseDbConfig(): CmsSupabaseDbConfig {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<CmsSupabaseDbConfig>;
       return {
-        url: (parsed.url ?? DEFAULT_CMS_SUPABASE_DB_CONFIG.url).trim(),
-        anonKey: (parsed.anonKey ?? DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey).trim(),
+        url: (parsed.url || DEFAULT_CMS_SUPABASE_DB_CONFIG.url).trim(),
+        anonKey: (parsed.anonKey || DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey).trim(),
         enabled: parsed.enabled !== undefined ? Boolean(parsed.enabled) : true,
         updatedAt: parsed.updatedAt,
       };
@@ -254,16 +254,27 @@ DROP POLICY IF EXISTS "cms_drive_sync_records_all_access" ON public.cms_drive_sy
 CREATE POLICY "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records FOR ALL USING (true) WITH CHECK (true);
 
 -- ============================================================================
--- เปิดใช้งาน Realtime บนตาราง cms_system_settings และตารางหลัก
+-- เปิดใช้งาน Realtime บนตารางสัญญาณซิงก์และตารางข้อมูลหลักทั้งหมด (ซิงก์สดข้ามเครื่องทันที)
 -- ============================================================================
 DO $$
+DECLARE
+  tbl TEXT;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND tablename = 'cms_system_settings'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.cms_system_settings;
-  END IF;
+  FOREACH tbl IN ARRAY ARRAY[
+    'cms_system_settings',
+    'cms_footages',
+    'cms_episodes',
+    'cms_sources',
+    'cms_categories',
+    'cms_category_groups'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND tablename = tbl
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+    END IF;
+  END LOOP;
 EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;

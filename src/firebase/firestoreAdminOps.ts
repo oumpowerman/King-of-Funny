@@ -27,13 +27,33 @@ export interface SeedResult {
   deletedCount: number;
 }
 
-export async function seedInitialDatabase(
+export async function safeMergeDatabaseToCloud(
   categories: CategoryTag[],
   footages: Footage[],
   episodes: Episode[],
   settings: SystemSettings,
   categoryGroups: CategoryGroup[] = INITIAL_CATEGORY_GROUPS,
   sources: RawSource[] = []
+): Promise<SeedResult> {
+  return seedInitialDatabase(
+    categories,
+    footages,
+    episodes,
+    settings,
+    categoryGroups,
+    sources,
+    false
+  );
+}
+
+export async function seedInitialDatabase(
+  categories: CategoryTag[],
+  footages: Footage[],
+  episodes: Episode[],
+  settings: SystemSettings,
+  categoryGroups: CategoryGroup[] = INITIAL_CATEGORY_GROUPS,
+  sources: RawSource[] = [],
+  purgeOrphans = true
 ): Promise<SeedResult> {
   const now = new Date().toISOString();
 
@@ -72,7 +92,7 @@ export async function seedInitialDatabase(
     updatedAt: now,
     lastMutationAt: now,
     lastMutationBy: CLIENT_INSTANCE_ID,
-    lastMutationType: 'admin:seed',
+    lastMutationType: purgeOrphans ? 'admin:seed' : 'admin:safe_merge',
     collectionVersions: {
       categories: now,
       category_groups: now,
@@ -85,13 +105,14 @@ export async function seedInitialDatabase(
 
   if (isCmsSupabaseConfigured()) {
     let deletedCount = 0;
-    try {
-      const [delCats, delGroups, delSources, delFootages, delEpisodes] =
-        await Promise.all([
-          purgeOrphanedCmsRows(
-            CMS_TABLES.categories,
-            new Set(categories.map((c) => c.id))
-          ),
+    if (purgeOrphans) {
+      try {
+        const [delCats, delGroups, delSources, delFootages, delEpisodes] =
+          await Promise.all([
+            purgeOrphanedCmsRows(
+              CMS_TABLES.categories,
+              new Set(categories.map((c) => c.id))
+            ),
           purgeOrphanedCmsRows(
             CMS_TABLES.category_groups,
             new Set(categoryGroups.map((g) => g.id))
@@ -111,8 +132,9 @@ export async function seedInitialDatabase(
         ]);
       deletedCount =
         delCats + delGroups + delSources + delFootages + delEpisodes;
-    } catch (purgeErr) {
-      console.warn('Supabase seedInitialDatabase purge orphans warning:', purgeErr);
+      } catch (purgeErr) {
+        console.warn('Supabase seedInitialDatabase purge orphans warning:', purgeErr);
+      }
     }
 
     await upsertCmsSingleRow(
@@ -215,64 +237,66 @@ export async function seedInitialDatabase(
   const ops: BatchWriteOp[] = [];
   let deletedCount = 0;
 
-  // 1. Scan Cloud to identify and purge orphaned documents not present in Machine A
-  try {
-    const [
-      categoriesSnap,
-      groupsSnap,
-      sourcesSnap,
-      footagesSnap,
-      episodesSnap,
-    ] = await Promise.all([
-      getDocs(collection(db, 'categories')),
-      getDocs(collection(db, 'category_groups')),
-      getDocs(collection(db, 'sources')),
-      getDocs(collection(db, 'footages')),
-      getDocs(collection(db, 'episodes')),
-    ]);
+  // 1. Scan Cloud to identify and purge orphaned documents ONLY when purgeOrphans is explicitly true
+  if (purgeOrphans) {
+    try {
+      const [
+        categoriesSnap,
+        groupsSnap,
+        sourcesSnap,
+        footagesSnap,
+        episodesSnap,
+      ] = await Promise.all([
+        getDocs(collection(db, 'categories')),
+        getDocs(collection(db, 'category_groups')),
+        getDocs(collection(db, 'sources')),
+        getDocs(collection(db, 'footages')),
+        getDocs(collection(db, 'episodes')),
+      ]);
 
-    const incomingCatIds = new Set(categories.map((c) => c.id));
-    const incomingGroupIds = new Set(categoryGroups.map((g) => g.id));
-    const incomingSourceIds = new Set(sources.map((s) => s.id));
-    const incomingFootageIds = new Set(footages.map((f) => f.id));
-    const incomingEpisodeIds = new Set(episodes.map((e) => e.id));
+      const incomingCatIds = new Set(categories.map((c) => c.id));
+      const incomingGroupIds = new Set(categoryGroups.map((g) => g.id));
+      const incomingSourceIds = new Set(sources.map((s) => s.id));
+      const incomingFootageIds = new Set(footages.map((f) => f.id));
+      const incomingEpisodeIds = new Set(episodes.map((e) => e.id));
 
-    categoriesSnap.forEach((docSnap) => {
-      if (!incomingCatIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-        deletedCount++;
-      }
-    });
+      categoriesSnap.forEach((docSnap) => {
+        if (!incomingCatIds.has(docSnap.id)) {
+          ops.push({ type: 'delete', ref: docSnap.ref });
+          deletedCount++;
+        }
+      });
 
-    groupsSnap.forEach((docSnap) => {
-      if (!incomingGroupIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-        deletedCount++;
-      }
-    });
+      groupsSnap.forEach((docSnap) => {
+        if (!incomingGroupIds.has(docSnap.id)) {
+          ops.push({ type: 'delete', ref: docSnap.ref });
+          deletedCount++;
+        }
+      });
 
-    sourcesSnap.forEach((docSnap) => {
-      if (!incomingSourceIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-        deletedCount++;
-      }
-    });
+      sourcesSnap.forEach((docSnap) => {
+        if (!incomingSourceIds.has(docSnap.id)) {
+          ops.push({ type: 'delete', ref: docSnap.ref });
+          deletedCount++;
+        }
+      });
 
-    footagesSnap.forEach((docSnap) => {
-      if (!incomingFootageIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-        deletedCount++;
-      }
-    });
+      footagesSnap.forEach((docSnap) => {
+        if (!incomingFootageIds.has(docSnap.id)) {
+          ops.push({ type: 'delete', ref: docSnap.ref });
+          deletedCount++;
+        }
+      });
 
-    episodesSnap.forEach((docSnap) => {
-      if (!incomingEpisodeIds.has(docSnap.id)) {
-        ops.push({ type: 'delete', ref: docSnap.ref });
-        deletedCount++;
-      }
-    });
-  } catch (scanErr) {
-    console.warn('seedInitialDatabase: scan for orphans warning:', scanErr);
+      episodesSnap.forEach((docSnap) => {
+        if (!incomingEpisodeIds.has(docSnap.id)) {
+          ops.push({ type: 'delete', ref: docSnap.ref });
+          deletedCount++;
+        }
+      });
+    } catch (scanErr) {
+      console.warn('seedInitialDatabase: scan for orphans warning:', scanErr);
+    }
   }
 
   // 2. Save settings

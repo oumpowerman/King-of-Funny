@@ -22,6 +22,7 @@ import {
 import { BaseModal } from '../ui/BaseModal';
 import { SyncHistoryCard } from './SyncHistoryCard';
 import { CmsSupabaseSetupPanel } from './CmsSupabaseSetupPanel';
+import { CloudRecoveryPanel } from './CloudRecoveryPanel';
 
 const COLLECTION_THAI_LABELS: Record<string, string> = {
   footages: 'ฟุตเทจ',
@@ -274,6 +275,9 @@ export const SyncCenterModal: React.FC = () => {
         onMigrateLocalToSupabase={seedToCloud}
         onRefreshAfterSetup={manualDeltaRefresh}
       />
+
+      {/* 1.3 Dual-Cloud Inspector (Firestore vs Supabase) & Zero-Delete Safe Recovery */}
+      <CloudRecoveryPanel />
 
       {/* 1.5 Browser Version & Cross-Browser Force-Sync Control Card */}
       <div

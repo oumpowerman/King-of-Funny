@@ -17,6 +17,8 @@ import {
   loadCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
 } from '../../firebase/cmsSupabaseConfig';
+import { subscribeCmsRealtimeTableEvents } from '../../firebase/cmsSupabaseBackend';
+import { applyCmsRealtimeRowEvent } from './applyCmsRealtimeRowEvent';
 import { cmsRepository } from '../../services/cmsRepository';
 import { idbStorageService } from '../../services/idbStorageService';
 import {
@@ -503,6 +505,7 @@ export function useCMSCloudAndStorageSync(
                 }
               });
               const merged = Array.from(map.values());
+              footageCountRef.current = merged.length;
               cmsRepository.saveFootage(merged);
               return merged;
             });
@@ -523,6 +526,7 @@ export function useCMSCloudAndStorageSync(
                 }
               });
               const merged = Array.from(map.values());
+              episodesCountRef.current = merged.length;
               cmsRepository.saveEpisodes(merged);
               return merged;
             });
@@ -543,6 +547,7 @@ export function useCMSCloudAndStorageSync(
                 }
               });
               const merged = Array.from(map.values());
+              sourcesCountRef.current = merged.length;
               cmsRepository.saveSources(merged);
               return merged;
             });
@@ -567,6 +572,7 @@ export function useCMSCloudAndStorageSync(
                 rawMerged,
                 rawMerged.length <= 1
               );
+              tagsCountRef.current = normalized.length;
               cmsRepository.saveTags(normalized);
               return normalized;
             });
@@ -647,12 +653,78 @@ export function useCMSCloudAndStorageSync(
           void idbStorageService.setMeta('archive_summary_stats', cloudSummary);
           void performSmartSync(cloudSummary);
         } else {
-          setIsCloudConnected(true);
-          setIsCloudSynced(true);
+          // If archive_summary_stats has not been initialized yet on Supabase (e.g. fresh DB or direct SQL/Bot rows),
+          // trigger an authoritative pull if this browser has no local data yet or cloud has rows.
+          if (isCmsSupabaseConfigured()) {
+            void firestoreService.fetchServerCollectionCounts().then((counts) => {
+              if (!counts) {
+                setIsCloudConnected(true);
+                setIsCloudSynced(true);
+                return;
+              }
+              setServerCounts(counts);
+              const hasCloudData =
+                counts.totalFootage > 0 ||
+                counts.totalEpisodes > 0 ||
+                counts.totalSources > 0 ||
+                (counts.totalCategories ?? 0) > 0;
+              if (hasCloudData) {
+                const syntheticSummary: ArchiveSummaryStats = {
+                  totalEpisodes: counts.totalEpisodes,
+                  completeEpisodesCount: 0,
+                  incompleteEpisodesCount: 0,
+                  incompleteFootageEpisodesCount: 0,
+                  distinctSeriesCount: 0,
+                  totalFootage: counts.totalFootage,
+                  usedFootageCount: 0,
+                  readyFootageCount: 0,
+                  newFootageCount: 0,
+                  coolingFootageCount: 0,
+                  untaggedFootageCount: 0,
+                  missingDriveCount: 0,
+                  totalSources: counts.totalSources,
+                  totalCategories: counts.totalCategories,
+                  updatedAt: counts.fetchedAt,
+                  lastMutationAt: counts.fetchedAt,
+                  lastMutationType: 'bootstrap:initial_pull',
+                };
+                void performSmartSync(syntheticSummary);
+              } else {
+                setIsCloudConnected(true);
+                setIsCloudSynced(true);
+              }
+            });
+          } else {
+            setIsCloudConnected(true);
+            setIsCloudSynced(true);
+          }
         }
       },
       (err) => handleSubError('archive_summary_stats', err)
     );
+
+    // Direct Supabase Realtime row events across all 5 core tables (sub-second cross-device updates, 0 extra reads)
+    const unsubDirectTableEvents = isCmsSupabaseConfigured()
+      ? subscribeCmsRealtimeTableEvents((event) => {
+          if (isWipingCloudRef.current || firestoreService.isBatchWriteInProgress()) {
+            return;
+          }
+          applyCmsRealtimeRowEvent(event, {
+            setFootage,
+            setEpisodes,
+            setSources,
+            setTags,
+            setCategoryGroups,
+            footageCountRef,
+            episodesCountRef,
+            sourcesCountRef,
+            tagsCountRef,
+            setLastSyncedAt,
+            setIsCloudConnected,
+            setIsCloudSynced,
+          });
+        })
+      : () => {};
 
     // Single document subscription: system_settings/global_rules (1 read!)
     const unsubSettings = firestoreService.subscribeSettings(
@@ -673,6 +745,7 @@ export function useCMSCloudAndStorageSync(
       unsubBatchComplete();
       unsubPulseEmitted();
       unsubSummaryStats();
+      unsubDirectTableEvents();
       unsubSettings();
     };
   }, [cloudBackendKey]);

@@ -23,7 +23,10 @@ import {
   subscribeCmsSupabaseDbConfig,
 } from '../../firebase/cmsSupabaseConfig';
 import {
+  CmsRealtimeConnectionState,
   CmsSupabaseConnectionCheckResult,
+  getCmsRealtimeStatus,
+  subscribeCmsRealtimeStatus,
   testCmsSupabaseDatabase,
 } from '../../firebase/cmsSupabaseBackend';
 
@@ -59,8 +62,14 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
     ok: boolean;
     message: string;
   } | null>(null);
+  const [realtimeState, setRealtimeState] =
+    useState<CmsRealtimeConnectionState>(getCmsRealtimeStatus);
 
   const isActive = isCmsSupabaseConfigured(config);
+
+  useEffect(() => {
+    return subscribeCmsRealtimeStatus(setRealtimeState);
+  }, []);
 
   useEffect(() => {
     const unsub = subscribeCmsSupabaseDbConfig((nextCfg) => {
@@ -157,7 +166,11 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               {isActive && checkResult?.tablesReady ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100/90 border border-emerald-300/90 text-emerald-900 text-[11px] font-extrabold">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>ใช้งานเป็นฐานข้อมูลหลักอยู่ · ไร้เพดาน Read</span>
+                  <span>
+                    {realtimeState === 'connected'
+                      ? 'Supabase Realtime สด · ไร้เพดาน Read'
+                      : 'Supabase CMS · ซิงก์อัตโนมัติทุก 4 วิ'}
+                  </span>
                 </span>
               ) : isActive ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100/90 border border-amber-300/90 text-amber-900 text-[11px] font-bold">
@@ -170,7 +183,7 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               )}
             </div>
             <p className="text-[11px] text-slate-500 truncate mt-0.5">
-              แยกโปรเจกต์เฉพาะสำหรับเก็บคลังฟุตเทจ, EP, ต้นฉบับ และหมวดหมู่แท็ก 3 ชั้น (ไม่ติดโควตา 50,000 Reads/วัน)
+              ตั้งค่า <span className="font-mono">VITE_CMS_SUPABASE_URL</span> &amp; <span className="font-mono">VITE_CMS_SUPABASE_ANON_KEY</span> บน Vercel เพื่อให้ทุกเครื่องซิงก์สดอัตโนมัติทันที
             </p>
           </div>
         </div>

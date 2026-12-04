@@ -70,7 +70,7 @@ export function useCMSAdminCloudActions({
   const seedToCloud = async () => {
     setIsSeedingToCloud(true);
     try {
-      const seedResult = await firestoreService.seedInitialDatabase(
+      const seedResult = await firestoreService.safeMergeDatabaseToCloud(
         tags,
         footage,
         episodes,
