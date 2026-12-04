@@ -336,46 +336,38 @@ export function useCMSSyncHealth({
     isManualSyncing,
   ]);
 
-  // Determine the highest available version across Firestore and live /version.json
+  // Determine whether THIS host has a newer deployed build by comparing APP_VERSION
+  // strictly against THIS host's own live /version.json (never let a different domain's
+  // build timestamp written to Supabase/Firestore trap this host in an infinite reload loop).
   const { cloudRequiredVersion, cloudRequiredVersionLabel, isOutdatedVersion } =
     useMemo(() => {
-      const firestoreVer = archiveSummaryStats?.minRequiredAppVersion || null;
-      const firestoreLabel = archiveSummaryStats?.latestDeployLabel || null;
       const serverVer = serverBuildState.metadata?.version || null;
       const serverLabel = serverBuildState.metadata?.displayLabel || null;
 
-      let highestVer = firestoreVer;
-      let highestLabel = firestoreLabel;
-
-      if (
-        serverVer &&
-        (!highestVer || compareAppVersions(highestVer, serverVer) < 0)
-      ) {
-        highestVer = serverVer;
-        highestLabel = serverLabel;
-      }
-
-      const outdatedByVersion = Boolean(
-        highestVer && compareAppVersions(APP_VERSION, highestVer) < 0
+      const outdatedByServerManifest = Boolean(
+        serverVer && compareAppVersions(APP_VERSION, serverVer) < 0
       );
-      const outdated = outdatedByVersion || serverBuildState.swNeedRefresh;
 
-      const resolvedLabel = highestVer
-        ? formatVersionDisplayLabel(highestVer, highestLabel)
-        : outdated
-        ? 'เวอร์ชันใหม่บนเซิร์ฟเวอร์'
-        : null;
+      // If /version.json responded and confirms this tab already matches (or exceeds) the host's
+      // deployed version, never trigger a false update alert from a stale SW controllerchange event.
+      const outdatedBySw =
+        !serverVer && serverBuildState.swNeedRefresh;
+
+      const outdated = outdatedByServerManifest || outdatedBySw;
+
+      const resolvedVersion = outdated ? serverVer : APP_VERSION;
+      const resolvedLabel = outdated
+        ? serverVer
+          ? formatVersionDisplayLabel(serverVer, serverLabel)
+          : 'เวอร์ชันใหม่บนเซิร์ฟเวอร์'
+        : APP_BUILD_LABEL;
 
       return {
-        cloudRequiredVersion: highestVer,
+        cloudRequiredVersion: resolvedVersion,
         cloudRequiredVersionLabel: resolvedLabel,
         isOutdatedVersion: outdated,
       };
-    }, [
-      archiveSummaryStats?.minRequiredAppVersion,
-      archiveSummaryStats?.latestDeployLabel,
-      serverBuildState,
-    ]);
+    }, [serverBuildState]);
 
   const status: SyncHealthStatus = useMemo(() => {
     if (isManualSyncing || outbox.isFlushing || isSeedingToCloud || isClearingClips) {

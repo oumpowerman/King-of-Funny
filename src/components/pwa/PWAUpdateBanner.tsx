@@ -5,6 +5,7 @@ import { useCMS } from '../../context/CMSContext';
 import {
   APP_BUILD_LABEL,
   APP_VERSION,
+  compareAppVersions,
   hardReloadAndPurgeBrowserCaches,
   markServiceWorkerUpdateAvailable,
   probeServerDeployVersion,
@@ -55,11 +56,19 @@ export const PWAUpdateBanner: React.FC = () => {
       }
     };
 
-    const handleControllerChange = () => {
-      if (!hadControllerOnLoad) return;
+    const verifyAndFlagSwUpdate = async () => {
+      const serverMeta = await probeServerDeployVersion();
+      if (serverMeta && compareAppVersions(APP_VERSION, serverMeta.version) >= 0) {
+        // Already running the latest version deployed on this host — do not show a stuck banner
+        return;
+      }
       markServiceWorkerUpdateAvailable();
       setSwReady(true);
-      void probeServerDeployVersion();
+    };
+
+    const handleControllerChange = () => {
+      if (!hadControllerOnLoad) return;
+      void verifyAndFlagSwUpdate();
     };
 
     navigator.serviceWorker.addEventListener(
@@ -80,9 +89,7 @@ export const PWAUpdateBanner: React.FC = () => {
         }
       },
       onNeedRefresh() {
-        markServiceWorkerUpdateAvailable();
-        setSwReady(true);
-        void probeServerDeployVersion();
+        void verifyAndFlagSwUpdate();
       },
       onRegisterError(err) {
         console.warn('[PWA] Service Worker registration note:', err);
@@ -113,7 +120,7 @@ export const PWAUpdateBanner: React.FC = () => {
     };
   }, []);
 
-  const hasNewVersion = isOutdatedVersion || swReady;
+  const hasNewVersion = isOutdatedVersion;
   const targetVersionKey = cloudRequiredVersion || (swReady ? 'sw_update' : null);
 
   if (!hasNewVersion || (targetVersionKey && dismissedForVersion === targetVersionKey)) {
