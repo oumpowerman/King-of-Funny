@@ -3,15 +3,11 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  Clock,
   CloudUpload,
   Copy,
   ExternalLink,
-  FileCode,
   FileVideo,
-  Film,
   FolderCheck,
-  Link2,
   Loader2,
   Search,
   SlidersHorizontal,
@@ -112,7 +108,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         .map((ft) => ft.id);
       setSessionTargetIds(missingIds);
 
-      // Load fresh auto-upload config and hydrate from CMS settings if root folder is empty
       const loaded = loadDriveAutoUploadConfig();
       if (!loaded.rootParentFolderUrlOrId) {
         const cmsSavedFirst = settings.savedDriveFolders?.[0];
@@ -226,7 +221,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     });
   }, [queueFootages, scopeFilter, searchQuery, getFieldValue]);
 
-  // Items in the current view that have a social URL and still need a Drive link
   const eligibleSocialQueueItems = useMemo(
     () =>
       filteredItems.filter((ft) => {
@@ -250,9 +244,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     []
   );
 
-  /**
-   * Executes automatic upload for a single footage item (from Social URL or dropped/selected MP4 File)
-   */
   const handleSingleItemAutoUpload = useCallback(
     async (ft: Footage, localVideoFile?: File): Promise<boolean> => {
       const liveTitle = getFieldValue(ft.id, 'title', ft.title);
@@ -261,9 +252,8 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       if (!driveAccessToken) {
         updateItemProgress(ft.id, {
           phase: 'ERROR',
-          statusText: 'ยังไม่ได้เชื่อมต่อสิทธิ์ Google Drive',
-          errorMessage:
-            'กรุณากดปุ่ม "เชื่อมต่อ Google Drive ก่อนอัปโหลด" ด้านบนเพื่ออนุญาตสิทธิ์สร้างโฟลเดอร์รายวันและอัปโหลดคลิปครับ',
+          statusText: 'ยังไม่เชื่อมต่อ Google Drive',
+          errorMessage: 'กดปุ่ม "เชื่อม Drive" ด้านบนก่อนอัปโหลด',
         });
         return false;
       }
@@ -281,7 +271,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
           onProgress: (prog) => updateItemProgress(ft.id, prog),
         });
 
-        // Immediately bind the uploaded Google Drive file URL & standardized fileName to CMS (Supabase / Firestore + IDB)
         scheduleUpdate(
           ft.id,
           {
@@ -295,10 +284,10 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         const msg =
           err instanceof Error
             ? err.message
-            : 'เกิดข้อผิดพลาดในการดึงและอัปโหลดไฟล์ขึ้น Google Drive';
+            : 'อัปโหลดขึ้น Google Drive ไม่สำเร็จ';
         updateItemProgress(ft.id, {
           phase: 'ERROR',
-          statusText: 'อัปโหลดขึ้น Drive ไม่สำเร็จ',
+          statusText: 'อัปโหลดไม่สำเร็จ',
           errorMessage: msg,
         });
         return false;
@@ -313,9 +302,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     ]
   );
 
-  /**
-   * Runs sequential batch queue over all eligible social items
-   */
   const handleStartBatchQueue = useCallback(async () => {
     const queue = eligibleSocialQueueItems;
     if (queue.length === 0) return;
@@ -340,9 +326,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     let failed = 0;
 
     for (let i = 0; i < queue.length; i++) {
-      if (batchAbortRef.current) {
-        break;
-      }
+      if (batchAbortRef.current) break;
       const item = queue[i];
       const liveTitle = getFieldValue(item.id, 'title', item.title);
 
@@ -353,11 +337,8 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       }));
 
       const ok = await handleSingleItemAutoUpload(item);
-      if (ok) {
-        succeeded += 1;
-      } else {
-        failed += 1;
-      }
+      if (ok) succeeded += 1;
+      else failed += 1;
 
       setBatchStatus((prev) => ({
         ...prev,
@@ -393,7 +374,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     try {
       await navigator.clipboard.writeText(fileName);
       setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2000);
+      setTimeout(() => setCopiedId(null), 1800);
     } catch {
       // ignore
     }
@@ -423,40 +404,43 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     void handleSingleItemAutoUpload(ft, droppedFile);
   };
 
+  // Clean unboxed header metrics (Zero-Pill discipline)
   const headerRight = (
-    <div className="flex items-center gap-1.5 shrink-0">
+    <div className="flex items-center gap-2 text-xs font-mono tabular-nums shrink-0 pr-1">
       {completedInSessionCount > 0 && (
-        <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50/90 border border-emerald-200/85 text-emerald-900 text-xs font-bold font-mono tabular-nums shadow-2xs">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-          <span>ผูกแล้ว {completedInSessionCount}</span>
-        </span>
+        <>
+          <span className="hidden sm:inline font-bold text-emerald-700">
+            ผูกแล้ว {completedInSessionCount}
+          </span>
+          <span className="hidden sm:inline text-slate-300" aria-hidden="true">
+            ·
+          </span>
+        </>
       )}
-
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50/90 border border-rose-200/85 text-rose-800 text-xs font-extrabold font-mono tabular-nums shadow-2xs">
-        <Clock className="w-3.5 h-3.5 text-rose-500" />
-        <span>ค้าง {remainingMissingCount}</span>
+      <span className="font-extrabold text-rose-600">
+        ค้าง {remainingMissingCount}
       </span>
     </div>
   );
 
   const headerContent = (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-      <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-indigo-50/70 border border-indigo-100/90 rounded-xl shrink-0">
+      <div className="grid grid-cols-2 sm:flex items-center gap-1 p-0.5 bg-indigo-50/75 border border-indigo-100 rounded-xl shrink-0">
         <button
           type="button"
           onClick={() => setScopeFilter('ALL_MISSING')}
-          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
             scopeFilter === 'ALL_MISSING'
               ? 'bg-white text-indigo-950 shadow-2xs border border-indigo-200/80'
               : 'text-slate-600 hover:text-indigo-900 border border-transparent'
           }`}
         >
-          ขาดลิงก์ Drive ทั้งหมด ({remainingMissingCount})
+          ทั้งหมด ({remainingMissingCount})
         </button>
         <button
           type="button"
           onClick={() => setScopeFilter('SOCIAL_ONLY')}
-          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
             scopeFilter === 'SOCIAL_ONLY'
               ? 'bg-white text-indigo-950 shadow-2xs border border-indigo-200/80'
               : 'text-slate-600 hover:text-indigo-900 border border-transparent'
@@ -473,12 +457,13 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="ค้นหารหัส หรือชื่อคลิป..."
-          className="w-full pl-8 pr-7 py-1.5 text-xs bg-white/80 border border-indigo-100/90 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
+          className="w-full pl-8 pr-7 py-1.5 text-xs bg-white/85 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
+            aria-label="ล้างคำค้นหา"
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -491,6 +476,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const footer = (
     <CloudSyncFooterBar
       summary={syncSummary}
+      idleMessage="บันทึกอัตโนมัติขึ้น Cloud"
       debounceMs={DEBOUNCE_DELAY_MS}
       onFlushAll={() => void flushAll()}
       onRetryAll={() => void retryAllFailed()}
@@ -502,17 +488,16 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={handleCloseModal}
-      title="คิววางลิงก์ & ดึงคลิป Social ขึ้น Google Drive ตามวันอัตโนมัติ"
-      subtitle="ดึงคลิปจากลิงก์ Social หรือลากไฟล์ .MP4 วางที่การ์ด ➔ ระบบสร้างโฟลเดอร์ตามวัน (YYYY-MM-DD) ตั้งชื่อ CLP-XXXX และผูกลิงก์อัตโนมัติ"
+      title="คิวลิงก์ Google Drive"
       icon={<FolderCheck className="w-4 h-4 text-indigo-600" />}
       headerRight={headerRight}
       headerContent={headerContent}
       footer={footer}
       maxWidthClass="max-w-5xl"
       heightClass="h-[92dvh] max-h-[92dvh] sm:h-[88vh] sm:max-h-[88vh]"
-      bodyClassName="p-3.5 sm:p-5 bg-white/45 space-y-3"
+      bodyClassName="p-3 sm:p-4 bg-white/45 space-y-2"
     >
-      {/* Top Control Panel: Root Folder + Date Folder Mode + Batch Queue Runner */}
+      {/* Compact 1-Line Drive Auto-Upload Control Strip */}
       <DriveAutoUploadControlPanel
         config={autoUploadConfig}
         onUpdateConfig={handleUpdateAutoUploadConfig}
@@ -527,15 +512,15 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       />
 
       {filteredItems.length === 0 ? (
-        <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-50/90 border border-emerald-200/85 text-emerald-600 flex items-center justify-center mb-3 shadow-2xs">
+        <div className="min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-slate-900">
-            ไม่มีรายการค้างวางลิงก์ Google Drive
+            ไม่มีรายการค้างลิงก์ Google Drive
           </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-md">
-            ฟุตเทจทั้งหมดในหมวดนี้มีลิงก์ Google Drive ครบถ้วนพร้อมใช้งานแล้ว
+          <p className="text-xs text-slate-500 mt-0.5">
+            ฟุตเทจทั้งหมดในหมวดนี้มีลิงก์ครบถ้วนแล้ว
           </p>
         </div>
       ) : (
@@ -585,85 +570,105 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                 }
               }}
               onDrop={(e) => handleCardFileDrop(ft, e)}
-              className={`rounded-2xl border p-3.5 transition-all space-y-2.5 shadow-2xs ${
+              className={`rounded-2xl border px-3 py-2.5 transition-colors space-y-2 ${
                 isDragOver
                   ? 'bg-sky-50/90 border-sky-400 ring-2 ring-sky-200/80'
                   : rowSyncStatus.state === 'ERROR'
-                  ? 'bg-rose-50/85 border-rose-200/90'
+                  ? 'bg-rose-50/85 border-rose-200'
                   : isDriveReady
-                  ? 'bg-emerald-50/60 border-emerald-200/85'
-                  : 'ios-glass-card border-white/90 hover:border-indigo-200/90'
+                  ? 'bg-emerald-50/55 border-emerald-200/90'
+                  : 'ios-glass-card border-white/90 hover:border-indigo-200'
               }`}
             >
-              {/* Row 1: ID + Date + Target Date Folder Pill + Drive Status + Quick Upload Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-mono text-xs font-bold shrink-0 shadow-2xs">
-                    <Film className="w-3 h-3 text-sky-100" />
-                    <span>{ft.id}</span>
+              {/* Row 1: Compact Metadata (Left) + Single Text CTA & Icon Toolbar (Right) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                {/* Clean Unboxed Metadata */}
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0 text-[11px]">
+                  <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-mono text-[11px] font-bold shrink-0">
+                    {ft.id}
                   </span>
 
-                  <span className="text-[11px] font-mono text-slate-500 tabular-nums">
-                    สร้าง: {formatThaiDate(ft.createdAt)}
+                  <span className="font-mono tabular-nums text-slate-500">
+                    {formatThaiDate(ft.createdAt)}
                   </span>
 
-                  <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50/90 border border-indigo-200/80 text-indigo-800 font-mono text-[10px] font-bold tabular-nums"
-                    title="ชื่อโฟลเดอร์รายวันปลายทางใน Google Drive"
-                  >
-                    <span>โฟลเดอร์: {targetDateFolderName}</span>
-                  </span>
+                  {hasSocial && (
+                    <>
+                      <span className="text-slate-300" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="font-semibold text-slate-700">
+                        {socialPlatformLabel}
+                      </span>
+                    </>
+                  )}
 
+                  {autoUploadConfig.dateFolderMode === 'CREATED_DATE' && (
+                    <>
+                      <span className="text-slate-300" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className="font-mono tabular-nums text-indigo-600 font-semibold"
+                        title="โฟลเดอร์วันที่ปลายทางของคลิปนี้"
+                      >
+                        /{targetDateFolderName}
+                      </span>
+                    </>
+                  )}
+
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
                   {isDriveReady ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50/90 border border-emerald-200/85 text-emerald-800 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-0.5 font-bold text-emerald-700">
                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      <span>ผูกลิงก์ Drive แล้ว</span>
+                      <span>ผูกแล้ว</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50/90 border border-amber-200/85 text-amber-800 text-[11px] font-bold">
-                      <Clock className="w-3 h-3 text-amber-600" />
-                      <span>รอลิงก์ Drive</span>
+                    <span className="font-semibold text-amber-700">
+                      รอลิงก์
                     </span>
                   )}
 
-                  {/* Per-Row Live Cloud Save Status */}
-                  <CloudSyncStatusBadge
-                    status={rowSyncStatus}
-                    onRetry={() => void retryItem(ft.id)}
-                    showTimestamp
-                  />
+                  {rowSyncStatus.state !== 'IDLE' && (
+                    <CloudSyncStatusBadge
+                      status={rowSyncStatus}
+                      onRetry={() => void retryItem(ft.id)}
+                    />
+                  )}
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {/* Auto-Extract Social & Upload to Date Folder Button */}
+                {/* Right Controls: 1 Primary Text CTA + Secondary Icon-Only Buttons with Tooltips */}
+                <div className="flex items-center gap-1 shrink-0">
                   {hasSocial && (
                     <button
                       type="button"
                       disabled={isRowUploading}
                       onClick={() => void handleSingleItemAutoUpload(ft)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:opacity-55 text-white text-[11px] font-extrabold transition-all cursor-pointer shadow-2xs"
-                      title={`ดึงคลิปจาก ${socialPlatformLabel} เปลี่ยนชื่อเป็น ${liveStandardFileName} และอัปโหลดเข้าโฟลเดอร์ ${targetDateFolderName} บน Google Drive อัตโนมัติ`}
+                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:opacity-55 text-white text-[11px] font-bold transition-opacity cursor-pointer whitespace-nowrap shadow-2xs"
+                      title={`ดูดคลิปจาก ${socialPlatformLabel} ขึ้นโฟลเดอร์ ${targetDateFolderName} บน Google Drive อัตโนมัติ`}
                     >
                       {isRowUploading ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
                       ) : (
                         <CloudUpload className="w-3 h-3" />
                       )}
-                      <span>ดึง {socialPlatformLabel} ขึ้น Drive</span>
+                      <span>ดูด {socialPlatformLabel}</span>
                     </button>
                   )}
 
-                  {/* Local MP4 File Picker / Drag-and-Drop Fallback Upload Button */}
+                  {/* Icon 1: Upload local .MP4 */}
                   <label
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors shadow-2xs ${
+                    aria-label="อัปโหลดไฟล์ MP4 ขึ้น Google Drive"
+                    title={`เลือกไฟล์ .MP4 อัปโหลดเข้าโฟลเดอร์ ${targetDateFolderName}`}
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
                       isRowUploading
-                        ? 'opacity-50 pointer-events-none bg-slate-100 border-slate-200 text-slate-500'
-                        : 'bg-emerald-50/95 hover:bg-emerald-100/90 border-emerald-200/90 text-emerald-900 cursor-pointer'
+                        ? 'opacity-45 pointer-events-none bg-slate-100 border-slate-200 text-slate-400'
+                        : 'bg-white/90 hover:bg-emerald-50 border-slate-200/90 hover:border-emerald-300 text-emerald-700 cursor-pointer'
                     }`}
-                    title={`เลือกไฟล์ .MP4 จากเครื่อง (หรือลากไฟล์มาวางบนการ์ดนี้) เพื่อตั้งชื่อ ${liveStandardFileName} และอัปโหลดเข้าโฟลเดอร์ ${targetDateFolderName} อัตโนมัติ`}
                   >
-                    <FileVideo className="w-3 h-3 text-emerald-600" />
-                    <span>อัปโหลดไฟล์ MP4</span>
+                    <FileVideo className="w-3.5 h-3.5" />
                     <input
                       type="file"
                       accept="video/mp4,video/*"
@@ -679,46 +684,46 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                     />
                   </label>
 
-                  {/* Copy Standard File Name Button */}
+                  {/* Icon 2: Copy Standard File Name */}
                   <button
                     type="button"
                     onClick={() =>
                       handleCopyFileName(ft.id, liveStandardFileName)
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/85 hover:bg-indigo-50/80 border border-indigo-100/90 text-[11px] font-bold text-slate-700 hover:text-indigo-900 transition-colors cursor-pointer shadow-2xs"
-                    title={`คัดลอกชื่อไฟล์: ${liveStandardFileName}`}
+                    aria-label={`คัดลอกชื่อไฟล์ ${liveStandardFileName}`}
+                    title={
+                      isCopied
+                        ? 'คัดลอกชื่อไฟล์แล้ว!'
+                        : `คัดลอกชื่อไฟล์: ${liveStandardFileName}`
+                    }
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                      isCopied
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                        : 'bg-white/90 hover:bg-indigo-50 border-slate-200/90 hover:border-indigo-300 text-slate-600 hover:text-indigo-700'
+                    }`}
                   >
                     {isCopied ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600" />
-                        <span className="text-emerald-800">คัดลอกชื่อแล้ว</span>
-                      </>
+                      <Check className="w-3.5 h-3.5" />
                     ) : (
-                      <>
-                        <FileCode className="w-3 h-3 text-indigo-400" />
-                        <span className="font-mono max-w-[125px] sm:max-w-[170px] truncate">
-                          {liveStandardFileName}
-                        </span>
-                        <Copy className="w-3 h-3 text-indigo-400" />
-                      </>
+                      <Copy className="w-3.5 h-3.5" />
                     )}
                   </button>
 
-                  {/* Open Social Link Button */}
+                  {/* Icon 3: Open Original Social Link */}
                   {hasSocial && (
                     <a
                       href={ft.originalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50/90 hover:bg-sky-100/90 border border-sky-200/85 text-sky-800 text-[11px] font-bold transition-colors shadow-2xs"
-                      title="เปิดลิงก์ต้นฉบับในแท็บใหม่"
+                      aria-label="เปิดลิงก์ต้นฉบับ"
+                      title={`เปิดลิงก์ต้นฉบับ: ${ft.originalUrl}`}
+                      className="w-7 h-7 rounded-lg border bg-white/90 hover:bg-sky-50 border-slate-200/90 hover:border-sky-300 text-sky-700 flex items-center justify-center transition-colors"
                     >
-                      <ExternalLink className="w-3 h-3 text-sky-600" />
-                      <span className="hidden sm:inline">เปิดลิงก์</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}
 
-                  {/* Open Full Edit & Tags Modal */}
+                  {/* Icon 4: Full Tagging & Edit */}
                   {onSelectForTraceability && (
                     <button
                       type="button"
@@ -727,19 +732,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                         onClose();
                         onSelectForTraceability(ft.id);
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50/85 hover:bg-violet-100/90 border border-violet-200/80 text-violet-800 text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
-                      title="เปิดหน้าต่างติดแท็ก 3 ชั้นและแก้ไขละเอียด"
+                      aria-label="ติดแท็กและแก้ไขละเอียด"
+                      title="ติดแท็กและแก้ไขละเอียด"
+                      className="w-7 h-7 rounded-lg border bg-white/90 hover:bg-violet-50 border-slate-200/90 hover:border-violet-300 text-violet-700 flex items-center justify-center transition-colors cursor-pointer"
                     >
-                      <SlidersHorizontal className="w-3 h-3 text-violet-600" />
-                      <span className="hidden sm:inline">ติดแท็ก</span>
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Row 2: Inline Title (Debounced) + Google Drive URL Input (Debounced + Immediate Paste/Blur) */}
+              {/* Row 2: Inline Title + Google Drive URL Input */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-                <div className="md:col-span-5">
+                <div className="md:col-span-5 min-w-0">
                   <input
                     type="text"
                     value={liveTitle}
@@ -748,14 +753,14 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                     }
                     onBlur={() => void flushItem(ft.id)}
                     placeholder="ชื่อช็อตฟุตเทจ..."
-                    className="w-full px-3 py-1.5 text-xs font-semibold bg-white/85 border border-indigo-100/90 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
+                    className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
                   />
                 </div>
 
-                <div className="md:col-span-7 relative">
+                <div className="md:col-span-7 relative min-w-0">
                   <FolderCheck
-                    className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                      isDriveReady ? 'text-emerald-600' : 'text-indigo-500'
+                    className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      isDriveReady ? 'text-emerald-600' : 'text-indigo-400'
                     }`}
                   />
                   <input
@@ -766,20 +771,27 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                     }
                     onPaste={(e) => handleDrivePaste(ft.id, e)}
                     onBlur={() => void flushItem(ft.id)}
-                    placeholder="วางลิงก์ Google Drive ที่นี่ หรือกดปุ่มดึงขึ้น Drive อัตโนมัติด้านบน..."
-                    className={`w-full pl-8 pr-3 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
+                    placeholder="วางลิงก์ Drive หรือลากไฟล์ .MP4 วางที่นี่..."
+                    className={`w-full pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
                       isDriveReady
-                        ? 'bg-white/95 border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'
-                        : 'bg-indigo-50/45 border-indigo-200/85 focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400'
+                        ? 'bg-white border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'
+                        : 'bg-indigo-50/40 border-indigo-200/80 focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400'
                     }`}
                   />
                 </div>
               </div>
 
-              {/* Per-Row Live Auto-Upload Progress / Error Feedback Banner */}
+              {/* Contextual Drag-Over Prompt (Only visible while dragging a file over this card) */}
+              {isDragOver && (
+                <div className="px-2.5 py-1 rounded-lg bg-sky-100/90 border border-sky-300 text-sky-900 text-[11px] font-bold text-center">
+                  ปล่อยไฟล์ .MP4 เพื่ออัปโหลดเข้าโฟลเดอร์ {targetDateFolderName}
+                </div>
+              )}
+
+              {/* Contextual Upload Progress / Error Banner (Only visible when active/completed/error) */}
               {uploadProgress && uploadProgress.phase !== 'IDLE' && (
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
+                  className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
                     uploadProgress.phase === 'ERROR'
                       ? 'bg-rose-50/90 border-rose-200 text-rose-900'
                       : uploadProgress.phase === 'SUCCESS'
@@ -789,11 +801,11 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {isRowUploading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 shrink-0" />
+                      <Loader2 className="w-3 h-3 animate-spin text-sky-600 shrink-0" />
                     ) : uploadProgress.phase === 'SUCCESS' ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                     ) : (
-                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />
                     )}
                     <span className="truncate">
                       {uploadProgress.statusText}
@@ -810,27 +822,12 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:underline shrink-0"
                     >
-                      <span>เปิดไฟล์บน Drive</span>
+                      <span>เปิดไฟล์</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
               )}
-
-              {/* Optional Social Link Preview + Drag-and-Drop Hint */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-0.5">
-                {hasSocial ? (
-                  <div className="flex items-center gap-1.5 truncate min-w-0">
-                    <Link2 className="w-3 h-3 text-sky-600 shrink-0" />
-                    <span className="font-mono truncate">{ft.originalUrl}</span>
-                  </div>
-                ) : (
-                  <span className="text-slate-400">ไม่มีลิงก์ Social ต้นฉบับ</span>
-                )}
-                <span className="text-[10px] text-indigo-500 font-semibold shrink-0">
-                  ลากไฟล์ .MP4 วางบนการ์ดนี้เพื่ออัปโหลดเข้าโฟลเดอร์ {targetDateFolderName} ได้ทันที
-                </span>
-              </div>
             </div>
           );
         })
