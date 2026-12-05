@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCMS } from '../../../context/CMSContext';
+import { useDebounce } from '../../../hooks/useDebounce';
 import {
   STAGING_GROUP_ID,
   STAGING_TAG_ID,
@@ -7,16 +8,18 @@ import {
   isStagingGroupId,
   isStagingTagId,
 } from '../../../services/seedData';
-import { useDebounce } from '../../../hooks/useDebounce';
-import { ComputedFootage, CooldownStatus, IngestionFlow } from '../../../types/footage.types';
+import { CooldownStatus, IngestionFlow } from '../../../types/footage.types';
 import { scanDuplicateFootageClusters } from '../../../utils/duplicateClusterScanner';
-import { NUMERIC_ID_COLLATOR } from '../../../utils/episodeValidator';
-import { hasRealDriveLink } from '../../../utils/fileNameGenerator';
+import { parseSmartSearchQuery } from '../../../utils/smartSearchEngine';
+import {
+  DEFAULT_DATE_HIERARCHY_FILTER,
+  DateHierarchyFilterState,
+  isDateHierarchyFilterActive,
+} from '../../../utils/thaiDateHierarchy';
 import {
   FootageActionFilter,
   FootageLibrarySortBy,
 } from '../../ui/SearchFilterBar';
-import { getEntityIcon } from '../../ui/TagPill';
 import {
   ActiveScopeDescription,
   CategoryGroupOverviewItem,
@@ -25,16 +28,18 @@ import {
   VaultViewMode,
 } from './vault.types';
 import {
+  buildCategoryGroupsOverview,
+  buildMainCategoriesOverview,
+  buildNonStagingFootagesByTagId,
+  buildVaultActiveScopeDescription,
+  filterPrePunchlineVaultFootage,
+  sortVaultFootageItems,
+} from './vaultFilterSortHelpers';
+import {
   FootagePunchlineFilter,
   computeVaultPunchlineCounts,
   hasRealVaultPunchline,
 } from './vaultPunchlineFilter';
-
-import {
-  getFootageSmartSearchIndex,
-  matchesSmartSearchTokens,
-  parseSmartSearchQuery,
-} from '../../../utils/smartSearchEngine';
 
 export type TagFilterMatchMode = 'AND' | 'OR';
 
@@ -91,6 +96,8 @@ export const useFootageVault = () => {
   const [actionFilter, setActionFilter] = useState<FootageActionFilter>('ALL');
   const [punchlineFilter, setPunchlineFilter] =
     useState<FootagePunchlineFilter>('ALL');
+  const [dateHierarchyFilter, setDateHierarchyFilter] =
+    useState<DateHierarchyFilterState>(DEFAULT_DATE_HIERARCHY_FILTER);
   const [sortBy, setSortBy] = useState<FootageLibrarySortBy>('REST_DAYS_DESC');
   const [viewMode, setViewMode] = useState<VaultViewMode>('GRID');
 
@@ -117,6 +124,7 @@ export const useFootageVault = () => {
     flowFilter,
     actionFilter,
     punchlineFilter,
+    dateHierarchyFilter,
     sortBy,
     selectedTagFilter,
     selectedGroupId,
@@ -131,6 +139,7 @@ export const useFootageVault = () => {
       setStatusFilter('ALL');
       setFlowFilter('ALL');
       setPunchlineFilter('ALL');
+      setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
       setSelectedGroupId(null);
       setSelectedTagFilter([]);
       setActionFilter('MISSING_DRIVE_ONLY');
@@ -143,165 +152,40 @@ export const useFootageVault = () => {
     setSelectedTagFilter,
   ]);
 
-  const doesMainTagBelongToGroup = (mainTagId: string, groupId: string): boolean => {
-    const mainTag = tagMap[mainTagId];
-    if (!mainTag) return false;
-    if (mainTag.groupId === groupId) return true;
-    const groupShort = groupId.replace('GRP-', '');
-    return mainTag.groupType === groupShort || mainTag.groupType === groupId;
-  };
-
   // Pre-bucket non-staging footages by tagId in a single O(F) pass
-  const nonStagingFootagesByTagId = useMemo(() => {
-    const map = new Map<string, ComputedFootage[]>();
-    for (let i = 0; i < computedFootage.length; i++) {
-      const ft = computedFootage[i];
-      if (isFootageInStaging(ft.tags)) continue;
-      for (let j = 0; j < ft.tags.length; j++) {
-        const tid = ft.tags[j];
-        let bucket = map.get(tid);
-        if (!bucket) {
-          bucket = [];
-          map.set(tid, bucket);
-        }
-        bucket.push(ft);
-      }
-    }
-    return map;
-  }, [computedFootage]);
+  const nonStagingFootagesByTagId = useMemo(
+    () => buildNonStagingFootagesByTagId(computedFootage),
+    [computedFootage]
+  );
 
-  // Overview of all tags for legacy/staging studio compatibility (O(T) using pre-bucketed map)
-  const mainCategoriesOverview = useMemo<MainCategoryOverviewItem[]>(() => {
-    const mainTags = tags.filter((t) => !isStagingTagId(t.id) || t.id === STAGING_TAG_ID);
-    const childrenByParentId = new Map<string, typeof tags>();
-    for (let i = 0; i < tags.length; i++) {
-      const t = tags[i];
-      if (t.parentId) {
-        let list = childrenByParentId.get(t.parentId);
-        if (!list) {
-          list = [];
-          childrenByParentId.set(t.parentId, list);
-        }
-        list.push(t);
-      }
-    }
+  // Overview of all tags for legacy/staging studio compatibility
+  const mainCategoriesOverview = useMemo<MainCategoryOverviewItem[]>(
+    () =>
+      buildMainCategoriesOverview({
+        tags,
+        untaggedFootages,
+        nonStagingFootagesByTagId,
+      }),
+    [tags, untaggedFootages, nonStagingFootagesByTagId]
+  );
 
-    return mainTags
-      .map((mainTag) => {
-        const isStaging = isStagingTagId(mainTag.id);
-        const subTags = childrenByParentId.get(mainTag.id) || [];
-        const familyIds = new Set([mainTag.id, ...subTags.map((s) => s.id)]);
-
-        let footagesInFamily: ComputedFootage[];
-        if (isStaging) {
-          footagesInFamily = untaggedFootages;
-        } else if (subTags.length === 0) {
-          footagesInFamily = nonStagingFootagesByTagId.get(mainTag.id) || [];
-        } else {
-          const seen = new Set<string>();
-          footagesInFamily = [];
-          familyIds.forEach((fid) => {
-            const list = nonStagingFootagesByTagId.get(fid);
-            if (!list) return;
-            for (let i = 0; i < list.length; i++) {
-              const ft = list[i];
-              if (!seen.has(ft.id)) {
-                seen.add(ft.id);
-                footagesInFamily.push(ft);
-              }
-            }
-          });
-        }
-
-        let usableCount = 0;
-        let newCount = 0;
-        for (let i = 0; i < footagesInFamily.length; i++) {
-          const st = footagesInFamily[i].cooldownStatus;
-          if (st === 'NEW_UNTOUCHED') {
-            newCount++;
-            usableCount++;
-          } else if (st === 'READY_FRESH') {
-            usableCount++;
-          }
-        }
-
-        return {
-          mainTag,
-          subTags,
-          familyIds,
-          totalCount: footagesInFamily.length,
-          usableCount,
-          newCount,
-          producibleEpisodes: isStaging ? 0 : Math.floor(usableCount / 5),
-        };
-      })
-      .sort((a, b) => {
-        if (isStagingTagId(a.mainTag.id)) return -1;
-        if (isStagingTagId(b.mainTag.id)) return 1;
-        return b.usableCount - a.usableCount;
-      });
-  }, [tags, untaggedFootages, nonStagingFootagesByTagId]);
-
-  const categoryGroupsOverview = useMemo<CategoryGroupOverviewItem[]>(() => {
-    return categoryGroups.map((group) => {
-      const isStagingGrp = isStagingGroupId(group.id);
-      const mainCatsInGroup = mainCategoriesOverview.filter((item) =>
-        doesMainTagBelongToGroup(item.mainTag.id, group.id)
-      );
-
-      const groupFamilyTagIds = new Set<string>();
-      mainCatsInGroup.forEach((mc) => {
-        mc.familyIds.forEach((id) => groupFamilyTagIds.add(id));
-      });
-
-      let footagesInGroup: ComputedFootage[];
-      if (isStagingGrp) {
-        footagesInGroup = untaggedFootages;
-      } else {
-        const seen = new Set<string>();
-        footagesInGroup = [];
-        groupFamilyTagIds.forEach((tid) => {
-          const list = nonStagingFootagesByTagId.get(tid);
-          if (!list) return;
-          for (let i = 0; i < list.length; i++) {
-            const ft = list[i];
-            if (!seen.has(ft.id)) {
-              seen.add(ft.id);
-              footagesInGroup.push(ft);
-            }
-          }
-        });
-      }
-
-      let usableCount = 0;
-      let newCount = 0;
-      for (let i = 0; i < footagesInGroup.length; i++) {
-        const st = footagesInGroup[i].cooldownStatus;
-        if (st === 'NEW_UNTOUCHED') {
-          newCount++;
-          usableCount++;
-        } else if (st === 'READY_FRESH') {
-          usableCount++;
-        }
-      }
-
-      return {
-        group,
-        mainCategories: mainCatsInGroup,
-        groupFamilyTagIds,
-        mainCatCount: mainCatsInGroup.length,
-        totalCount: footagesInGroup.length,
-        usableCount,
-        newCount,
-      };
-    });
-  }, [
-    categoryGroups,
-    mainCategoriesOverview,
-    untaggedFootages,
-    nonStagingFootagesByTagId,
-    tagMap,
-  ]);
+  const categoryGroupsOverview = useMemo<CategoryGroupOverviewItem[]>(
+    () =>
+      buildCategoryGroupsOverview({
+        categoryGroups,
+        mainCategoriesOverview,
+        untaggedFootages,
+        nonStagingFootagesByTagId,
+        tagMap,
+      }),
+    [
+      categoryGroups,
+      mainCategoriesOverview,
+      untaggedFootages,
+      nonStagingFootagesByTagId,
+      tagMap,
+    ]
+  );
 
   const activeMainCategory = useMemo<MainCategoryOverviewItem | null>(() => {
     if (selectedTagFilter.length === 0) return null;
@@ -430,51 +314,16 @@ export const useFootageVault = () => {
   ]);
 
   // Human-readable label describing what the 4 KPI cards at the top currently represent
-  const activeScopeDescription = useMemo<ActiveScopeDescription>(() => {
-    const realSelected = selectedTagFilter
-      .filter((tid) => !isStagingTagId(tid))
-      .map((tid) => tagMap[tid])
-      .filter(Boolean);
-
-    if (realSelected.length > 1) {
-      const joiner = tagMatchMode === 'AND' ? ' + ' : ' หรือ ';
-      const names = realSelected.map((t) => `#${t.name}`).join(joiner);
-      return {
-        key: `COMBO_${tagMatchMode}_${realSelected.map((t) => t.id).join('_')}`,
-        level: tagMatchMode === 'AND' ? 'ผสมแท็ก (AND)' : 'ผสมแท็ก (OR)',
-        label: names,
-        trail: `กรองผสม ${realSelected.length} แท็ก (${
-          tagMatchMode === 'AND' ? 'ต้องมีครบทุกแท็ก' : 'มีอย่างน้อย 1 แท็ก'
-        }): ${names}`,
-      };
-    }
-
-    if (realSelected.length === 1) {
-      const single = realSelected[0];
-      return {
-        key: `TAG_${single.id}`,
-        level: `Tier ${single.tier || 1}`,
-        label: `${getEntityIcon(single)} #${single.name}`,
-        trail: `Tier ${single.tier || 1} (${single.subCategory || 'ทั่วไป'}) ➔ #${single.name}`,
-      };
-    }
-
-    if (selectedTagFilter.some((tid) => isStagingTagId(tid)) || isStagingGroupId(selectedGroupId)) {
-      return {
-        key: 'STAGING_VAULT',
-        level: 'พื้นที่พัก',
-        label: 'คลิปยังไม่ติดแท็ก',
-        trail: 'พื้นที่พักรอจัดหมวดหมู่ (Staging Area)',
-      };
-    }
-
-    return {
-      key: 'ALL_VAULT',
-      level: 'ทั้งคลัง',
-      label: 'ทั้งหมด',
-      trail: 'ทุกหมวดหมู่',
-    };
-  }, [selectedTagFilter, selectedGroupId, tagMap, tagMatchMode]);
+  const activeScopeDescription = useMemo<ActiveScopeDescription>(
+    () =>
+      buildVaultActiveScopeDescription({
+        selectedTagFilter,
+        selectedGroupId,
+        tagMap,
+        tagMatchMode,
+      }),
+    [selectedTagFilter, selectedGroupId, tagMap, tagMatchMode]
+  );
 
   // Handlers for 3-Tier Multi-Tag Selection
   const handleSelectGroup = (groupId: string) => {
@@ -487,7 +336,6 @@ export const useFootageVault = () => {
     }
   };
 
-  // Clicking a tag in the 3-Tier Explorer toggles it in `selectedTagFilter` so users can combine multiple tags freely!
   const handleToggleFacetTag = (tagId: string) => {
     if (isStagingTagId(tagId)) {
       handleToggleStagingFilter();
@@ -528,6 +376,7 @@ export const useFootageVault = () => {
     setFlowFilter('ALL');
     setActionFilter('ALL');
     setPunchlineFilter('ALL');
+    setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
     setSortBy('REST_DAYS_DESC');
     setCurrentPage(1);
   };
@@ -556,7 +405,6 @@ export const useFootageVault = () => {
     }
   };
 
-  // Launch Episode Builder directly from the currently filtered usable clips!
   const handleLaunchEpisodeFromCurrentFilter = () => {
     const usableClips = categoryScopedFootage.filter(
       (ft) =>
@@ -580,7 +428,6 @@ export const useFootageVault = () => {
     }
   };
 
-  // Precompute sets of category IDs for actionable readiness filters
   const ready5CategoryIds = useMemo(
     () =>
       new Set(
@@ -611,81 +458,42 @@ export const useFootageVault = () => {
     [categoryMatrix]
   );
 
-  // Parse debounced search query into normalized tokens ONCE per search change
   const queryTokens = useMemo(
     () => parseSmartSearchQuery(debouncedSearchQuery),
     [debouncedSearchQuery]
   );
 
-  // Stage 1: Filter by tags, status, flow, action, and search (pre-punchline scope for live counts)
-  const prePunchlineFilteredFootage = useMemo(() => {
-    const hasQuery = queryTokens.length > 0;
+  // Stage 1: Filter by tags, status, flow, 4-tier date/workflow hierarchy, action, and search
+  const prePunchlineFilteredFootage = useMemo(
+    () =>
+      filterPrePunchlineVaultFootage({
+        categoryScopedFootage,
+        dateHierarchyFilter,
+        statusFilter,
+        flowFilter,
+        actionFilter,
+        queryTokens,
+        tagMap,
+        ready5CategoryIds,
+        allNew5CategoryIds,
+        smartMixCategoryIds,
+        duplicateScan,
+      }),
+    [
+      categoryScopedFootage,
+      dateHierarchyFilter,
+      statusFilter,
+      flowFilter,
+      actionFilter,
+      queryTokens,
+      tagMap,
+      ready5CategoryIds,
+      allNew5CategoryIds,
+      smartMixCategoryIds,
+      duplicateScan,
+    ]
+  );
 
-    return categoryScopedFootage.filter((ft) => {
-      if (statusFilter !== 'ALL') {
-        if (statusFilter === 'RECENT_COOLDOWN') {
-          if (
-            ft.cooldownStatus !== 'RECENT_COOLDOWN' &&
-            ft.cooldownStatus !== 'HIGH_VELOCITY_WARNING'
-          ) {
-            return false;
-          }
-        } else if (ft.cooldownStatus !== statusFilter) {
-          return false;
-        }
-      }
-
-      if (flowFilter !== 'ALL' && ft.ingestionFlow !== flowFilter) {
-        return false;
-      }
-
-      if (actionFilter === 'UNTAGGED_ONLY') {
-        if (!isFootageInStaging(ft.tags)) return false;
-      } else if (actionFilter === 'MISSING_DRIVE_ONLY') {
-        if (hasRealDriveLink(ft.driveFileUrl)) return false;
-      } else if (actionFilter === 'DUPLICATES_ONLY') {
-        if (duplicateScan.itemClusterIndexById[ft.id] === undefined) return false;
-      } else if (actionFilter === 'CATEGORY_READY_5') {
-        if (isFootageInStaging(ft.tags)) return false;
-        const isUsable =
-          ft.cooldownStatus === 'NEW_UNTOUCHED' || ft.cooldownStatus === 'READY_FRESH';
-        const belongsToReadyCat = ft.tags.some((tid) => ready5CategoryIds.has(tid));
-        if (!isUsable || !belongsToReadyCat) return false;
-      } else if (actionFilter === 'RECIPE_ALL_NEW') {
-        if (isFootageInStaging(ft.tags)) return false;
-        const isNew = ft.cooldownStatus === 'NEW_UNTOUCHED';
-        const belongsToAllNewCat = ft.tags.some((tid) => allNew5CategoryIds.has(tid));
-        if (!isNew || !belongsToAllNewCat) return false;
-      } else if (actionFilter === 'HIGH_VELOCITY_WARNING') {
-        if (ft.cooldownStatus !== 'HIGH_VELOCITY_WARNING') return false;
-      } else if (actionFilter === 'RECIPE_SMART_MIX') {
-        if (isFootageInStaging(ft.tags)) return false;
-        const isUsable =
-          ft.cooldownStatus === 'NEW_UNTOUCHED' || ft.cooldownStatus === 'READY_FRESH';
-        const belongsToMixCat = ft.tags.some((tid) => smartMixCategoryIds.has(tid));
-        if (!isUsable || !belongsToMixCat) return false;
-      }
-
-      if (hasQuery) {
-        const compactIndex = getFootageSmartSearchIndex(ft, tagMap);
-        if (!matchesSmartSearchTokens(compactIndex, queryTokens)) return false;
-      }
-      return true;
-    });
-  }, [
-    categoryScopedFootage,
-    statusFilter,
-    flowFilter,
-    actionFilter,
-    queryTokens,
-    tagMap,
-    ready5CategoryIds,
-    allNew5CategoryIds,
-    smartMixCategoryIds,
-    duplicateScan,
-  ]);
-
-  // Live contextual punchline counts for the active scope (always visible even when viewing ALL)
   const punchlineCounts = useMemo(
     () => computeVaultPunchlineCounts(prePunchlineFilteredFootage),
     [prePunchlineFilteredFootage]
@@ -702,62 +510,11 @@ export const useFootageVault = () => {
               : hasRealVaultPunchline(ft)
           );
 
-    return [...filtered].sort((a, b) => {
-      if (actionFilter === 'DUPLICATES_ONLY') {
-        const idxA = duplicateScan.itemClusterIndexById[a.id] ?? Number.MAX_SAFE_INTEGER;
-        const idxB = duplicateScan.itemClusterIndexById[b.id] ?? Number.MAX_SAFE_INTEGER;
-        if (idxA !== idxB) return idxA - idxB;
-      }
-      if (sortBy === 'REST_DAYS_DESC') {
-        const daysA = a.daysSinceLastUsed === null ? 9999 : a.daysSinceLastUsed;
-        const daysB = b.daysSinceLastUsed === null ? 9999 : b.daysSinceLastUsed;
-        if (daysB !== daysA) return daysB - daysA;
-        return a.usageLast90Days - b.usageLast90Days;
-      }
-      if (sortBy === 'REST_DAYS_ASC') {
-        const daysA = a.daysSinceLastUsed === null ? -1 : a.daysSinceLastUsed;
-        const daysB = b.daysSinceLastUsed === null ? -1 : b.daysSinceLastUsed;
-        if (daysA !== daysB) return daysA - daysB;
-        return b.usageLast90Days - a.usageLast90Days;
-      }
-      if (sortBy === 'USAGE_90D_ASC') {
-        if (a.usageLast90Days !== b.usageLast90Days) {
-          return a.usageLast90Days - b.usageLast90Days;
-        }
-        return a.totalUsageCount - b.totalUsageCount;
-      }
-      if (sortBy === 'USAGE_90D_DESC') {
-        if (b.usageLast90Days !== a.usageLast90Days) {
-          return b.usageLast90Days - a.usageLast90Days;
-        }
-        return b.totalUsageCount - a.totalUsageCount;
-      }
-      if (sortBy === 'NEWEST_CREATED') {
-        if (b.createdAt !== a.createdAt) {
-          return b.createdAt > a.createdAt ? 1 : -1;
-        }
-        return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
-      }
-      if (sortBy === 'OLDEST_CREATED') {
-        if (a.createdAt !== b.createdAt) {
-          return a.createdAt > b.createdAt ? 1 : -1;
-        }
-        return NUMERIC_ID_COLLATOR.compare(a.id, b.id);
-      }
-      if (sortBy === 'TITLE_ASC') {
-        const comp = (a.title || '').localeCompare(b.title || '', 'th');
-        if (comp !== 0) return comp;
-        return NUMERIC_ID_COLLATOR.compare(a.id, b.id);
-      }
-      if (sortBy === 'TITLE_DESC') {
-        const comp = (b.title || '').localeCompare(a.title || '', 'th');
-        if (comp !== 0) return comp;
-        return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
-      }
-      if (sortBy === 'ID_DESC') {
-        return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
-      }
-      return NUMERIC_ID_COLLATOR.compare(a.id, b.id);
+    return sortVaultFootageItems({
+      items: filtered,
+      sortBy,
+      actionFilter,
+      duplicateScan,
     });
   }, [
     prePunchlineFilteredFootage,
@@ -772,12 +529,18 @@ export const useFootageVault = () => {
     return filteredAndSortedFootage.slice(start, start + pageSize);
   }, [filteredAndSortedFootage, currentPage, pageSize]);
 
-  const hasHierarchySelection = Boolean(selectedGroupId || selectedTagFilter.length > 0);
+  const hasHierarchySelection = Boolean(
+    selectedGroupId ||
+      selectedTagFilter.length > 0 ||
+      isDateHierarchyFilterActive(dateHierarchyFilter)
+  );
 
   const resultsTransitionKey = useMemo(() => {
-    return `${activeScopeDescription.key}__${statusFilter}__${flowFilter}__${actionFilter}__${punchlineFilter}__${sortBy}__p${currentPage}`;
+    const dateKey = `${dateHierarchyFilter.year}_${dateHierarchyFilter.month}_${dateHierarchyFilter.day}_${dateHierarchyFilter.subfolder}`;
+    return `${activeScopeDescription.key}__${dateKey}__${statusFilter}__${flowFilter}__${actionFilter}__${punchlineFilter}__${sortBy}__p${currentPage}`;
   }, [
     activeScopeDescription.key,
+    dateHierarchyFilter,
     statusFilter,
     flowFilter,
     actionFilter,
@@ -914,6 +677,8 @@ export const useFootageVault = () => {
     punchlineFilter,
     setPunchlineFilter,
     punchlineCounts,
+    dateHierarchyFilter,
+    setDateHierarchyFilter,
     sortBy,
     setSortBy,
     viewMode,

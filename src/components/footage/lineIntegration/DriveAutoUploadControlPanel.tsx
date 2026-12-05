@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -12,25 +13,54 @@ import {
   RefreshCw,
   Server,
   Settings2,
+  ShieldAlert,
   Square,
 } from 'lucide-react';
 import {
   DriveAutoUploadConfig,
+  ItemUploadPhase,
   SocialDriveServerProxyStatus,
   checkSocialDriveServerProxyStatus,
   resolveTargetDateFolderName,
+  runZeroQuotaProviderHealthProbe,
 } from '../../../services/socialDriveAutoUploadService';
+import {
+  ProviderCloudSyncMeta,
+  SocialExtractErrorCode,
+  SocialProviderHealthSnapshot,
+  getProviderCloudSyncMeta,
+  hydrateSocialProviderHealthFromCloud,
+  loadSocialProviderHealth,
+  resetSocialProviderHealth,
+  subscribeProviderCloudSyncMeta,
+  subscribeSocialProviderHealth,
+} from '../../../services/socialProviderHealthService';
 import { extractGoogleDriveFolderId } from '../../../services/driveScannerService';
 import { SavedDriveFolderPreset } from '../../../types/driveSync.types';
+import { ProviderHealthMonitorPanel } from './ProviderHealthMonitorPanel';
+import { BatchQueueProgressBar } from './BatchQueueProgressBar';
+
+export interface BatchHaltAlert {
+  code: SocialExtractErrorCode;
+  title: string;
+  detail: string;
+  rapidApiOnly: boolean;
+}
 
 export interface BatchQueueStatus {
   isRunning: boolean;
   total: number;
   processed: number;
   succeeded: number;
+  skipped: number;
   failed: number;
   currentFootageId?: string;
   currentFootageTitle?: string;
+  currentPhase?: ItemUploadPhase;
+  startedAtMs?: number;
+  finishedAtMs?: number;
+  completedDurationsMs: number[];
+  haltAlert?: BatchHaltAlert | null;
 }
 
 interface DriveAutoUploadControlPanelProps {
@@ -42,6 +72,8 @@ interface DriveAutoUploadControlPanelProps {
   onConnectGoogleDrive: () => Promise<void>;
   eligibleSocialQueueCount: number;
   batchStatus: BatchQueueStatus;
+  autoFollowActive: boolean;
+  onToggleAutoFollow: () => void;
   onStartBatchQueue: () => void;
   onStopBatchQueue: () => void;
 }
@@ -57,6 +89,8 @@ export const DriveAutoUploadControlPanel: React.FC<
   onConnectGoogleDrive,
   eligibleSocialQueueCount,
   batchStatus,
+  autoFollowActive,
+  onToggleAutoFollow,
   onStartBatchQueue,
   onStopBatchQueue,
 }) => {
@@ -71,6 +105,12 @@ export const DriveAutoUploadControlPanel: React.FC<
   const [showServerSetupGuide, setShowServerSetupGuide] =
     useState<boolean>(false);
   const [isCheckingServer, setIsCheckingServer] = useState<boolean>(false);
+  const [isProbingHealth, setIsProbingHealth] = useState<boolean>(false);
+  const [healthSnapshot, setHealthSnapshot] =
+    useState<SocialProviderHealthSnapshot>(() => loadSocialProviderHealth());
+  const [cloudSyncMeta, setCloudSyncMeta] = useState<ProviderCloudSyncMeta>(() =>
+    getProviderCloudSyncMeta()
+  );
   const [serverStatus, setServerStatus] =
     useState<SocialDriveServerProxyStatus>({
       checked: false,
@@ -78,6 +118,19 @@ export const DriveAutoUploadControlPanel: React.FC<
       rapidApiConfigured: false,
       cobaltConfigured: false,
     });
+
+  useEffect(() => {
+    setHealthSnapshot(loadSocialProviderHealth());
+    setCloudSyncMeta(getProviderCloudSyncMeta());
+    const unsubHealth = subscribeSocialProviderHealth(setHealthSnapshot);
+    const unsubMeta = subscribeProviderCloudSyncMeta(setCloudSyncMeta);
+    // Hydrate latest team-shared quota & provider stability from Supabase whenever modal opens
+    void hydrateSocialProviderHealthFromCloud();
+    return () => {
+      unsubHealth();
+      unsubMeta();
+    };
+  }, []);
 
   const refreshServerStatus = useCallback(async () => {
     setIsCheckingServer(true);
@@ -89,11 +142,28 @@ export const DriveAutoUploadControlPanel: React.FC<
     }
   }, []);
 
+  const handleRunZeroQuotaProbe = useCallback(async () => {
+    setIsProbingHealth(true);
+    try {
+      const result = await runZeroQuotaProviderHealthProbe(config.cobaltApiUrl);
+      setServerStatus(result.serverStatus);
+      setHealthSnapshot(loadSocialProviderHealth());
+    } finally {
+      setIsProbingHealth(false);
+    }
+  }, [config.cobaltApiUrl]);
+
+  const handleResetHealthStats = useCallback(() => {
+    setHealthSnapshot(resetSocialProviderHealth());
+  }, []);
+
   useEffect(() => {
     void refreshServerStatus();
   }, [refreshServerStatus]);
 
-  const sampleDateFolderName = resolveTargetDateFolderName(undefined, config);
+  const sampleDateFolderName = resolveTargetDateFolderName(undefined, config, {
+    includeWorkflowSubfolder: false,
+  });
   const matchedSavedFolder = savedFolders.find(
     (f) => f.folderId === resolvedRootFolderId
   );
@@ -127,7 +197,7 @@ export const DriveAutoUploadControlPanel: React.FC<
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           className="flex items-center gap-2 min-w-0 flex-1 text-left group cursor-pointer"
-          title="คลิกเพื่อตั้งค่าโฟลเดอร์ Google Drive และรูปแบบวันที่"
+          title="คลิกเพื่อตั้งค่าโฟลเดอร์ Google Drive และรูปแบบวันที่ (ปี / เดือน / วัน / แยก 2 โฟลเดอร์ย่อย 1:1 และ 1:N)"
         >
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
             <CloudUpload className="w-3.5 h-3.5" />
@@ -135,7 +205,7 @@ export const DriveAutoUploadControlPanel: React.FC<
 
           <div className="flex items-center gap-1.5 min-w-0 text-xs">
             <span
-              className={`font-bold truncate max-w-[140px] sm:max-w-[230px] ${
+              className={`font-bold truncate max-w-[130px] sm:max-w-[200px] ${
                 resolvedRootFolderId ? 'text-slate-900' : 'text-rose-600'
               }`}
             >
@@ -144,8 +214,8 @@ export const DriveAutoUploadControlPanel: React.FC<
             <span className="text-slate-300 shrink-0" aria-hidden="true">
               /
             </span>
-            <span className="font-mono tabular-nums font-bold text-indigo-700 shrink-0">
-              {sampleDateFolderName}
+            <span className="font-mono tabular-nums font-bold text-indigo-700 truncate">
+              {sampleDateFolderName} / (ฟุตเทจสั้น 1:1 | ต้นฉบับ 1:N)
             </span>
             <span
               className="hidden md:inline text-[11px] text-slate-400 shrink-0"
@@ -158,6 +228,38 @@ export const DriveAutoUploadControlPanel: React.FC<
                 ? 'วันอัปโหลด'
                 : 'วันสร้างฟุต'}
             </span>
+            {healthSnapshot.rapidApiQuota && (
+              <>
+                <span
+                  className="hidden lg:inline text-[11px] text-slate-300 shrink-0"
+                  aria-hidden="true"
+                >
+                  ·
+                </span>
+                <span
+                  className={`hidden lg:inline text-[11px] font-mono tabular-nums font-bold whitespace-nowrap shrink-0 ${
+                    healthSnapshot.rapidApiQuota.status === 'EXHAUSTED' ||
+                    healthSnapshot.rapidApiQuota.status === 'AUTH_ERROR'
+                      ? 'text-rose-600'
+                      : healthSnapshot.rapidApiQuota.status === 'LOW'
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                  }`}
+                >
+                  {healthSnapshot.rapidApiQuota.status === 'AUTH_ERROR'
+                    ? 'RapidAPI Key มีปัญหา'
+                    : healthSnapshot.rapidApiQuota.status === 'EXHAUSTED'
+                    ? 'RapidAPI หมดโควตา'
+                    : healthSnapshot.rapidApiQuota.remaining !== null
+                    ? `RapidAPI ${healthSnapshot.rapidApiQuota.remaining.toLocaleString()}${
+                        healthSnapshot.rapidApiQuota.limit !== null
+                          ? `/${healthSnapshot.rapidApiQuota.limit.toLocaleString()}`
+                          : ''
+                      }`
+                    : 'RapidAPI พร้อม'}
+                </span>
+              </>
+            )}
           </div>
         </button>
 
@@ -237,54 +339,58 @@ export const DriveAutoUploadControlPanel: React.FC<
         </div>
       </div>
 
-      {/* Live Batch Progress Strip (Visible even while settings are collapsed) */}
+      {/* Live Batch Progress Strip with 3-Step Stage, Rolling ETA & Auto-Follow */}
       {(batchStatus.isRunning || batchStatus.processed > 0) && (
-        <div className="px-3 py-1.5 bg-indigo-50/75 border-t border-indigo-100/80 space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="font-bold text-indigo-950 flex items-center gap-1.5 min-w-0">
-              {batchStatus.isRunning ? (
-                <Loader2 className="w-3 h-3 animate-spin text-indigo-600 shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-              )}
-              <span className="truncate">
-                {batchStatus.isRunning
-                  ? `กำลังดูด: ${batchStatus.currentFootageId || ''} ${batchStatus.currentFootageTitle || ''}`
-                  : 'รันคิวเสร็จสิ้น'}
-              </span>
-            </div>
-            <div className="font-mono tabular-nums font-bold text-slate-600 shrink-0">
-              <span className="text-emerald-700">
-                สำเร็จ {batchStatus.succeeded}
-              </span>
-              {batchStatus.failed > 0 && (
-                <>
-                  {' · '}
-                  <span className="text-rose-600">
-                    ข้าม {batchStatus.failed}
-                  </span>
-                </>
-              )}
-              {' · '}
-              {batchStatus.processed}/{batchStatus.total}
+        <BatchQueueProgressBar
+          batchStatus={batchStatus}
+          autoFollowActive={autoFollowActive}
+          onToggleAutoFollow={onToggleAutoFollow}
+        />
+      )}
+
+      {/* Smart Batch Halt / Quota Alert Banner */}
+      {batchStatus.haltAlert && (
+        <div
+          className={`px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+            batchStatus.haltAlert.code === 'DRIVE_AUTH_EXPIRED' ||
+            batchStatus.haltAlert.code === 'RAPIDAPI_AUTH_INVALID'
+              ? 'bg-rose-50/90 border-rose-200 text-rose-900'
+              : 'bg-amber-50/95 border-amber-200 text-amber-950'
+          }`}
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            {batchStatus.haltAlert.code === 'DRIVE_AUTH_EXPIRED' ||
+            batchStatus.haltAlert.code === 'RAPIDAPI_AUTH_INVALID' ? (
+              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            )}
+            <div className="min-w-0">
+              <div className="font-bold">{batchStatus.haltAlert.title}</div>
+              <div className="text-[11px] opacity-90">
+                {batchStatus.haltAlert.detail}
+              </div>
             </div>
           </div>
-          <div className="w-full h-1 rounded-full bg-white/90 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500 transition-all duration-300"
-              style={{
-                width: `${
-                  batchStatus.total > 0
-                    ? Math.min(
-                        100,
-                        Math.round(
-                          (batchStatus.processed / batchStatus.total) * 100
-                        )
-                      )
-                    : 0
-                }%`,
-              }}
-            />
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {batchStatus.haltAlert.code === 'DRIVE_AUTH_EXPIRED' ? (
+              <button
+                type="button"
+                onClick={() => void onConnectGoogleDrive()}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                เชื่อม Google Drive ใหม่
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsExpanded(true)}
+                className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100/70 text-amber-950 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                ดูโควตา & สุขภาพ API
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -414,6 +520,20 @@ export const DriveAutoUploadControlPanel: React.FC<
                   </div>
                 </div>
               </div>
+
+              {/* Provider Health & RapidAPI Quota Monitor Panel */}
+              <ProviderHealthMonitorPanel
+                serverStatus={serverStatus}
+                healthSnapshot={healthSnapshot}
+                cloudSyncMeta={cloudSyncMeta}
+                hasCustomCobaltUrl={Boolean(config.cobaltApiUrl.trim())}
+                isProbing={isProbingHealth}
+                onRunZeroQuotaProbe={() => void handleRunZeroQuotaProbe()}
+                onSyncFromSupabase={() =>
+                  void hydrateSocialProviderHealthFromCloud()
+                }
+                onResetHealthStats={handleResetHealthStats}
+              />
 
               {/* Compact Server Status & Setup Guide Footer Line */}
               <div className="pt-2 border-t border-indigo-100/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">

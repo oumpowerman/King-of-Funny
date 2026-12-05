@@ -1,5 +1,29 @@
+import { IngestionFlow } from '../types/footage.types';
+import {
+  ResolvedDrive4TierTarget,
+  ensureDrive4TierHierarchyFolder,
+  ensureSingleDriveChildFolder,
+  resolveDrive4TierTarget,
+} from './driveHierarchyFolderService';
 import { extractGoogleDriveFolderId } from './driveScannerService';
 import { safeLocalStorageSet } from './idbStorageService';
+import {
+  ProviderAttemptReport,
+  RapidApiQuotaSnapshot,
+  SocialExtractError,
+  SocialExtractErrorCode,
+  SocialProviderId,
+  recordProviderProbeResult,
+  recordProviderTelemetry,
+} from './socialProviderHealthService';
+import {
+  extractTikTokVideoBlob,
+  extractViaCobaltApi,
+  fetchVideoBlobFromStreamUrl,
+  uploadVideoBlobToDriveFolder,
+} from './socialClientExtractors';
+
+export { uploadVideoBlobToDriveFolder } from './socialClientExtractors';
 
 export type DateFolderGroupingMode = 'UPLOAD_DATE' | 'CREATED_DATE';
 export type SocialPlatformType =
@@ -31,6 +55,7 @@ export type ItemUploadPhase =
   | 'ENSURING_FOLDER'
   | 'UPLOADING_DRIVE'
   | 'SUCCESS'
+  | 'SKIPPED'
   | 'ERROR';
 
 export interface ItemAutoUploadProgress {
@@ -39,6 +64,8 @@ export interface ItemAutoUploadProgress {
   dateFolderName?: string;
   driveFileUrl?: string;
   errorMessage?: string;
+  errorCode?: SocialExtractErrorCode;
+  providerUsed?: SocialProviderId;
 }
 
 export interface DriveUploadCompletedResult {
@@ -48,16 +75,13 @@ export interface DriveUploadCompletedResult {
   dateFolderId: string;
   dateFolderName: string;
   sizeBytes: number;
+  providerUsed?: SocialProviderId;
+  rapidApiQuota?: RapidApiQuotaSnapshot | null;
 }
 
 const AUTO_UPLOAD_CONFIG_STORAGE_KEY = 'rrl_drive_auto_upload_config_v1';
 const SAVED_FOLDERS_STORAGE_KEY = 'rrl_drive_saved_folders_v1';
 const LAST_FOLDER_URL_STORAGE_KEY = 'rrl_drive_last_folder_url_v1';
-
-// In-memory cache mapping `${parentFolderId}::${dateFolderName}` -> dateSubfolderId
-const dateFolderIdCache = new Map<string, string>();
-// In-flight promise lock so parallel/rapid requests for the same date folder never create duplicates
-const inFlightDateFolderLocks = new Map<string, Promise<string>>();
 
 function getDefaultSavedRootFolder(): { idOrUrl: string; name: string } {
   try {
@@ -178,6 +202,104 @@ export async function checkSocialDriveServerProxyStatus(): Promise<SocialDriveSe
 }
 
 /**
+ * Runs a zero-quota live health probe against free providers (TikWM and configured Cobalt).
+ * Never calls RapidAPI so monthly quota credits are preserved 100%.
+ */
+export async function runZeroQuotaProviderHealthProbe(
+  cobaltApiUrl?: string
+): Promise<{
+  serverStatus: SocialDriveServerProxyStatus;
+  probes: ProviderAttemptReport[];
+}> {
+  const trimmedCobalt = (cobaltApiUrl || '').trim().replace(/\/+$/, '');
+  const query = new URLSearchParams({ probe: '1' });
+  if (trimmedCobalt) {
+    query.set('cobaltApiUrl', trimmedCobalt);
+  }
+
+  try {
+    const res = await fetch(`/api/social-to-drive?${query.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        ok?: boolean;
+        proxyReady?: boolean;
+        rapidApiConfigured?: boolean;
+        cobaltConfigured?: boolean;
+        probes?: ProviderAttemptReport[];
+      };
+      const probes = Array.isArray(data.probes) ? data.probes : [];
+      if (probes.length > 0) {
+        recordProviderTelemetry({ attempts: probes });
+      }
+      return {
+        serverStatus: {
+          checked: true,
+          proxyReady: Boolean(data.ok && data.proxyReady),
+          rapidApiConfigured: Boolean(data.rapidApiConfigured),
+          cobaltConfigured: Boolean(data.cobaltConfigured),
+        },
+        probes,
+      };
+    }
+  } catch {
+    // Fall through to client-side lightweight TikWM check in preview mode
+  }
+
+  // Client-side fallback probe when Vercel serverless endpoint is unavailable
+  const probes: ProviderAttemptReport[] = [];
+  const startedAt = Date.now();
+  try {
+    const res = await fetch('https://www.tikwm.com/api/', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const latencyMs = Date.now() - startedAt;
+    const ok = res.status < 500 && res.status !== 429;
+    const attempt: ProviderAttemptReport = {
+      provider: 'TIKWM',
+      ok,
+      httpStatus: res.status,
+      errorCode:
+        res.status === 429
+          ? 'TIKWM_RATE_LIMITED'
+          : !ok
+          ? 'TIMEOUT_OR_NETWORK'
+          : undefined,
+      errorMessage: ok ? undefined : `TikWM ตอบกลับ HTTP ${res.status}`,
+      latencyMs,
+    };
+    probes.push(attempt);
+    recordProviderProbeResult(attempt);
+  } catch (err) {
+    const attempt: ProviderAttemptReport = {
+      provider: 'TIKWM',
+      ok: false,
+      httpStatus: null,
+      errorCode: 'TIMEOUT_OR_NETWORK',
+      errorMessage:
+        err instanceof Error ? err.message : 'เชื่อมต่อ TikWM ไม่สำเร็จ',
+      latencyMs: Date.now() - startedAt,
+    };
+    probes.push(attempt);
+    recordProviderProbeResult(attempt);
+  }
+
+  return {
+    serverStatus: {
+      checked: true,
+      proxyReady: false,
+      rapidApiConfigured: false,
+      cobaltConfigured: Boolean(trimmedCobalt),
+    },
+    probes,
+  };
+}
+
+/**
  * Detects the social platform from a URL.
  */
 export function detectSocialPlatform(url?: string): SocialPlatformType {
@@ -211,181 +333,43 @@ export function getSocialPlatformLabel(platform: SocialPlatformType): string {
 }
 
 /**
- * Resolves the target YYYY-MM-DD date folder name according to user configuration.
+ * Resolves the 4-tier folder path label (`2026 / 01 มกราคม / วันที่ 15 / ฟุตเทจสั้น 1:1`)
+ * or 3-tier date path label (`2026 / 01 มกราคม / วันที่ 15`) when no flow is specified.
  */
 export function resolveTargetDateFolderName(
   footageCreatedAt: string | undefined,
-  config: DriveAutoUploadConfig
+  config: DriveAutoUploadConfig,
+  options?: {
+    ingestionFlow?: IngestionFlow;
+    includeWorkflowSubfolder?: boolean;
+  }
 ): string {
-  const prefix = (config.folderNamePrefix || '').trim();
-
-  if (config.dateFolderMode === 'CREATED_DATE' && footageCreatedAt) {
-    const trimmed = footageCreatedAt.trim();
-    const isoMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
-    if (isoMatch && isoMatch[1]) {
-      return `${prefix}${isoMatch[1]}`;
-    }
-    const parsed = new Date(trimmed);
-    if (!Number.isNaN(parsed.getTime())) {
-      const y = parsed.getFullYear();
-      const m = String(parsed.getMonth() + 1).padStart(2, '0');
-      const d = String(parsed.getDate()).padStart(2, '0');
-      return `${prefix}${y}-${m}-${d}`;
-    }
-  }
-
-  // Default: Today's date in Asia/Bangkok (GMT+7)
-  const now = new Date();
-  const bangkokDate = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Bangkok',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-  return `${prefix}${bangkokDate}`;
-}
-
-/**
- * Helper to fetch a binary video blob from a resolved stream URL (client-side fallback).
- */
-async function fetchVideoBlobFromStreamUrl(streamUrl: string): Promise<Blob> {
-  const response = await fetch(streamUrl, {
-    method: 'GET',
-    headers: {
-      Accept: 'video/mp4,video/*,*/*;q=0.8',
-    },
+  const target: ResolvedDrive4TierTarget = resolveDrive4TierTarget({
+    footageCreatedAt,
+    ingestionFlow: options?.ingestionFlow,
+    config,
   });
-
-  if (!response.ok) {
-    throw new Error(`ดาวน์โหลดสตรีมวิดีโอไม่สำเร็จ (HTTP ${response.status})`);
+  if (options?.includeWorkflowSubfolder === false) {
+    return target.datePathLabel;
   }
-
-  const blob = await response.blob();
-  if (!blob || blob.size < 1024) {
-    throw new Error('ไฟล์วิดีโอที่ดึงได้มีขนาดเล็กผิดปกติหรือถูกบล็อกจากต้นทาง');
-  }
-
-  return blob.type.startsWith('video/')
-    ? blob
-    : new Blob([blob], { type: 'video/mp4' });
+  return target.fullPathLabel;
 }
 
 /**
- * Client-side fallback: Built-in Zero-Key TikTok No-Watermark Video Extractor via TikWM Public API
+ * Legacy helper for ensuring a single child folder under rootParentFolderUrlOrId.
  */
-async function extractTikTokVideoBlob(tiktokUrl: string): Promise<Blob> {
-  const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(
-    tiktokUrl.trim()
-  )}&hd=1`;
-  const res = await fetch(apiUrl, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-  });
-
-  if (!res.ok) {
-    throw new Error(`TikTok Extractor ตอบกลับ HTTP ${res.status}`);
-  }
-
-  const payload = (await res.json()) as {
-    code?: number;
-    msg?: string;
-    data?: {
-      play?: string;
-      hdplay?: string;
-      wmplay?: string;
-    };
-  };
-
-  if (payload.code !== 0 || !payload.data) {
-    throw new Error(payload.msg || 'ไม่พบสตรีมวิดีโอจากลิงก์ TikTok นี้');
-  }
-
-  const candidateUrls = [
-    payload.data.play,
-    payload.data.hdplay,
-    payload.data.wmplay,
-  ].filter((u): u is string => Boolean(u && u.trim()));
-
-  if (candidateUrls.length === 0) {
-    throw new Error('ลิงก์ TikTok นี้เป็นโพสต์รูปภาพหรือคลิปส่วนตัว');
-  }
-
-  let lastErr: Error | null = null;
-  for (const streamUrl of candidateUrls) {
-    try {
-      const normalizedUrl = streamUrl.startsWith('http')
-        ? streamUrl
-        : `https://www.tikwm.com${streamUrl}`;
-      return await fetchVideoBlobFromStreamUrl(normalizedUrl);
-    } catch (e) {
-      lastErr = e instanceof Error ? e : new Error(String(e));
-    }
-  }
-
-  throw lastErr || new Error('ไม่สามารถโหลดไฟล์ MP4 จากสตรีม TikTok ได้');
-}
-
-/**
- * Client-side fallback: Cobalt API Extractor (when running outside Vercel without /api/social-to-drive)
- */
-async function extractViaCobaltApi(
-  socialUrl: string,
-  cobaltApiBaseUrl: string
-): Promise<Blob> {
-  const endpoint = cobaltApiBaseUrl.trim().replace(/\/+$/, '');
-  if (!endpoint) {
-    throw new Error('ยังไม่ได้ตั้งค่า Cobalt API URL');
-  }
-
-  const urlsToTry = endpoint.endsWith('/api/json')
-    ? [endpoint, endpoint.replace(/\/api\/json$/, '')]
-    : [endpoint, `${endpoint}/api/json`];
-
-  let resolvedStreamUrl: string | null = null;
-  let lastErrorMsg = '';
-
-  for (const apiTarget of urlsToTry) {
-    try {
-      const res = await fetch(apiTarget, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          url: socialUrl.trim(),
-          videoQuality: '720',
-          filenameStyle: 'basic',
-        }),
-      });
-
-      const data = (await res.json()) as {
-        status?: string;
-        url?: string;
-        error?: { code?: string } | string;
-        text?: string;
-      };
-
-      if (data && data.url) {
-        resolvedStreamUrl = data.url;
-        break;
-      }
-      lastErrorMsg =
-        typeof data?.error === 'string'
-          ? data.error
-          : data?.error?.code || data?.text || `HTTP ${res.status}`;
-    } catch (err) {
-      lastErrorMsg = err instanceof Error ? err.message : String(err);
-    }
-  }
-
-  if (!resolvedStreamUrl) {
+export async function ensureDriveDateSubfolder(
+  accessToken: string,
+  rootParentFolderUrlOrId: string,
+  dateFolderName: string
+): Promise<string> {
+  const parentId = extractGoogleDriveFolderId(rootParentFolderUrlOrId);
+  if (!parentId) {
     throw new Error(
-      `Cobalt API ดึงลิงก์ไม่สำเร็จ (${lastErrorMsg || 'ไม่พบสตรีม'})`
+      'กรุณาเลือกหรือวางลิงก์โฟลเดอร์ Google Drive หลักปลายทางก่อนครับ'
     );
   }
-
-  return fetchVideoBlobFromStreamUrl(resolvedStreamUrl);
+  return ensureSingleDriveChildFolder(accessToken, parentId, dateFolderName);
 }
 
 /**
@@ -399,11 +383,14 @@ async function tryServerProxySocialToDrive(params: {
   targetFolderId: string;
   standardFileName: string;
   cobaltApiUrl?: string;
+  skipRapidApi?: boolean;
 }): Promise<{
   fileId: string;
   fileName: string;
   webViewLink: string;
   sizeBytes: number;
+  providerUsed?: SocialProviderId;
+  rapidApiQuota?: RapidApiQuotaSnapshot | null;
 } | null> {
   let res: Response;
   try {
@@ -418,6 +405,7 @@ async function tryServerProxySocialToDrive(params: {
         targetFolderId: params.targetFolderId,
         standardFileName: params.standardFileName,
         cobaltApiUrl: params.cobaltApiUrl || undefined,
+        skipRapidApi: params.skipRapidApi || undefined,
       }),
     });
   } catch {
@@ -425,7 +413,6 @@ async function tryServerProxySocialToDrive(params: {
   }
 
   const contentType = res.headers.get('content-type') || '';
-  // Static dev server (Vite without Vercel API) returns 404 or index.html
   if (res.status === 404 || !contentType.includes('application/json')) {
     return null;
   }
@@ -436,12 +423,43 @@ async function tryServerProxySocialToDrive(params: {
     fileName?: string;
     webViewLink?: string;
     sizeBytes?: number;
+    providerUsed?: SocialProviderId;
+    rapidApiQuota?: RapidApiQuotaSnapshot | null;
+    providerAttempts?: ProviderAttemptReport[];
+    errorCode?: SocialExtractErrorCode;
     error?: string;
   };
 
+  if (
+    (Array.isArray(data.providerAttempts) && data.providerAttempts.length > 0) ||
+    data.rapidApiQuota
+  ) {
+    recordProviderTelemetry({
+      attempts: data.providerAttempts,
+      rapidApiQuota: data.rapidApiQuota,
+    });
+  }
+
   if (!res.ok || !data.ok || !data.fileId || !data.webViewLink) {
-    throw new Error(
-      data.error || `Server Proxy ดึงคลิปไม่สำเร็จ (HTTP ${res.status})`
+    const inferredCode: SocialExtractErrorCode =
+      data.errorCode ||
+      (res.status === 429
+        ? 'RAPIDAPI_QUOTA_EXCEEDED'
+        : res.status === 403
+        ? 'RAPIDAPI_AUTH_INVALID'
+        : res.status === 401
+        ? 'DRIVE_AUTH_EXPIRED'
+        : 'UNKNOWN_ERROR');
+
+    throw new SocialExtractError(
+      data.error || `Server Proxy ดึงคลิปไม่สำเร็จ (HTTP ${res.status})`,
+      {
+        errorCode: inferredCode,
+        httpStatus: res.status,
+        provider: data.providerUsed,
+        rapidApiQuota: data.rapidApiQuota,
+        providerAttempts: data.providerAttempts,
+      }
     );
   }
 
@@ -450,193 +468,17 @@ async function tryServerProxySocialToDrive(params: {
     fileName: data.fileName || params.standardFileName,
     webViewLink: data.webViewLink,
     sizeBytes: data.sizeBytes || 0,
+    providerUsed: data.providerUsed,
+    rapidApiQuota: data.rapidApiQuota,
   };
 }
 
 /**
- * Finds an existing date subfolder (`YYYY-MM-DD`) inside `rootParentFolderId`,
- * or creates it if it does not exist. Caches folder IDs to prevent duplicate creation during batch runs.
- */
-export async function ensureDriveDateSubfolder(
-  accessToken: string,
-  rootParentFolderUrlOrId: string,
-  dateFolderName: string
-): Promise<string> {
-  const parentId = extractGoogleDriveFolderId(rootParentFolderUrlOrId);
-  if (!parentId) {
-    throw new Error(
-      'กรุณาเลือกหรือวางลิงก์โฟลเดอร์ Google Drive หลักปลายทางก่อนครับ'
-    );
-  }
-
-  const cacheKey = `${parentId}::${dateFolderName}`;
-  const cachedId = dateFolderIdCache.get(cacheKey);
-  if (cachedId) {
-    return cachedId;
-  }
-
-  const existingLock = inFlightDateFolderLocks.get(cacheKey);
-  if (existingLock) {
-    return existingLock;
-  }
-
-  const promise = (async () => {
-    const escapedName = dateFolderName
-      .replace(/\\/g, '\\\\')
-      .replace(/'/g, "\\'");
-    const q = `mimeType = 'application/vnd.google-apps.folder' and '${parentId}' in parents and name = '${escapedName}' and trashed = false`;
-    const searchUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(
-      q
-    )}&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true`;
-
-    const searchRes = await fetch(searchUrl, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (searchRes.status === 401 || searchRes.status === 403) {
-      throw new Error(
-        'สิทธิ์ Google Drive หมดอายุหรือยังไม่ได้อนุญาตสิทธิ์สร้างไฟล์ — กรุณากดปุ่ม "เชื่อมต่อ Google Drive" ด้านบนอีกครั้งครับ'
-      );
-    }
-
-    if (searchRes.ok) {
-      const searchData = (await searchRes.json()) as {
-        files?: Array<{ id: string; name: string }>;
-      };
-      if (Array.isArray(searchData.files) && searchData.files.length > 0) {
-        const foundId = searchData.files[0].id;
-        dateFolderIdCache.set(cacheKey, foundId);
-        return foundId;
-      }
-    }
-
-    const createRes = await fetch(
-      'https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id,name',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: dateFolderName,
-          mimeType: 'application/vnd.google-apps.folder',
-          parents: [parentId],
-        }),
-      }
-    );
-
-    if (!createRes.ok) {
-      const errText = await createRes.text().catch(() => '');
-      if (createRes.status === 401 || createRes.status === 403) {
-        throw new Error(
-          'บัญชี Google Drive นี้ยังไม่มีสิทธิ์สร้างโฟลเดอร์ย่อยในโฟลเดอร์หลักที่เลือก — กรุณากดปุ่มเชื่อมต่อ Google Drive ใหม่เพื่อยืนยันสิทธิ์อัปโหลดครับ'
-        );
-      }
-      throw new Error(
-        `สร้างโฟลเดอร์วันที่ ${dateFolderName} บน Google Drive ไม่สำเร็จ (${createRes.status}: ${errText.slice(
-          0,
-          120
-        )})`
-      );
-    }
-
-    const created = (await createRes.json()) as { id: string; name: string };
-    dateFolderIdCache.set(cacheKey, created.id);
-    return created.id;
-  })();
-
-  inFlightDateFolderLocks.set(cacheKey, promise);
-  try {
-    return await promise;
-  } finally {
-    inFlightDateFolderLocks.delete(cacheKey);
-  }
-}
-
-/**
- * Uploads a video Blob or File to a Google Drive folder using multipart upload
- * and returns the standardized Drive webViewLink.
- */
-export async function uploadVideoBlobToDriveFolder(params: {
-  accessToken: string;
-  targetFolderId: string;
-  standardFileName: string;
-  videoBlob: Blob;
-}): Promise<{ fileId: string; fileName: string; webViewLink: string }> {
-  const { accessToken, targetFolderId, standardFileName, videoBlob } = params;
-
-  const finalFileName = standardFileName.toLowerCase().endsWith('.mp4')
-    ? standardFileName
-    : `${standardFileName}.mp4`;
-
-  const metadata = {
-    name: finalFileName,
-    mimeType:
-      videoBlob.type && videoBlob.type.startsWith('video/')
-        ? videoBlob.type
-        : 'video/mp4',
-    parents: [targetFolderId],
-  };
-
-  const form = new FormData();
-  form.append(
-    'metadata',
-    new Blob([JSON.stringify(metadata)], { type: 'application/json' })
-  );
-  form.append('file', videoBlob, finalFileName);
-
-  const uploadRes = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: form,
-    }
-  );
-
-  if (!uploadRes.ok) {
-    const errText = await uploadRes.text().catch(() => '');
-    if (uploadRes.status === 401 || uploadRes.status === 403) {
-      throw new Error(
-        'สิทธิ์อัปโหลด Google Drive ไม่เพียงพอหรือหมดอายุ — กรุณากดเชื่อมต่อ Google Drive ใหม่อีกครั้งครับ'
-      );
-    }
-    throw new Error(
-      `อัปโหลดไฟล์ขึ้น Google Drive ไม่สำเร็จ (HTTP ${uploadRes.status}: ${errText.slice(
-        0,
-        120
-      )})`
-    );
-  }
-
-  const uploaded = (await uploadRes.json()) as {
-    id: string;
-    name?: string;
-    webViewLink?: string;
-  };
-
-  const webViewLink =
-    uploaded.webViewLink ||
-    `https://drive.google.com/file/d/${uploaded.id}/view?usp=sharing`;
-
-  return {
-    fileId: uploaded.id,
-    fileName: uploaded.name || finalFileName,
-    webViewLink,
-  };
-}
-
-/**
- * Full end-to-end pipeline for a single Footage item:
- * 1. Resolve target Date Subfolder (`YYYY-MM-DD`) and find/create it inside Root Parent Folder on Google Drive
- * 2. If a local `.mp4` file is provided -> upload directly from browser to that Date Subfolder
- * 3. If extracting from a Social URL -> prefer Vercel Server Proxy (`/api/social-to-drive` using server-side `RAPIDAPI_KEY` + TikWM, zero CORS / zero 4.5MB limit), with client-side TikTok/Cobalt fallback in static preview mode
+ * Full end-to-end 4-tier pipeline for a single Footage item:
+ * 1. Resolve 4-tier folder structure (`2026 / 01 มกราคม / วันที่ 15 / {ฟุตเทจสั้น 1:1 | ต้นฉบับ 1:N}`)
+ *    and ensure the Year -> Month -> Day -> 2 Workflow Subfolders exist inside Root Parent Folder on Google Drive.
+ * 2. If a local `.mp4` file is provided -> upload directly from browser to the matching workflow subfolder.
+ * 3. If extracting from a Social URL -> prefer Vercel Server Proxy (`/api/social-to-drive`), with client-side fallback.
  */
 export async function executeAutoDriveUploadForFootage(params: {
   accessToken: string;
@@ -644,23 +486,30 @@ export async function executeAutoDriveUploadForFootage(params: {
   footageId: string;
   footageTitle: string;
   footageCreatedAt?: string;
+  ingestionFlow?: IngestionFlow;
   socialUrl?: string;
   standardFileName: string;
   localVideoFile?: File | Blob;
+  skipRapidApi?: boolean;
   onProgress?: (progress: ItemAutoUploadProgress) => void;
 }): Promise<DriveUploadCompletedResult> {
   const {
     accessToken,
     config,
     footageCreatedAt,
+    ingestionFlow,
     socialUrl,
     standardFileName,
     localVideoFile,
+    skipRapidApi,
     onProgress,
   } = params;
 
   if (!accessToken) {
-    throw new Error('กรุณาเชื่อมต่อบัญชี Google Drive ก่อนเริ่มอัปโหลดไฟล์ครับ');
+    throw new SocialExtractError(
+      'กรุณาเชื่อมต่อบัญชี Google Drive ก่อนเริ่มอัปโหลดไฟล์ครับ',
+      { errorCode: 'DRIVE_AUTH_EXPIRED' }
+    );
   }
 
   if (!extractGoogleDriveFolderId(config.rootParentFolderUrlOrId)) {
@@ -669,26 +518,32 @@ export async function executeAutoDriveUploadForFootage(params: {
     );
   }
 
-  // Step 1: Ensure Date Subfolder on Google Drive (cached across batch runs)
-  const dateFolderName = resolveTargetDateFolderName(footageCreatedAt, config);
+  // Step 1: Ensure 4-Tier Folder Hierarchy on Google Drive (cached across batch runs)
+  const targetHierarchy = resolveDrive4TierTarget({
+    footageCreatedAt,
+    ingestionFlow,
+    config,
+  });
+  const dateFolderName = targetHierarchy.fullPathLabel;
+
   onProgress?.({
     phase: 'ENSURING_FOLDER',
-    statusText: `กำลังจัดเตรียมโฟลเดอร์วันที่ ${dateFolderName}...`,
+    statusText: `กำลังเตรียมโฟลเดอร์ ${dateFolderName}...`,
     dateFolderName,
   });
 
-  const dateFolderId = await ensureDriveDateSubfolder(
+  const { targetFolderId: dateFolderId } = await ensureDrive4TierHierarchyFolder({
     accessToken,
-    config.rootParentFolderUrlOrId,
-    dateFolderName
-  );
+    rootParentFolderUrlOrId: config.rootParentFolderUrlOrId,
+    target: targetHierarchy,
+  });
 
   // Path A: User dropped or selected a local .mp4 file
   if (localVideoFile) {
     const sizeMb = (localVideoFile.size / (1024 * 1024)).toFixed(1);
     onProgress?.({
       phase: 'UPLOADING_DRIVE',
-      statusText: `กำลังอัปโหลด ${standardFileName} (${sizeMb} MB) เข้าโฟลเดอร์ ${dateFolderName}...`,
+      statusText: `กำลังอัปโหลด ${standardFileName} (${sizeMb} MB) เข้า ${dateFolderName}...`,
       dateFolderName,
     });
 
@@ -701,7 +556,7 @@ export async function executeAutoDriveUploadForFootage(params: {
 
     onProgress?.({
       phase: 'SUCCESS',
-      statusText: `อัปโหลดเข้าโฟลเดอร์ ${dateFolderName} สำเร็จ!`,
+      statusText: `อัปโหลดเข้า ${dateFolderName} สำเร็จ!`,
       dateFolderName,
       driveFileUrl: uploaded.webViewLink,
     });
@@ -725,28 +580,48 @@ export async function executeAutoDriveUploadForFootage(params: {
   const platform = detectSocialPlatform(trimmedUrl);
   const platformLabel = getSocialPlatformLabel(platform);
 
-  // Tier 1: Server-side Vercel Proxy (`/api/social-to-drive`) — RapidAPI + TikWM + Direct Server-to-Drive upload
+  // Tier 1: Server-side Vercel Proxy (`/api/social-to-drive`)
   if (platform !== 'DIRECT_VIDEO') {
     onProgress?.({
       phase: 'EXTRACTING_SOCIAL',
-      statusText: `กำลังดึงคลิป ${platformLabel} และส่งเข้าโฟลเดอร์ ${dateFolderName} ผ่าน Server...`,
+      statusText: `กำลังดึงคลิป ${platformLabel} ผ่าน Server...`,
       dateFolderName,
     });
 
-    const serverResult = await tryServerProxySocialToDrive({
-      accessToken,
-      socialUrl: trimmedUrl,
-      targetFolderId: dateFolderId,
-      standardFileName,
-      cobaltApiUrl: config.cobaltApiUrl,
-    });
+    const uploadStageTimer =
+      typeof window !== 'undefined'
+        ? window.setTimeout(() => {
+            onProgress?.({
+              phase: 'UPLOADING_DRIVE',
+              statusText: `กำลังบันทึกไฟล์ ${standardFileName} เข้า ${dateFolderName}...`,
+              dateFolderName,
+            });
+          }, 2200)
+        : null;
+
+    let serverResult: Awaited<ReturnType<typeof tryServerProxySocialToDrive>>;
+    try {
+      serverResult = await tryServerProxySocialToDrive({
+        accessToken,
+        socialUrl: trimmedUrl,
+        targetFolderId: dateFolderId,
+        standardFileName,
+        cobaltApiUrl: config.cobaltApiUrl,
+        skipRapidApi,
+      });
+    } finally {
+      if (uploadStageTimer !== null) {
+        window.clearTimeout(uploadStageTimer);
+      }
+    }
 
     if (serverResult) {
       onProgress?.({
         phase: 'SUCCESS',
-        statusText: `ดึงคลิป ${platformLabel} เข้าโฟลเดอร์ ${dateFolderName} สำเร็จ!`,
+        statusText: `ดึงคลิป ${platformLabel} เข้า ${dateFolderName} สำเร็จ!`,
         dateFolderName,
         driveFileUrl: serverResult.webViewLink,
+        providerUsed: serverResult.providerUsed,
       });
 
       return {
@@ -756,11 +631,13 @@ export async function executeAutoDriveUploadForFootage(params: {
         dateFolderId,
         dateFolderName,
         sizeBytes: serverResult.sizeBytes,
+        providerUsed: serverResult.providerUsed,
+        rapidApiQuota: serverResult.rapidApiQuota,
       };
     }
   }
 
-  // Tier 2: Client-side fallback (when running in static preview without Vercel Serverless Function)
+  // Tier 2: Client-side fallback
   onProgress?.({
     phase: 'EXTRACTING_SOCIAL',
     statusText: `กำลังดึงไฟล์วิดีโอจาก ${platformLabel}...`,
@@ -768,22 +645,26 @@ export async function executeAutoDriveUploadForFootage(params: {
   });
 
   let videoBlob: Blob;
+  let clientProviderUsed: SocialProviderId | undefined;
   if (platform === 'DIRECT_VIDEO') {
     videoBlob = await fetchVideoBlobFromStreamUrl(trimmedUrl);
   } else if (platform === 'TIKTOK') {
     videoBlob = await extractTikTokVideoBlob(trimmedUrl);
+    clientProviderUsed = 'TIKWM';
   } else if (config.cobaltApiUrl) {
     videoBlob = await extractViaCobaltApi(trimmedUrl, config.cobaltApiUrl);
+    clientProviderUsed = 'COBALT';
   } else {
-    throw new Error(
-      `ลิงก์ ${platformLabel} ต้องใช้งานบน Vercel ที่ตั้งค่า RAPIDAPI_KEY ใน Environment Variables แล้ว (หรือลากไฟล์ .MP4 วางที่การ์ดนี้เพื่ออัปโหลดเข้าโฟลเดอร์ ${dateFolderName} ได้ทันทีครับ)`
+    throw new SocialExtractError(
+      `ลิงก์ ${platformLabel} ต้องใช้งานบน Vercel ที่ตั้งค่า RAPIDAPI_KEY ใน Environment Variables แล้ว (หรือลากไฟล์ .MP4 วางที่การ์ดนี้เพื่ออัปโหลดเข้า ${dateFolderName} ได้ทันทีครับ)`,
+      { errorCode: 'CONFIG_MISSING' }
     );
   }
 
   const sizeMb = (videoBlob.size / (1024 * 1024)).toFixed(1);
   onProgress?.({
     phase: 'UPLOADING_DRIVE',
-    statusText: `กำลังอัปโหลด ${standardFileName} (${sizeMb} MB) เข้าโฟลเดอร์ ${dateFolderName}...`,
+    statusText: `กำลังอัปโหลด ${standardFileName} (${sizeMb} MB) เข้า ${dateFolderName}...`,
     dateFolderName,
   });
 
@@ -796,9 +677,10 @@ export async function executeAutoDriveUploadForFootage(params: {
 
   onProgress?.({
     phase: 'SUCCESS',
-    statusText: `อัปโหลดเข้าโฟลเดอร์ ${dateFolderName} สำเร็จ!`,
+    statusText: `อัปโหลดเข้า ${dateFolderName} สำเร็จ!`,
     dateFolderName,
     driveFileUrl: uploaded.webViewLink,
+    providerUsed: clientProviderUsed,
   });
 
   return {
@@ -808,5 +690,6 @@ export async function executeAutoDriveUploadForFootage(params: {
     dateFolderId,
     dateFolderName,
     sizeBytes: videoBlob.size,
+    providerUsed: clientProviderUsed,
   };
 }

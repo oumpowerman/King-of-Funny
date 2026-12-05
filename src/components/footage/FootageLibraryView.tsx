@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SearchFilterBar } from '../ui/SearchFilterBar';
+import { DateHierarchyFilterBar } from './DateHierarchyFilterBar';
 import { DuplicateMergeModal } from './duplicates/DuplicateMergeModal';
 import { VaultDuplicateBanner } from './duplicates/VaultDuplicateBanner';
 import { LineOaIntegrationModal } from './lineIntegration/LineOaIntegrationModal';
@@ -94,6 +95,13 @@ export const FootageLibraryView: React.FC = () => {
         onOpenThreeTierManager={() => vault.setIsThreeTierManagerOpen(true)}
         onLaunchEpisodeBuilder={vault.launchEpisodeBuilderForCategory}
         onLaunchEpisodeFromCurrentFilter={vault.handleLaunchEpisodeFromCurrentFilter}
+      />
+
+      {/* 2.5 4-Tier Date & Workflow Folder Hierarchy Filter Bar (Year -> Month -> Day -> 2 Workflow Subfolders) */}
+      <DateHierarchyFilterBar
+        items={vault.categoryScopedFootage}
+        filter={vault.dateHierarchyFilter}
+        onChange={vault.setDateHierarchyFilter}
       />
 
       {/* 3. Streamlined Search & Action Filter Toolbar */}
