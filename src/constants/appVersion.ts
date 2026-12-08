@@ -128,6 +128,7 @@ export function compareAppVersions(vA?: string | null, vB?: string | null): numb
 // Live Server Version Probe State (detects new deploys via /version.json or Service Worker)
 let detectedServerBuild: AppBuildMetadata | null = null;
 let swNeedRefreshFlag = false;
+let inFlightVersionProbe: Promise<AppBuildMetadata | null> | null = null;
 const versionListeners = new Set<() => void>();
 
 function notifyVersionListeners() {
@@ -167,49 +168,71 @@ export function subscribeServerVersionChanges(listener: () => void): () => void 
 /**
  * Fetches /version.json from the server with cache-busting query string
  * to detect if a new deployment occurred since this browser tab was opened.
+ * Coalesces concurrent calls (e.g. visibilitychange + online listeners) into a single network request.
  */
 export async function probeServerDeployVersion(): Promise<AppBuildMetadata | null> {
   if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return detectedServerBuild;
   }
 
-  try {
-    const res = await fetch(`/version.json?_t=${Date.now()}`, {
-      cache: 'no-store',
-      headers: {
-        'Cache-Control': 'no-cache',
-        Pragma: 'no-cache',
-      },
-    });
-    if (!res.ok) return detectedServerBuild;
-    const data = (await res.json()) as Partial<AppBuildMetadata>;
-    if (data && typeof data.version === 'string' && data.version.length > 0) {
-      const normalized: AppBuildMetadata = {
-        baseVersion: data.baseVersion || '3.6',
-        version: data.version,
-        shortVersion: data.shortVersion || 'v3.6',
-        displayLabel:
-          data.displayLabel || formatVersionDisplayLabel(data.version),
-        buildEpochMs:
-          typeof data.buildEpochMs === 'number' ? data.buildEpochMs : Date.now(),
-        buildIso: data.buildIso || new Date().toISOString(),
-        schemaEpoch: data.schemaEpoch || `rrl_schema_${data.version}`,
-      };
-
-      const changed =
-        !detectedServerBuild ||
-        detectedServerBuild.version !== normalized.version ||
-        detectedServerBuild.displayLabel !== normalized.displayLabel;
-      detectedServerBuild = normalized;
-      if (changed) {
-        notifyVersionListeners();
-      }
-      return normalized;
-    }
-  } catch {
-    // Ignore transient network errors when probing /version.json
+  if (inFlightVersionProbe) {
+    return inFlightVersionProbe;
   }
-  return detectedServerBuild;
+
+  const probePromise = (async (): Promise<AppBuildMetadata | null> => {
+    try {
+      const res = await fetch(`/version.json?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+        },
+      });
+      if (!res.ok) return detectedServerBuild;
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('json')) {
+        return detectedServerBuild;
+      }
+
+      const data = (await res.json()) as Partial<AppBuildMetadata>;
+      if (data && typeof data.version === 'string' && data.version.length > 0) {
+        const normalized: AppBuildMetadata = {
+          baseVersion: data.baseVersion || '3.6',
+          version: data.version,
+          shortVersion: data.shortVersion || 'v3.6',
+          displayLabel:
+            data.displayLabel || formatVersionDisplayLabel(data.version),
+          buildEpochMs:
+            typeof data.buildEpochMs === 'number' ? data.buildEpochMs : Date.now(),
+          buildIso: data.buildIso || new Date().toISOString(),
+          schemaEpoch: data.schemaEpoch || `rrl_schema_${data.version}`,
+        };
+
+        const changed =
+          !detectedServerBuild ||
+          detectedServerBuild.version !== normalized.version ||
+          detectedServerBuild.displayLabel !== normalized.displayLabel;
+        detectedServerBuild = normalized;
+        if (changed) {
+          notifyVersionListeners();
+        }
+        return normalized;
+      }
+    } catch {
+      // Ignore transient network errors when probing /version.json
+    }
+    return detectedServerBuild;
+  })();
+
+  inFlightVersionProbe = probePromise;
+  try {
+    return await probePromise;
+  } finally {
+    if (inFlightVersionProbe === probePromise) {
+      inFlightVersionProbe = null;
+    }
+  }
 }
 
 /**

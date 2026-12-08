@@ -11,7 +11,7 @@
   },
   "rewrites": [
     {
-      "source": "/((?!assets/|api/|sw\\.js$|registerSW\\.js$|manifest\\.webmanifest$|workbox-.*\\.js$|favicon\\.|logo\\.png$|apple-touch-icon\\.png$|pwa-.*\\.png$).*)",
+      "source": "/((?!assets/|api/|version\\.json$|sw\\.js$|registerSW\\.js$|manifest\\.webmanifest$|workbox-.*\\.js$|favicon\\.|logo\\.png$|apple-touch-icon\\.png$|pwa-.*\\.png$).*)",
       "destination": "/index.html"
     }
   ],
@@ -43,6 +43,27 @@
         {
           "key": "Pragma",
           "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Pragma",
+          "value": "no-cache"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
         }
       ]
     },
