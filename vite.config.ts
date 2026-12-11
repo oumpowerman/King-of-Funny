@@ -1,5 +1,7 @@
+import 'dotenv/config';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {defineConfig, type Plugin} from 'vite';
@@ -114,6 +116,24 @@ function autoDeployVersionManifestPlugin(
   };
 }
 
+function lineWebhookDevPlugin(): Plugin {
+  return {
+    name: 'rrl-line-webhook-dev-api',
+    configureServer(server) {
+      server.middlewares.use('/api/line-webhook', async (req, res, next) => {
+        try {
+          const mod = (await server.ssrLoadModule('/api/line-webhook.ts')) as {
+            default: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+          };
+          await mod.default(req, res);
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(() => {
   const buildMeta = createBuildVersionMetadata();
 
@@ -125,12 +145,12 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       autoDeployVersionManifestPlugin(buildMeta),
+      lineWebhookDevPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,
         includeAssets: [
           'favicon.png',
-          'favicon.svg',
           'logo.png',
           'apple-touch-icon.png',
           'pwa-maskable-512x512.png',

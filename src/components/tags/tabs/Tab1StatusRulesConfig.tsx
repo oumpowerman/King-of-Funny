@@ -150,7 +150,7 @@ export const Tab1StatusRulesConfig: React.FC<Tab1StatusRulesConfigProps> = ({
                   setMaxTotalUsageCount(preset.values.maxTotalUsageCount);
                 }}
                 title={preset.desc}
-                className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white/90 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-xl transition-colors cursor-pointer shadow-2xs"
+                className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white/90 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-xl cursor-pointer shadow-2xs"
               >
                 {preset.label}
               </motion.button>
@@ -548,7 +548,7 @@ export const Tab1StatusRulesConfig: React.FC<Tab1StatusRulesConfigProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={commitDraftSettings}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-indigo-800 bg-indigo-100 hover:bg-indigo-200/80 border border-indigo-200 rounded-xl transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-indigo-800 bg-indigo-100 hover:bg-indigo-200/80 border border-indigo-200 rounded-xl cursor-pointer"
           >
             <Check className="w-4 h-4" />
             <span>บันทึกเกณฑ์สี</span>
@@ -559,7 +559,7 @@ export const Tab1StatusRulesConfig: React.FC<Tab1StatusRulesConfigProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={handleSaveAndNext}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs cursor-pointer"
           >
             <span>บันทึก & กลับไปสตูดิโอแท็ก 3 ชั้น</span>
             <ArrowRight className="w-4 h-4" />

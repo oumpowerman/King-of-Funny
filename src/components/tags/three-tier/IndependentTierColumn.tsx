@@ -361,13 +361,13 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
   // FULL COLUMN / EXPANDED GRID VIEW
   // ============================================================================
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#FAF8F5] overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 bg-white/55 overflow-hidden">
       {/* Column Header */}
       <div
         className={`px-3.5 py-2.5 border-b ${theme.headerBorder} ${theme.headerBg} shrink-0 space-y-2`}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-1.5 flex-1">
+          <div className="min-w-0 flex items-center gap-2 flex-1">
             <span
               className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold ${theme.badgeBg} ${theme.badgeTextCls} shrink-0`}
             >
@@ -376,10 +376,10 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
             <h3 className={`text-sm font-extrabold ${theme.accentText} truncate`}>
               {theme.title}
             </h3>
-            <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 text-[#524538] border border-black/5 tabular-nums shrink-0">
+            <span className="text-xs font-mono font-bold text-slate-600 tabular-nums shrink-0">
               {isSearchActive
-                ? `${filteredTags.length}/${realTagsInTier.length} แท็ก`
-                : `${realTagsInTier.length} แท็ก`}
+                ? `${filteredTags.length}/${realTagsInTier.length}`
+                : realTagsInTier.length}
             </span>
             {/* Info toggle button for description with Framer Motion */}
             <button
@@ -388,12 +388,12 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
               aria-label={showDescription ? 'ซ่อนคำอธิบายชั้นนี้' : 'ดูคำอธิบายชั้นนี้'}
               className={`w-6 h-6 rounded-md inline-flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                 showDescription
-                  ? 'bg-white text-[#3D332A] border-[#C2B29F] shadow-2xs'
-                  : 'bg-white/60 hover:bg-white text-[#6E5F52] border-transparent hover:border-[#D8C9B8]'
+                  ? 'bg-white text-indigo-700 border-indigo-200 shadow-2xs'
+                  : 'bg-white/60 hover:bg-white text-slate-500 border-transparent hover:border-indigo-200/80'
               }`}
               title={showDescription ? 'ซ่อนคำอธิบาย' : 'ดูคำอธิบายและตัวอย่าง'}
             >
-              <Info className="w-3.5 h-3.5 text-[#78593A]" />
+              <Info className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -401,10 +401,10 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
             <button
               type="button"
               onClick={() => setIsAddingSubCat((prev) => !prev)}
-              className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-bold bg-white hover:bg-[#FAF7F2] text-[#3D332A] border border-[#D8C9B8] transition-colors cursor-pointer shadow-2xs"
+              className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-bold bg-white/90 hover:bg-white text-slate-700 border border-indigo-200/75 transition-colors cursor-pointer shadow-2xs"
               title="สร้างกรอบหมวดหมู่ย่อยใหม่ในชั้นนี้"
             >
-              <FolderPlus className="w-3.5 h-3.5 text-[#78593A]" />
+              <FolderPlus className="w-3.5 h-3.5 text-indigo-500" />
               <span>หมวดย่อย</span>
             </button>
 
@@ -412,10 +412,15 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
               <button
                 type="button"
                 onClick={onToggleExpandColumn}
+                aria-label={
+                  isExpandedGrid
+                    ? 'ย่อกลับเป็น 3 คอลัมน์ปกติ'
+                    : 'กางคอลัมน์นี้เต็มพื้นที่'
+                }
                 className={`w-7 h-7 rounded-lg hidden md:flex items-center justify-center border transition-colors cursor-pointer ${
                   isExpandedGrid
-                    ? 'bg-[#3D332A] text-white border-[#3D332A]'
-                    : 'bg-white hover:bg-[#FAF7F2] text-[#524538] border-[#D8C9B8]'
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white/90 hover:bg-white text-slate-600 border-indigo-200/75'
                 }`}
                 title={
                   isExpandedGrid
@@ -440,14 +445,14 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
             >
-              <div className="p-2.5 rounded-xl bg-white/90 border border-black/5 shadow-2xs text-[11px] text-[#4A3E33] leading-relaxed">
+              <div className="p-2.5 rounded-xl bg-white/90 border border-indigo-100/90 shadow-2xs text-[11px] text-slate-600 leading-relaxed">
                 <div className="flex items-start gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[#78593A] shrink-0 mt-0.5" />
+                  <Info className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-[#3D332A]">{theme.title}: </span>
+                    <span className="font-bold text-slate-800">{theme.title}: </span>
                     <span>{theme.subtitle}</span>
                   </div>
                 </div>
@@ -458,20 +463,21 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
 
         {/* Search & Select All inside Tier */}
         <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-[#8C7B6C] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.target.value)}
               placeholder={`ค้นหาใน ${theme.badgeText}...`}
-              className="w-full h-7 pl-8 pr-6 rounded-lg bg-white border border-[#DED3C5] text-xs text-[#3D332A] placeholder:text-[#A39485] focus:outline-none focus:border-[#78593A]"
+              className="w-full h-7 pl-8 pr-6 rounded-lg bg-white/90 border border-indigo-200/70 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchQueryChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C7B6C] hover:text-[#3D332A] cursor-pointer"
+                aria-label={`ล้างคำค้นหา ${theme.badgeText}`}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -482,7 +488,7 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
             <button
               type="button"
               onClick={() => onToggleSelectAllVisible(visibleOrderIds)}
-              className="h-7 px-2 rounded-lg text-[11px] font-semibold bg-white hover:bg-[#FAF7F2] text-[#524538] border border-[#DED3C5] inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 rounded-lg text-[11px] font-semibold bg-white/90 hover:bg-white text-slate-700 border border-indigo-200/70 inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
             >
               {visibleOrderIds.every((id) => selectedTagIds.includes(id)) ? (
                 <>
@@ -527,15 +533,15 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
         />
       </div>
 
-      {/* Sub-category Frames Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-3 space-y-3">
+      {/* Flattened Sub-category Sections Body */}
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-indigo-100/80">
         {groupedBySubCategory.length === 0 ? (
-          <div className="py-10 px-4 rounded-2xl border border-dashed border-[#DFD3C3] bg-white/70 text-center space-y-2">
-            <Search className="w-6 h-6 text-[#A39485] mx-auto" />
-            <div className="text-xs font-bold text-[#4D3A24]">
+          <div className="m-3 py-10 px-4 rounded-2xl border border-dashed border-indigo-200/80 bg-white/75 text-center space-y-2">
+            <Search className="w-6 h-6 text-slate-400 mx-auto" />
+            <div className="text-xs font-bold text-slate-800">
               ไม่พบแท็กใน {theme.badgeText}
             </div>
-            <p className="text-[11px] text-[#8C7B6C]">
+            <p className="text-[11px] text-slate-500">
               ไม่มีแท็กที่ตรงกับ &ldquo;
               {searchQuery.trim() || globalSearchQuery.trim()}&rdquo;
             </p>
@@ -549,7 +555,7 @@ export const IndependentTierColumn: React.FC<IndependentTierColumnProps> = ({
                     onClearAllSearch();
                   }
                 }}
-                className="px-3 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border border-[#E2D5C4] cursor-pointer"
+                className="px-3 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200/80 cursor-pointer"
               >
                 ล้างคำค้นหา
               </button>

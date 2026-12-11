@@ -131,13 +131,13 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
 
       setMigrationBanner({
         ok: true,
-        message: `ส่งข้อมูลคลังทั้งหมดขึ้น Supabase สำเร็จ! (ฟุตเทจ ${localCounts.footage.toLocaleString('th-TH')} · EP ${localCounts.episodes.toLocaleString('th-TH')} · ต้นฉบับ ${localCounts.sources.toLocaleString('th-TH')} · หมวดหมู่แท็ก ${localCounts.categories.toLocaleString('th-TH')})`,
+        message: `ส่งข้อมูลขึ้น Supabase สำเร็จ (${localCounts.footage.toLocaleString('th-TH')} ฟุตเทจ · ${localCounts.episodes.toLocaleString('th-TH')} EP)`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err || '');
       setMigrationBanner({
         ok: false,
-        message: `ส่งข้อมูลขึ้น Supabase ไม่สำเร็จ: ${msg}`,
+        message: `ส่งข้อมูลไม่สำเร็จ: ${msg}`,
       });
     } finally {
       setIsMigrating(false);
@@ -150,94 +150,97 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
     localCounts.sources +
     localCounts.categories;
 
+  const statusDisplay =
+    isActive && checkResult?.tablesReady
+      ? {
+          icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
+          text:
+            realtimeState === 'connected'
+              ? 'ซิงก์สด Realtime'
+              : 'เชื่อมต่อ Supabase แล้ว',
+          tone: 'text-emerald-700',
+        }
+      : isActive
+      ? {
+          icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
+          text: 'เชื่อมต่อแล้ว',
+          tone: 'text-emerald-700',
+        }
+      : {
+          icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />,
+          text: 'ยังไม่ได้ตั้งค่า',
+          tone: 'text-amber-700',
+        };
+
   return (
-    <div className="ios-glass-card border border-indigo-200/90 rounded-2xl overflow-hidden shadow-2xs">
-      {/* Header Bar */}
-      <div className="px-4 py-3 bg-gradient-to-r from-emerald-50/80 via-sky-50/75 to-indigo-50/80 border-b border-indigo-100/80 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-            <Database className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs sm:text-sm font-extrabold text-slate-900">
-                ฐานข้อมูลหลัก Supabase CMS (PostgreSQL)
-              </span>
-              {isActive && checkResult?.tablesReady ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100/90 border border-emerald-300/90 text-emerald-900 text-[11px] font-extrabold">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>
-                    {realtimeState === 'connected'
-                      ? 'Supabase Realtime สด · ไร้เพดาน Read'
-                      : 'Supabase CMS · ซิงก์อัตโนมัติทุก 4 วิ'}
-                  </span>
-                </span>
-              ) : isActive ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100/90 border border-amber-300/90 text-amber-900 text-[11px] font-bold">
-                  <span>ตั้งค่าแล้ว · รอตรวจสอบตาราง SQL</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold">
-                  <span>ยังไม่ได้ตั้งค่า (ใช้โหมดสำรอง Local / Firestore)</span>
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
-              ตั้งค่า <span className="font-mono">VITE_CMS_SUPABASE_URL</span> &amp; <span className="font-mono">VITE_CMS_SUPABASE_ANON_KEY</span> บน Vercel เพื่อให้ทุกเครื่องซิงก์สดอัตโนมัติทันที
-            </p>
-          </div>
+    <div className="bg-white/85 border border-slate-200/90 rounded-2xl overflow-hidden">
+      {/* Slim Header */}
+      <button
+        type="button"
+        onClick={() => setIsExpanded((prev) => !prev)}
+        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/75 transition-colors cursor-pointer"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Database className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span className="text-xs font-bold text-slate-800 truncate">
+            ฐานข้อมูลหลัก Supabase
+          </span>
+          <span aria-hidden="true" className="text-slate-300">
+            ·
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 ${statusDisplay.tone}`}
+          >
+            {statusDisplay.icon}
+            <span>{statusDisplay.text}</span>
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-indigo-50/80 border border-indigo-100/90 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs"
-        >
-          <span>{isExpanded ? 'ซ่อนตั้งค่า' : 'ตั้งค่า / ย้ายข้อมูล'}</span>
-          <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-150 ${
-              isExpanded ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      </div>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+            isExpanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
 
       {isExpanded && (
-        <div className="p-4 space-y-3.5 bg-white/60">
+        <div className="p-3.5 space-y-3 border-t border-slate-100">
           {/* Credentials Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
                 <span className="inline-flex items-center gap-1">
                   <Link2 className="w-3 h-3 text-indigo-500" />
-                  <span>Supabase Project URL (โปรเจกต์คลัง CMS)</span>
+                  <span>Project URL</span>
                 </span>
                 <a
                   href="https://supabase.com/dashboard"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 text-indigo-600 hover:underline font-semibold"
+                  title="เปิด Supabase Dashboard"
+                  aria-label="เปิด Supabase Dashboard"
+                  className="inline-flex items-center gap-0.5 text-indigo-600 hover:underline"
                 >
-                  <span>เปิด Supabase</span>
-                  <ExternalLink className="w-2.5 h-2.5" />
+                  <span>Dashboard</span>
+                  <ExternalLink className="w-3 h-3" />
                 </a>
-              </label>
+              </div>
               <input
                 type="url"
                 value={config.url}
                 onChange={(e) =>
                   setConfig((prev) => ({ ...prev, url: e.target.value }))
                 }
-                placeholder="https://your-cms-project.supabase.co"
-                className="w-full px-3 py-1.5 text-xs font-mono bg-white/90 border border-indigo-100/90 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50"
+                placeholder="https://your-project.supabase.co"
+                className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
                 <span className="inline-flex items-center gap-1">
                   <KeyRound className="w-3 h-3 text-indigo-500" />
-                  <span>Supabase Anon / Public API Key</span>
+                  <span>Anon Key</span>
                 </span>
                 <label className="inline-flex items-center gap-1 cursor-pointer select-none">
                   <input
@@ -250,60 +253,60 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
                     }}
                     className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
                   />
-                  <span className="text-[11px] font-bold text-emerald-800">
-                    ใช้เป็นฐานข้อมูลหลัก
+                  <span className="text-[11px] font-semibold text-emerald-800">
+                    เปิดใช้งาน
                   </span>
                 </label>
-              </label>
+              </div>
               <input
                 type="password"
                 value={config.anonKey}
                 onChange={(e) =>
                   setConfig((prev) => ({ ...prev, anonKey: e.target.value }))
                 }
-                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                className="w-full px-3 py-1.5 text-xs font-mono bg-white/90 border border-indigo-100/90 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50"
+                placeholder="eyJhbGciOi..."
+                className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400"
               />
             </div>
           </div>
 
-          {/* 3-Step Quick Action Buttons */}
+          {/* 3-Step Action Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {/* Button 1: Copy SQL Schema */}
             <button
               type="button"
               onClick={handleCopySql}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50/90 hover:bg-indigo-100/90 border border-indigo-200/90 text-indigo-900 text-xs font-extrabold transition-colors cursor-pointer shadow-2xs"
+              title="คัดลอกสคริปต์ SQL สำหรับรันใน SQL Editor ของ Supabase"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
             >
               {copiedSql ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="text-emerald-800">คัดลอก SQL แล้ว!</span>
+                  <span className="text-emerald-700">คัดลอก SQL แล้ว</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>1. คัดลอกสคริปต์ SQL สร้างตาราง</span>
+                  <span>1. คัดลอก SQL</span>
                 </>
               )}
             </button>
 
-            {/* Button 2: Save & Verify Connection */}
             <button
               type="button"
-              disabled={isTesting || isMigrating || !config.url.trim() || !config.anonKey.trim()}
+              disabled={
+                isTesting || isMigrating || !config.url.trim() || !config.anonKey.trim()
+              }
               onClick={() => void handleVerifyConnection(config, true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-sky-50/90 disabled:opacity-50 border border-sky-200/90 text-sky-900 text-xs font-extrabold transition-colors cursor-pointer shadow-2xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-sky-50 disabled:opacity-50 border border-slate-200 text-sky-800 text-xs font-semibold transition-colors cursor-pointer"
             >
               {isTesting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 shrink-0" />
               ) : (
                 <RefreshCw className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               )}
-              <span>2. บันทึก & ตรวจสอบตาราง</span>
+              <span>2. บันทึกและตรวจตาราง</span>
             </button>
 
-            {/* Button 3: 1-Click Push All Local Data to Supabase */}
             <button
               type="button"
               disabled={
@@ -313,30 +316,26 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
                 !config.anonKey.trim()
               }
               onClick={() => void handleOneClickMigrate()}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 text-white text-xs font-extrabold transition-all cursor-pointer shadow-2xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {isMigrating || isSeedingToCloud ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
               ) : (
                 <UploadCloud className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>
+              <span className="font-mono tabular-nums">
                 {isMigrating || isSeedingToCloud
-                  ? 'กำลังส่งข้อมูลขึ้น Supabase...'
-                  : `3. ส่งข้อมูลในเครื่องขึ้น (${totalLocalItems.toLocaleString('th-TH')})`}
+                  ? 'กำลังส่ง...'
+                  : `3. ส่งข้อมูลขึ้น (${totalLocalItems.toLocaleString('th-TH')})`}
               </span>
             </button>
           </div>
 
-          {/* Toggle SQL Code Preview */}
-          <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5">
-            <span>
-              ขั้นตอน: คัดลอก SQL ➔ วางรันในเมนู <strong>SQL Editor</strong> ของ Supabase ➔ กดส่งข้อมูลในเครื่องขึ้นในคลิกเดียว
-            </span>
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={() => setShowSqlPreview((prev) => !prev)}
-              className="text-indigo-600 hover:underline font-bold cursor-pointer shrink-0 ml-2"
+              className="text-[11px] text-indigo-600 hover:underline font-semibold cursor-pointer"
             >
               {showSqlPreview ? 'ซ่อนโค้ด SQL' : 'ดูโค้ด SQL'}
             </button>
@@ -345,61 +344,61 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
           {showSqlPreview && (
             <div className="rounded-xl bg-slate-900 text-slate-100 p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-mono text-emerald-300 font-bold">
-                  SQL Schema สำหรับ Supabase SQL Editor
+                <span className="font-mono text-emerald-300 font-semibold">
+                  SQL Schema
                 </span>
                 <button
                   type="button"
                   onClick={handleCopySql}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer"
+                  title="คัดลอก SQL ทั้งหมด"
+                  aria-label="คัดลอก SQL ทั้งหมด"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
-                  <span>{copiedSql ? 'คัดลอกแล้ว' : 'คัดลอกทั้งหมด'}</span>
+                  <span>{copiedSql ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
                 </button>
               </div>
-              <pre className="text-[11px] font-mono overflow-x-auto max-h-48 scrollbar-thin leading-relaxed text-slate-200 select-all">
+              <pre className="text-[11px] font-mono overflow-x-auto max-h-44 scrollbar-thin leading-relaxed text-slate-200 select-all">
                 {CMS_SUPABASE_SQL_SCHEMA}
               </pre>
             </div>
           )}
 
-          {/* Connection Check Status */}
           {checkResult && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 border flex items-start gap-2.5 text-xs ${
+              className={`rounded-xl px-3 py-2 border flex items-center gap-2 text-xs ${
                 checkResult.connected && checkResult.tablesReady
-                  ? 'bg-emerald-50/90 border-emerald-200/90 text-emerald-900'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : checkResult.connected
-                  ? 'bg-amber-50/90 border-amber-200/90 text-amber-900'
-                  : 'bg-rose-50/90 border-rose-200/90 text-rose-900'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
               }`}
             >
               {checkResult.connected && checkResult.tablesReady ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               )}
-              <div className="min-w-0 flex-1">
-                <div className="font-bold leading-snug">{checkResult.message}</div>
-              </div>
+              <span className="font-medium leading-snug">{checkResult.message}</span>
             </div>
           )}
 
-          {/* One-Click Migration Status Banner */}
           {migrationBanner && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 border flex items-start gap-2.5 text-xs ${
+              className={`rounded-xl px-3 py-2 border flex items-center gap-2 text-xs ${
                 migrationBanner.ok
-                  ? 'bg-emerald-50/95 border-emerald-300 text-emerald-950'
-                  : 'bg-rose-50/95 border-rose-200 text-rose-900'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
               }`}
             >
               {migrationBanner.ok ? (
-                <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               )}
-              <div className="font-bold leading-snug">{migrationBanner.message}</div>
+              <span className="font-medium leading-snug">
+                {migrationBanner.message}
+              </span>
             </div>
           )}
         </div>

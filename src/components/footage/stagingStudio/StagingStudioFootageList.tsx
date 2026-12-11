@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bookmark,
   CheckSquare,
   FileVideo,
   GripVertical,
   Search,
+  Sparkles,
   Square,
   X,
-  Bookmark,
-  Sparkles,
 } from 'lucide-react';
 import { useCMS } from '../../../context/CMSContext';
 import { ComputedFootage } from '../../../types/footage.types';
@@ -15,6 +15,8 @@ import { hasRealDriveLink } from '../../../utils/fileNameGenerator';
 import { GoogleDriveIcon } from '../../ui/GoogleDriveIcon';
 import { PaginationBar } from '../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../VideoThumbnailPreview';
+
+type StagingSortOrder = 'NEWEST' | 'OLDEST' | 'ID';
 
 interface StagingStudioFootageListProps {
   activeFootageId: string | null;
@@ -41,7 +43,7 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
 
   const [searchQuery, setSearchQuery] = useState('');
   const [driveFilter, setDriveFilter] = useState<'ALL' | 'HAS_DRIVE' | 'NO_DRIVE'>('ALL');
-  const [sortBy, setSortBy] = useState<'NEWEST' | 'OLDEST' | 'ID'>('NEWEST');
+  const [sortBy, setSortBy] = useState<StagingSortOrder>('NEWEST');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -124,27 +126,31 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
     e.dataTransfer.setData('text/plain', batchIds.join(','));
   };
 
+  const handleSortChange = (value: string) => {
+    if (value === 'NEWEST' || value === 'OLDEST' || value === 'ID') {
+      setSortBy(value);
+    }
+  };
+
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#faf8f5] border-r border-[#e8dfd3]">
-      {/* Top Controls Header - Pastel Earth-Tone */}
-      <div className="p-3 border-b border-[#e8dfd3] space-y-2.5 shrink-0 bg-[#fdfbf7]">
+    <div className="flex flex-col h-full overflow-hidden ios-glass-panel border-r border-indigo-100/80">
+      {/* Top Controls Header — Single-Focus Title (No Duplicate Count Pill) */}
+      <div className="p-3 border-b border-indigo-100/80 space-y-2.5 shrink-0 bg-white/70">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-[#eef5ee] border border-[#bad8bf] flex items-center justify-center shrink-0">
-              <FileVideo className="w-3.5 h-3.5 text-[#2c5c36]" />
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
+              <FileVideo className="w-3.5 h-3.5 text-indigo-600" />
             </div>
-            <span className="font-extrabold text-xs sm:text-sm text-[#3d332a]">
-              คลังรอจัดระเบียบ
-            </span>
-            <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#fef8ed] text-[#784f1b] border border-[#eedab8] tabular-nums">
-              {filteredFootages.length} คลิป
+            <span className="font-extrabold text-xs sm:text-sm text-slate-800 truncate">
+              คิวรอจัดแท็ก
             </span>
           </div>
 
           <select
+            aria-label="เรียงลำดับคลิป"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="text-xs font-semibold px-2 py-1 rounded-lg border border-[#e3d8cb] bg-white text-[#524538] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#8fa892]"
+            onChange={(e) => handleSortChange(e.target.value)}
+            className="text-xs font-semibold px-2.5 py-1 rounded-xl border border-indigo-100/90 bg-white/90 text-slate-700 cursor-pointer focus:outline-none focus:border-indigo-400"
           >
             <option value="NEWEST">เพิ่มล่าสุด</option>
             <option value="OLDEST">เก่าสุด</option>
@@ -154,8 +160,8 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
 
         {/* Search Bar + Drive Status Filter */}
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#998a7c]" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
@@ -164,30 +170,32 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                 setCurrentPage(1);
               }}
               placeholder="ค้นหาชื่อ หรือรหัสคลิป..."
-              className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[#e3d8cb] bg-white text-[#3d332a] placeholder:text-[#a89b8d] focus:outline-none focus:ring-1.5 focus:ring-[#8fa892] focus:border-[#8fa892] transition-colors"
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-xl border border-indigo-100/90 bg-white/90 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400 transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#998a7c] hover:text-[#524538] cursor-pointer"
+                aria-label="ล้างคำค้นหา"
+                title="ล้างคำค้นหา"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-0.5 shrink-0 bg-[#f4ece1] p-0.5 rounded-lg border border-[#e2d5c4]">
+          <div className="flex items-center gap-0.5 shrink-0 bg-indigo-50/75 p-0.5 rounded-xl border border-indigo-100/80">
             <button
               type="button"
               onClick={() => {
                 setDriveFilter('ALL');
                 setCurrentPage(1);
               }}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
                 driveFilter === 'ALL'
-                  ? 'bg-white text-[#3d332a] shadow-2xs font-bold'
-                  : 'text-[#6e5f52] hover:text-[#3d332a]'
+                  ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               ทั้งหมด
@@ -198,10 +206,10 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                 setDriveFilter('HAS_DRIVE');
                 setCurrentPage(1);
               }}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
                 driveFilter === 'HAS_DRIVE'
-                  ? 'bg-white text-[#254b2d] shadow-2xs font-bold'
-                  : 'text-[#6e5f52] hover:text-[#254b2d]'
+                  ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-emerald-700'
               }`}
             >
               มี Drive
@@ -212,10 +220,10 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                 setDriveFilter('NO_DRIVE');
                 setCurrentPage(1);
               }}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
                 driveFilter === 'NO_DRIVE'
-                  ? 'bg-white text-[#824a1c] shadow-2xs font-bold'
-                  : 'text-[#6e5f52] hover:text-[#824a1c]'
+                  ? 'bg-white text-amber-700 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-amber-700'
               }`}
             >
               รอลิงก์
@@ -224,21 +232,21 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
         </div>
 
         {/* Selection Strip Toolbar */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#ebe2d5] text-xs">
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-indigo-100/70 text-xs">
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={handleToggleSelectPage}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer font-mono tabular-nums ${
                 isAllPageSelected
-                  ? 'bg-[#3b6845] text-white border-[#3b6845]'
-                  : 'bg-white hover:bg-[#faf7f2] text-[#524538] border-[#e2d6c7]'
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white/90 hover:bg-indigo-50/70 text-slate-700 border-indigo-100/90'
               }`}
             >
               {isAllPageSelected ? (
-                <CheckSquare className="w-3 h-3" />
+                <CheckSquare className="w-3 h-3 shrink-0" />
               ) : (
-                <Square className="w-3 h-3 text-[#998a7c]" />
+                <Square className="w-3 h-3 text-slate-400 shrink-0" />
               )}
               <span>เลือกหน้านี้ ({paginatedList.length})</span>
             </button>
@@ -246,13 +254,13 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
             <button
               type="button"
               onClick={handleToggleSelectAllFiltered}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer font-mono tabular-nums ${
                 isAllFilteredSelected
-                  ? 'bg-[#8a5a22] text-white border-[#8a5a22]'
-                  : 'bg-[#fef8ed] hover:bg-[#fcf1df] text-[#734b17] border-[#edd7af]'
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-sky-50/80 hover:bg-sky-100/75 text-sky-900 border-sky-200/80'
               }`}
             >
-              <CheckSquare className="w-3 h-3" />
+              <CheckSquare className="w-3 h-3 shrink-0" />
               <span>เลือกทั้งหมด ({filteredFootages.length})</span>
             </button>
           </div>
@@ -261,7 +269,7 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
             <button
               type="button"
               onClick={handleClearSelection}
-              className="text-xs font-semibold text-[#a34433] hover:text-[#802f20] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer font-mono tabular-nums shrink-0"
             >
               ล้าง ({selectedFootageIdsForBatch.length})
             </button>
@@ -270,13 +278,13 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
       </div>
 
       {/* Footage Rows List */}
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 scrollbar-thin">
         {paginatedList.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#7d6e61] bg-white rounded-xl border border-dashed border-[#e8dfd3]">
-            <p className="font-semibold text-[#4f4236]">ไม่พบคลิปในเงื่อนไขที่เลือก</p>
+          <div className="p-8 text-center text-xs text-slate-500 bg-white/80 rounded-2xl border border-dashed border-indigo-200">
+            <p className="font-semibold text-slate-700">ไม่พบคลิปในเงื่อนไขที่เลือก</p>
           </div>
         ) : (
-          paginatedList.map((ft, index) => {
+          paginatedList.map((ft) => {
             const isSelected = selectedFootageIdsForBatch.includes(ft.id);
             const isActive = ft.id === activeFootageId;
             const isBeingDragged = activeDragFootageIds.includes(ft.id);
@@ -291,25 +299,20 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                 onClick={() => {
                   onSetActiveFootageId(ft.id);
                 }}
-                className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 group relative ${
+                className={`p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2.5 group ${
                   isBeingDragged
-                    ? 'bg-[#eef5ee] border-[#8fa892] ring-2 ring-[#a4c7a8] opacity-60 border-dashed'
+                    ? 'bg-indigo-50/80 border-indigo-300 opacity-60 border-dashed'
                     : isActive
-                    ? 'bg-[#edf6ee] border-[#93c39c] ring-1.5 ring-[#93c39c] shadow-xs'
+                    ? 'bg-gradient-to-r from-sky-50/90 via-indigo-50/80 to-pink-50/60 border-indigo-300 shadow-2xs'
                     : isSelected
-                    ? 'bg-[#fcf3e8] border-[#e8cbb0] ring-1 ring-[#e8cbb0]'
-                    : 'bg-white hover:bg-[#faf7f2] border-[#ebe3d7] hover:border-[#d9cbba]'
+                    ? 'bg-amber-50/80 border-amber-300'
+                    : 'bg-white/85 hover:bg-white border-indigo-100/80 hover:border-indigo-200'
                 }`}
               >
-                {/* Active Indicator Strip */}
-                {isActive && (
-                  <div className="absolute left-0 top-2 bottom-2 w-1 bg-[#3b6845] rounded-r-md" />
-                )}
-
-                <div className="flex items-center gap-2 min-w-0 flex-1 pl-1">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <span
-                    className="p-1 -ml-1 text-[#998a7c] group-hover:text-[#3b6845] hover:bg-[#edf6ee] rounded-md cursor-grab active:cursor-grabbing shrink-0 transition-colors"
-                    title="ลากไปวางบนหมวดหมู่ฝั่งขวา"
+                    className="p-1 -ml-1 text-slate-400 group-hover:text-indigo-600 hover:bg-indigo-50 rounded-md cursor-grab active:cursor-grabbing shrink-0 transition-colors"
+                    title="ลากไปวางบนแท็กฝั่งขวา"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <GripVertical className="w-3.5 h-3.5" />
@@ -318,12 +321,13 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                   <input
                     type="checkbox"
                     checked={isSelected}
+                    aria-label={`เลือก ${ft.id}`}
                     onChange={(e) => {
                       e.stopPropagation();
                       onSelectWithRange(ft.id, (e.nativeEvent as MouseEvent).shiftKey);
                     }}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-4 h-4 rounded text-[#3b6845] focus:ring-[#8fa892] cursor-pointer accent-[#3b6845] shrink-0"
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-300 cursor-pointer accent-indigo-600 shrink-0"
                   />
 
                   <VideoThumbnailPreview
@@ -337,21 +341,21 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-[11px] font-bold text-[#6e5f52] tabular-nums shrink-0">
+                      <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
                         {ft.id}
                       </span>
                       {isActive && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-[#3b6845] text-white">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-600 text-white">
                           <Sparkles className="w-2.5 h-2.5" />
                           <span>กำลังจัด</span>
                         </span>
                       )}
                     </div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#3d332a] group-hover:text-[#2c5c36] truncate">
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-indigo-700 truncate">
                       {ft.title}
                     </h4>
                     {ft.mascotNotes && (
-                      <p className="text-[11px] text-[#7d6e61] truncate line-clamp-1">
+                      <p className="text-[11px] text-slate-500 truncate">
                         {ft.mascotNotes}
                       </p>
                     )}
@@ -361,18 +365,18 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
                 <div className="shrink-0 flex items-center gap-1.5">
                   {hasDrive ? (
                     <span
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#edf6ee] text-[#254b2d] border border-[#c4e0c9]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-50/90 text-emerald-800 border border-emerald-200/80"
                       title="มีลิงก์ Google Drive"
                     >
-                      <GoogleDriveIcon className="w-3 h-3" />
+                      <GoogleDriveIcon className="w-3 h-3 shrink-0" />
                       <span>Drive</span>
                     </span>
                   ) : (
                     <span
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#fef8ed] text-[#7e531e] border border-[#eedab8]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-50/90 text-amber-800 border border-amber-200/80"
                       title="ยังไม่มีลิงก์ Google Drive"
                     >
-                      <Bookmark className="w-3 h-3 text-[#b47a32]" />
+                      <Bookmark className="w-3 h-3 text-amber-600 shrink-0" />
                       <span>รอลิงก์</span>
                     </span>
                   )}
@@ -384,7 +388,7 @@ export const StagingStudioFootageList: React.FC<StagingStudioFootageListProps> =
       </div>
 
       {/* Pagination Footer */}
-      <div className="p-2 border-t border-[#e8dfd3] bg-[#fdfbf7] shrink-0">
+      <div className="p-2 border-t border-indigo-100/80 bg-white/75 shrink-0">
         <PaginationBar
           currentPage={currentPage}
           totalItems={filteredFootages.length}

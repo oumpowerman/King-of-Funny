@@ -8,6 +8,7 @@ import { getPastelColorConfig } from '../constants/tagPastelPalette';
 
 interface TierSubCategoryTagCardProps {
   tag: CategoryTag;
+  isExpandedGrid?: boolean;
   isSelected: boolean;
   isDragging: boolean;
   isInlineEditing: boolean;
@@ -33,6 +34,7 @@ interface TierSubCategoryTagCardProps {
 
 export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
   tag,
+  isExpandedGrid = false,
   isSelected,
   isDragging,
   isInlineEditing,
@@ -55,6 +57,21 @@ export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
   const colorCfg = getPastelColorConfig(tag.color);
   const hasInlineConflict = Boolean(isInlineEditing && inlineDuplicateConflict);
 
+  const surfaceCls = hasInlineConflict
+    ? 'bg-rose-50 text-rose-900 ring-1 ring-inset ring-rose-300 z-20'
+    : isDragging
+    ? 'opacity-45 bg-sky-50/70'
+    : isSelected
+    ? 'bg-indigo-50/85'
+    : isExpandedGrid
+    ? 'bg-white/85 hover:bg-white border border-indigo-100/85 hover:border-indigo-200 rounded-xl shadow-2xs'
+    : 'bg-white/55 hover:bg-white/95';
+
+  const expandedSelectedCls =
+    isExpandedGrid && isSelected && !hasInlineConflict
+      ? 'border border-indigo-300 ring-1 ring-indigo-200 rounded-xl'
+      : '';
+
   return (
     <div
       draggable={!isInlineEditing && !isBatchMovingTags}
@@ -69,29 +86,21 @@ export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
         if (isInlineEditing) return;
         onToggleSelectTag(tag.id, visibleOrderIds, e.shiftKey);
       }}
-      className={`group relative h-9 px-2.5 rounded-xl border transition-all select-none flex items-center justify-between gap-2 cursor-pointer ${
-        hasInlineConflict
-          ? 'bg-[#FFF5F5] border-[#C94A4A] ring-1 ring-[#F2B8B8] z-20'
-          : isDragging
-          ? 'opacity-45 scale-98 border-dashed border-[#78593A]'
-          : isSelected
-          ? 'bg-[#EEF5EE] border-[#7AB889] ring-1 ring-[#B8DEC0] shadow-2xs'
-          : 'bg-[#FDFBF7] hover:bg-white border-[#E6DEC8] hover:border-[#CBBBA0]'
-      }`}
+      className={`group relative min-h-[38px] px-3 py-1.5 transition-colors select-none flex items-center justify-between gap-2 cursor-pointer ${surfaceCls} ${expandedSelectedCls}`}
     >
       {/* Left: Checkbox + Drag Grip + Color Dot + Tag Name */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
         <span
           className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
             isSelected
-              ? 'bg-[#3B6845] border-[#3B6845] text-white'
-              : 'bg-white border-[#CFC3B4] group-hover:border-[#8C7B6C]'
+              ? 'bg-indigo-600 border-indigo-600 text-white'
+              : 'bg-white border-indigo-200/90 group-hover:border-indigo-400'
           }`}
         >
           {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
         </span>
 
-        <GripVertical className="w-3.5 h-3.5 text-[#B8AA99] group-hover:text-[#78593A] shrink-0 cursor-grab" />
+        <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-400 shrink-0 cursor-grab" />
 
         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${colorCfg.swatchBg}`} />
 
@@ -118,14 +127,14 @@ export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
             aria-invalid={hasInlineConflict}
             className={`flex-1 min-w-0 px-1.5 py-0.5 text-xs font-bold bg-white border rounded focus:outline-none ${
               hasInlineConflict
-                ? 'border-[#C94A4A] text-[#991B1B]'
-                : 'border-[#3B6845] text-[#3D332A]'
+                ? 'border-rose-500 text-rose-900'
+                : 'border-indigo-500 text-slate-900'
             }`}
           />
         ) : (
           <span
             onDoubleClick={(e) => onStartInlineRename(tag, e)}
-            className="text-xs font-bold text-[#3D332A] truncate"
+            className="text-xs font-bold text-slate-800 truncate min-w-0"
             title={`#${tag.name} (ดับเบิลคลิกเพื่อเปลี่ยนชื่อด่วน)`}
           >
             #{tag.name}
@@ -133,39 +142,38 @@ export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
         )}
       </div>
 
-      {/* Right: Quick Edit/Delete on Hover + Total Footage Count */}
+      {/* Right: Quick Edit/Delete + Unboxed Tabular Footage Count */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Quick Actions: Revealed on hover on desktop, always accessible on touch */}
-        <div className="flex sm:hidden sm:group-hover:flex items-center gap-0.5 shrink-0 transition-opacity duration-150">
-          <button
-            type="button"
-            onClick={(e) => onOpenEditTag(tag, e)}
-            aria-label={`แก้ไขแท็ก #${tag.name}`}
-            className="w-6 h-6 rounded-lg flex items-center justify-center text-[#7D6E61] hover:text-[#3D332A] hover:bg-[#EFE7DC] transition-colors cursor-pointer"
-            title="แก้ไขรายละเอียดแท็ก (หรือดับเบิลคลิกที่ชื่อเพื่อเปลี่ยนชื่อด่วน)"
-          >
-            <Edit2 className="w-3 h-3" />
-          </button>
+        {!isInlineEditing && (
+          <div className="flex items-center gap-0.5 shrink-0 [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:flex [@media(hover:hover)]:group-focus-within:flex">
+            <button
+              type="button"
+              onClick={(e) => onOpenEditTag(tag, e)}
+              aria-label={`แก้ไขแท็ก #${tag.name}`}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+              title="แก้ไขรายละเอียดแท็ก"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+            </button>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRequestDeleteTag(tag.id);
-            }}
-            aria-label={`ลบแท็ก #${tag.name}`}
-            className="w-6 h-6 rounded-lg flex items-center justify-center text-[#A38E7D] hover:text-[#8A3C31] hover:bg-[#FDF2F0] transition-colors cursor-pointer"
-            title="ลบป้ายแท็กนี้"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequestDeleteTag(tag.id);
+              }}
+              aria-label={`ลบแท็ก #${tag.name}`}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              title="ลบป้ายแท็กนี้"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <span
-          className={`text-[10px] font-mono px-1.5 py-0.5 rounded border tabular-nums ${
-            totalCount > 0
-              ? 'bg-white text-[#524538] border-[#DFD5C5] font-bold'
-              : 'bg-[#F5F1EA] text-[#8C7B6C] border-[#E5DEC9]'
+          className={`text-xs font-mono tabular-nums whitespace-nowrap ${
+            totalCount > 0 ? 'text-slate-600 font-semibold' : 'text-slate-400'
           }`}
           title={`มีฟุตเทจที่ติดแท็กนี้ทั้งหมด ${totalCount} คลิป`}
         >
@@ -177,9 +185,9 @@ export const TierSubCategoryTagCard: React.FC<TierSubCategoryTagCardProps> = ({
       {hasInlineConflict && inlineDuplicateConflict && (
         <div
           role="alert"
-          className="absolute left-0 right-0 top-full mt-1 z-40 px-2.5 py-1.5 rounded-lg bg-[#FDF2F2] border border-[#E5A4A4] shadow-md flex items-start gap-1.5 text-[11px] font-semibold text-[#B91C1C]"
+          className="absolute left-0 right-0 top-full mt-1 z-40 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 shadow-md flex items-start gap-1.5 text-[11px] font-semibold text-rose-800"
         >
-          <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
+          <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
           <span className="leading-snug">
             {inlineDuplicateConflict.message} (กด Esc เพื่อยกเลิก)
           </span>

@@ -143,17 +143,6 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
     setIsThreeTierManagerOpen(false);
   };
 
-  const handleFocusUnifiedSearch = () => {
-    if (activeStudioTab !== 'STUDIO_3TIER') {
-      setActiveStudioTab('STUDIO_3TIER');
-      setThreeTierStudioTab('STUDIO_3TIER');
-    }
-    window.setTimeout(() => {
-      unifiedSearchInputRef.current?.focus();
-      unifiedSearchInputRef.current?.select();
-    }, 60);
-  };
-
   const handleRequestClearAllClips = () => {
     if (isBatchMovingTags) return;
     setIsThreeTierManagerOpen(false);
@@ -190,8 +179,6 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
             greenReadyDays={settings.greenReadyDays ?? 21}
             showConceptBanner={showConceptBanner}
             onToggleConceptBanner={() => setShowConceptBanner((prev) => !prev)}
-            showGlobalSearch={Boolean(globalSearchQuery.trim())}
-            onToggleGlobalSearch={handleFocusUnifiedSearch}
             onRequestWipe={() => setShowWipeConfirm(true)}
             onRestoreDefaults={handleRestoreDefaultsAndSelect}
             onRequestClearAllClips={handleRequestClearAllClips}
@@ -220,16 +207,16 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
             />
           )
         }
-        bodyClassName="p-0 bg-[#FAF8F5] flex flex-col overflow-hidden"
+        bodyClassName="p-0 bg-gradient-to-br from-sky-50/45 via-white/80 to-pink-50/45 flex flex-col overflow-hidden"
       >
         <AnimatePresence mode="wait">
           {activeStudioTab === 'STUDIO_3TIER' ? (
             <motion.div
               key="studio-3tier-tab"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
               className="flex-1 min-h-0 flex flex-col overflow-hidden"
             >
               {/* Always-Ready Unified Cross-Tier Search & Live Match Summary Bar */}
@@ -255,14 +242,14 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden shrink-0 border-b border-[#BAD8BF] bg-[#EEF5EE]"
+                    className="overflow-hidden shrink-0 border-b border-emerald-200/80 bg-emerald-50/85"
                   >
-                    <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#1C4824]">
+                    <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
                       <div className="flex items-start gap-2 min-w-0 flex-1">
                         {dedupReportBanner.status === 'MERGED' ? (
-                          <GitMerge className="w-4 h-4 text-[#2D623C] shrink-0 mt-0.5" />
+                          <GitMerge className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         ) : (
-                          <CheckCircle2 className="w-4 h-4 text-[#2D623C] shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         )}
                         <div className="min-w-0 space-y-0.5">
                           {dedupReportBanner.status === 'MERGED' ? (
@@ -273,7 +260,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                                   ({dedupReportBanner.stats.duplicateGroupCount} กลุ่ม · ลบตัวซ้ำ {dedupReportBanner.stats.mergedTagsCount} แท็ก · อัปเดต {dedupReportBanner.stats.migratedFootagesCount} ฟุต / {dedupReportBanner.stats.migratedEpisodesCount} EP)
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#2D5E36] truncate">
+                              <div className="text-[11px] text-emerald-800 truncate">
                                 รวมเข้าเป็น:{' '}
                                 {dedupReportBanner.stats.mergedSummaries
                                   .map((s) => `#${s.winnerName}`)
@@ -291,7 +278,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                         type="button"
                         onClick={() => setDedupReportBanner(null)}
                         aria-label="ปิดแถบสรุปผลตรวจแท็กซ้ำ"
-                        className="p-1 rounded-lg text-[#2D623C] hover:bg-[#DCECE0] cursor-pointer shrink-0"
+                        className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 cursor-pointer shrink-0"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -301,23 +288,23 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
               </AnimatePresence>
 
               {/* Mobile Tier Segmented Switcher (md:hidden) */}
-              <div className="md:hidden px-3 py-2 bg-[#F5EFE6] border-b border-[#E2D5C4] shrink-0">
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EAE2D5] border border-[#DDD3C4]">
+              <div className="md:hidden px-3 py-2 bg-white/75 border-b border-indigo-100/80 shrink-0">
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-indigo-50/80 border border-indigo-100/90">
                   <button
                     type="button"
                     onClick={() => setMobileActiveTier(1)}
                     className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       mobileActiveTier === 1
-                        ? 'bg-[#2C5378] text-white shadow-xs'
-                        : 'text-[#4A3F33] hover:text-[#2D241C]'
+                        ? 'bg-sky-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-sky-700'
                     }`}
                   >
                     <span>TIER 1</span>
                     <span
-                      className={`text-[10px] font-mono px-1 rounded tabular-nums ${
+                      className={`text-[10px] font-mono tabular-nums ${
                         mobileActiveTier === 1
-                          ? 'bg-white/20 text-white font-extrabold'
-                          : 'bg-white/60 text-[#524538]'
+                          ? 'text-white/90 font-extrabold'
+                          : 'text-slate-500'
                       }`}
                     >
                       {hasAnySearchActive
@@ -331,16 +318,16 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                     onClick={() => setMobileActiveTier(2)}
                     className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       mobileActiveTier === 2
-                        ? 'bg-[#8A5A22] text-white shadow-xs'
-                        : 'text-[#4A3F33] hover:text-[#2D241C]'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-indigo-700'
                     }`}
                   >
                     <span>TIER 2</span>
                     <span
-                      className={`text-[10px] font-mono px-1 rounded tabular-nums ${
+                      className={`text-[10px] font-mono tabular-nums ${
                         mobileActiveTier === 2
-                          ? 'bg-white/20 text-white font-extrabold'
-                          : 'bg-white/60 text-[#524538]'
+                          ? 'text-white/90 font-extrabold'
+                          : 'text-slate-500'
                       }`}
                     >
                       {hasAnySearchActive
@@ -354,16 +341,16 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                     onClick={() => setMobileActiveTier(3)}
                     className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       mobileActiveTier === 3
-                        ? 'bg-[#2D623C] text-white shadow-xs'
-                        : 'text-[#4A3F33] hover:text-[#2D241C]'
+                        ? 'bg-pink-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-pink-700'
                     }`}
                   >
                     <span>TIER 3</span>
                     <span
-                      className={`text-[10px] font-mono px-1 rounded tabular-nums ${
+                      className={`text-[10px] font-mono tabular-nums ${
                         mobileActiveTier === 3
-                          ? 'bg-white/20 text-white font-extrabold'
-                          : 'bg-white/60 text-[#524538]'
+                          ? 'text-white/90 font-extrabold'
+                          : 'text-slate-500'
                       }`}
                     >
                       {hasAnySearchActive
@@ -378,8 +365,8 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
               <div
                 className={
                   isBulkFocusMode
-                    ? 'flex-1 min-h-0 flex flex-col md:flex-row md:divide-x divide-[#E8E2D8] overflow-hidden'
-                    : 'flex-1 min-h-0 flex flex-col md:grid md:grid-cols-3 md:divide-x divide-[#E8E2D8] overflow-hidden'
+                    ? 'flex-1 min-h-0 flex flex-col md:flex-row md:divide-x divide-indigo-100/80 overflow-hidden'
+                    : 'flex-1 min-h-0 flex flex-col md:grid md:grid-cols-3 md:divide-x divide-indigo-100/80 overflow-hidden'
                 }
               >
                 {/* COLUMN 1: TIER 1 — มิติปลายทาง / หมวดกว้าง (+ หมวดย่อย 'รอคัดแยก') */}
@@ -427,10 +414,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
                     onAddSubCategory={addTierSubCategory}
                     onRenameSubCategory={renameTierSubCategory}
                     onDeleteSubCategory={deleteTierSubCategory}
-                    isExpandedGrid={
-                      expandedFocusColumn === 'TIER_1' ||
-                      (isFullScreen && expandedFocusColumn === 'NONE')
-                    }
+                    isExpandedGrid={expandedFocusColumn === 'TIER_1'}
                     isCompactRail={
                       expandedFocusColumn === 'TIER_2' ||
                       expandedFocusColumn === 'TIER_3'
@@ -580,11 +564,11 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
           ) : (
             <motion.div
               key="cooldown-rules-tab"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 sm:p-6 bg-[#FAF8F5]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 sm:p-6 bg-white/40"
             >
               <Tab1StatusRulesConfig
                 settings={settings}

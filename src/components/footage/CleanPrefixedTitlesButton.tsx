@@ -51,11 +51,11 @@ export const CleanPrefixedTitlesButton: React.FC<CleanPrefixedTitlesButtonProps>
     if (!compact) return null;
     return (
       <span
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF5EE] text-[#1C4824] border border-[#BAD8BF] text-[11px] font-bold"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50/85 text-emerald-800 border border-emerald-200/80 text-[11px] font-semibold"
         title="ระบบตัดเลขลำดับต้นชื่อ (เช่น 1. 2. 1) 1-) อัตโนมัติทุกครั้งที่ดึงจาก Google Drive"
       >
-        <Sparkles className="w-3 h-3 text-[#2E7D32] shrink-0" />
-        <span>ตัดเลข 1. 2. หน้าชื่ออัตโนมัติ</span>
+        <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
+        <span>ตัดเลขหน้าชื่ออัตโนมัติ</span>
       </span>
     );
   }

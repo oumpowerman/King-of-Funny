@@ -8,6 +8,7 @@ import {
   Film,
   ListOrdered,
   Archive,
+  CheckCircle2,
   Clapperboard,
   type LucideIcon,
 } from 'lucide-react';
@@ -75,10 +76,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMobileMenu }) => {
             type="button"
             onClick={() => setIsStatusRuleModalOpen(true)}
             className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums px-2 py-1.5 rounded-xl bg-white/75 hover:bg-white text-slate-700 border border-white/90 shadow-2xs font-semibold cursor-pointer whitespace-nowrap"
-            title="จำนวนฟุตเทจพร้อมใช้ (คลิกเพื่อดูเกณฑ์สีสถานะ)"
+            aria-label={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต — คลิกเพื่อดูเกณฑ์สีสถานะ`}
+            title={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่ · คลิกเพื่อดูเกณฑ์สีสถานะ)`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span className="hidden min-[390px]:inline">พร้อมใช้</span>
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="hidden min-[440px]:inline">พร้อมใช้ + ใหม่</span>
             <span className="font-bold text-slate-900">{readyTotal}</span>
           </button>
 

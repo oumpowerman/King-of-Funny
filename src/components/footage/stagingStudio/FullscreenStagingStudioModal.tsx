@@ -1,14 +1,12 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import {
   CheckCircle2,
   Layers,
   Minimize2,
   RotateCcw,
-  Sparkles,
   X,
-  CheckCheck,
   ArrowRight,
   FolderCheck,
   FileSpreadsheet,
@@ -41,8 +39,6 @@ interface FullscreenStagingStudioModalProps {
 export const FullscreenStagingStudioModal: React.FC<FullscreenStagingStudioModalProps> = ({
   isOpen,
   onClose,
-  categoryGroupsOverview,
-  mainCategoriesOverview,
   lastUndoRecord,
   onQuickAssignCategory,
   onUndoLastQuickSort,
@@ -200,169 +196,176 @@ export const FullscreenStagingStudioModal: React.FC<FullscreenStagingStudioModal
   const stagingCount = untaggedFootages.length;
 
   return createPortal(
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[90] bg-[#3a3026]/30 backdrop-blur-xs flex flex-col overflow-hidden"
-      >
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
         <motion.div
-          initial={{ scale: 0.99, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.99, opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          className="w-full h-full flex flex-col bg-[#faf8f5] overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-40 bg-indigo-950/25 backdrop-blur-xs flex flex-col overflow-hidden"
         >
-          {/* Header - Light Pastel Earth-Tone */}
-          <header className="px-4 py-2.5 bg-[#fdfbf7] border-b border-[#e8dfd3] flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#eef5ee] text-[#2c5c36] border border-[#bad8bf] flex items-center justify-center shrink-0">
-                <Layers className="w-4 h-4 text-[#3b6845]" />
-              </div>
+          <motion.div
+            initial={{ scale: 0.99, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.99, opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="w-full h-dvh flex flex-col overflow-hidden bg-[linear-gradient(155deg,#F4F9FF_0%,#F7F5FF_48%,#FDF5FA_100%)]"
+          >
+            {/* Header - iOS Pastel Frosted Glass (Canonical Staging Count Displayed Once Here) */}
+            <header className="px-4 py-2.5 ios-glass-shell border-b border-indigo-100/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-100 via-indigo-100 to-pink-100 text-indigo-600 border border-white/90 flex items-center justify-center shrink-0 shadow-2xs">
+                  <Layers className="w-4 h-4" />
+                </div>
 
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm sm:text-base font-extrabold text-[#3d332a]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
                     สตูดิโอคัดแยกแท็กฟุตเทจ
                   </h2>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-[#fef8ed] text-[#734b17] border border-[#edd7af] tabular-nums">
-                    รอจัดระเบียบ {stagingCount} คลิป
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-xs font-mono font-bold text-indigo-700 tabular-nums whitespace-nowrap shrink-0">
+                    รอจัดระเบียบ {stagingCount.toLocaleString('th-TH')} คลิป
                   </span>
                 </div>
               </div>
-            </div>
 
-            {/* Middle Action Feedback / Toast Message */}
-            {toastMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#eef5ee] border border-[#bad8bf] text-[#254b2d] text-xs font-bold shadow-2xs"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#3b6845]" />
-                <span>{toastMessage}</span>
-              </motion.div>
-            )}
-
-            {/* Right Controls */}
-            <div className="flex items-center gap-2">
-              <CleanPrefixedTitlesButton compact />
-
-              {lastUndoRecord && (
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#eef5ee] border border-[#bad8bf] text-[#254b2d] text-xs">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#3b6845] shrink-0" />
-                  <span>
-                    ย้าย {lastUndoRecord.movedCount} คลิป ➔{' '}
-                    <strong className="text-[#1c4323]">
-                      #{lastUndoRecord.targetTagName}
-                    </strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onUndoLastQuickSort}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#3b6845] hover:bg-[#2c5235] text-white font-bold cursor-pointer transition-colors shadow-2xs"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>เลิกทำ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onDismissUndoRecord}
-                    className="text-[#7d6e61] hover:text-[#3d332a] cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              {/* Middle Action Feedback / Toast Message */}
+              {toastMessage && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50/95 border border-emerald-200/90 text-emerald-900 text-xs font-bold shadow-2xs"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>{toastMessage}</span>
+                </motion.div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setIsSheetTagImportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#faf7f2] hover:bg-[#f2ebe0] text-[#3d332a] border border-[#e2d5c4] transition-colors cursor-pointer"
-                title="จับคู่แท็กและจัดอันดับ EP ย้อนหลังจาก Google Sheets"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#3b6845]" />
-                <span className="hidden sm:inline">จับคู่แท็กจาก Sheet ให้คลิปในคลัง</span>
-              </button>
+              {/* Right Controls */}
+              <div className="flex items-center gap-2 shrink-0">
+                <CleanPrefixedTitlesButton compact />
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#faf7f2] hover:bg-[#f2ebe0] text-[#524538] border border-[#e2d5c4] transition-colors cursor-pointer"
-                title="ปิดหน้าต่าง (Esc)"
-              >
-                <Minimize2 className="w-3.5 h-3.5" />
-                <span>ย่อกลับ (Esc)</span>
-              </button>
-            </div>
-          </header>
+                {lastUndoRecord && (
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="font-mono tabular-nums">
+                      ย้าย {lastUndoRecord.movedCount} คลิป ➔{' '}
+                      <strong className="text-emerald-950 font-sans">
+                        #{lastUndoRecord.targetTagName}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onUndoLastQuickSort}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>เลิกทำ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onDismissUndoRecord}
+                      aria-label="ปิดการแจ้งเตือนเลิกทำ"
+                      title="ปิด"
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
-          {/* Body Content */}
-          {stagingCount === 0 ? (
-            /* All-Clear Celebration View in Soft Pastel Earth-Tone */
-            <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[#fdfbf7] text-center">
-              <div className="max-w-md p-8 rounded-3xl bg-white border border-[#e8dfd3] shadow-xs space-y-4">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#eef5ee] border border-[#bad8bf] flex items-center justify-center text-[#3b6845]">
-                  <FolderCheck className="w-8 h-8" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-xl font-extrabold text-[#3d332a]">
-                    พื้นที่พักว่างเรียบร้อยแล้ว! 🎉
-                  </h3>
-                  <p className="text-sm text-[#6e5f52] leading-relaxed">
-                    คุณจัดระเบียบและติดแท็กฟุตเทจทุกคลิปเสร็จสิ้นสมบูรณ์ ไม่มีคลิปค้างรอในพื้นที่พัก
-                  </p>
-                </div>
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#3b6845] hover:bg-[#2c5235] text-white shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span>กลับไปยังคลังคลิปหลัก</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSheetTagImportModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/85 hover:bg-indigo-50/80 text-slate-700 border border-indigo-100/90 transition-colors cursor-pointer shadow-2xs"
+                  title="จับคู่แท็กและจัดอันดับ EP ย้อนหลังจาก Google Sheets"
+                  aria-label="จับคู่แท็กจาก Google Sheets"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="hidden sm:inline">จับคู่จาก Sheet</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/85 hover:bg-pink-50/80 text-slate-700 border border-indigo-100/90 transition-colors cursor-pointer shadow-2xs"
+                  title="ย่อกลับ (Esc)"
+                  aria-label="ปิดสตูดิโอ (Esc)"
+                >
+                  <Minimize2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>ย่อกลับ</span>
+                </button>
+              </div>
+            </header>
+
+            {/* Body Content */}
+            {stagingCount === 0 ? (
+              /* All-Clear View in Pastel Frosted Glass */
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+                <div className="max-w-md p-8 rounded-3xl ios-glass-card border border-white/90 space-y-4">
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600">
+                    <FolderCheck className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-xl font-extrabold text-slate-900">
+                      พื้นที่พักว่างเรียบร้อยแล้ว
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      จัดระเบียบและติดแท็กฟุตเทจครบทุกคลิปแล้ว
+                    </p>
+                  </div>
+                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold ios-primary-btn text-white cursor-pointer"
+                    >
+                      <span>กลับไปยังคลังคลิปหลัก</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            /* Split Dual-Pane Viewport */
-            <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-              {/* Left Pane: Staging Queue List */}
-              <div className="w-full md:w-[42%] lg:w-[38%] h-2/5 md:h-full flex flex-col overflow-hidden">
-                <StagingStudioFootageList
-                  activeFootageId={activeFootageId}
-                  onSetActiveFootageId={setActiveFootageId}
-                  onStartDragFootage={onStartDragFootage}
-                  onEndDragFootage={onEndDragFootage}
-                  onSelectWithRange={onSelectWithRange}
-                />
-              </div>
+            ) : (
+              /* Split Dual-Pane Viewport */
+              <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+                {/* Left Pane: Staging Queue List */}
+                <div className="w-full md:w-[42%] lg:w-[38%] h-2/5 md:h-full flex flex-col min-w-0 overflow-hidden">
+                  <StagingStudioFootageList
+                    activeFootageId={activeFootageId}
+                    onSetActiveFootageId={setActiveFootageId}
+                    onStartDragFootage={onStartDragFootage}
+                    onEndDragFootage={onEndDragFootage}
+                    onSelectWithRange={onSelectWithRange}
+                  />
+                </div>
 
-              {/* Right Pane: Active Footage Inspector & Fast Tagging Matrix */}
-              <div className="flex-1 h-3/5 md:h-full flex flex-col overflow-hidden bg-[#faf8f5]">
-                <StagingStudioCategoryMatrix
-                  activeFootage={activeFootage}
-                  activeFootageIndex={activeFootageIndex}
-                  totalStagingCount={stagingCount}
-                  stagedTagIds={stagedTagIds}
-                  onToggleTag={handleToggleTag}
-                  onClearStagedTags={handleClearStagedTags}
-                  onSaveAndAdvance={handleSaveAndAdvance}
-                  onQuickAssignCategory={onQuickAssignCategory}
-                  onSkipNext={handleSkipNext}
-                  onSkipPrev={handleSkipPrev}
-                  isAutoAdvanceEnabled={isAutoAdvanceEnabled}
-                  onToggleAutoAdvance={() => setIsAutoAdvanceEnabled((prev) => !prev)}
-                />
+                {/* Right Pane: Active Footage Inspector & Fast Tagging Matrix */}
+                <div className="flex-1 h-3/5 md:h-full flex flex-col min-w-0 overflow-hidden">
+                  <StagingStudioCategoryMatrix
+                    activeFootage={activeFootage}
+                    activeFootageIndex={activeFootageIndex}
+                    totalStagingCount={stagingCount}
+                    stagedTagIds={stagedTagIds}
+                    onToggleTag={handleToggleTag}
+                    onClearStagedTags={handleClearStagedTags}
+                    onSaveAndAdvance={handleSaveAndAdvance}
+                    onQuickAssignCategory={onQuickAssignCategory}
+                    onSkipNext={handleSkipNext}
+                    onSkipPrev={handleSkipPrev}
+                    isAutoAdvanceEnabled={isAutoAdvanceEnabled}
+                    onToggleAutoAdvance={() => setIsAutoAdvanceEnabled((prev) => !prev)}
+                  />
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </motion.div>
         </motion.div>
-      </motion.div>
-    </AnimatePresence>,
+      </AnimatePresence>
+    </MotionConfig>,
     document.body
   );
 };

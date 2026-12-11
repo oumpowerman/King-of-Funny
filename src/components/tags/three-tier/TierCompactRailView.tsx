@@ -41,7 +41,7 @@ export const TierCompactRailView: React.FC<TierCompactRailViewProps> = ({
   onToggleExpandColumn,
 }) => {
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#FAF8F5] overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 bg-white/55 overflow-hidden">
       <div
         className={`px-3 py-2.5 border-b ${theme.headerBorder} ${theme.headerBg} flex items-center justify-between gap-1.5 shrink-0`}
       >
@@ -59,7 +59,8 @@ export const TierCompactRailView: React.FC<TierCompactRailViewProps> = ({
           <button
             type="button"
             onClick={onToggleExpandColumn}
-            className="p-1 rounded-lg bg-white/80 hover:bg-white text-[#524538] border border-[#E2D5C4] cursor-pointer shrink-0"
+            aria-label="กางคอลัมน์นี้เต็มพื้นที่"
+            className="p-1 rounded-lg bg-white/85 hover:bg-white text-slate-600 border border-indigo-200/75 cursor-pointer shrink-0"
             title="กางคอลัมน์นี้เต็มพื้นที่"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -67,11 +68,7 @@ export const TierCompactRailView: React.FC<TierCompactRailViewProps> = ({
         )}
       </div>
 
-      <div className="p-2 text-[11px] text-[#6E5F52] bg-[#FDFBF7] border-b border-[#EFE7DC] shrink-0">
-        ลากแท็กมาวางในกล่องหมวดย่อยด้านล่าง หรือกดย้ายชุดที่เลือก:
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-2 space-y-2">
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-indigo-100/75">
         {groupedBySubCategory.map(({ subCategory, tags: subTags }) => {
           const isDropHover = dragOverSubCat === subCategory;
           return (
@@ -88,18 +85,18 @@ export const TierCompactRailView: React.FC<TierCompactRailViewProps> = ({
                 if (dragOverSubCat === subCategory) setDragOverSubCat(null);
               }}
               onDrop={(e) => onDropOnSubCategory(e, subCategory)}
-              className={`p-2.5 rounded-xl border transition-all ${
+              className={`px-3 py-2.5 transition-colors ${
                 isDropHover
-                  ? 'bg-[#EEF5EE] border-2 border-[#3B6845] ring-2 ring-[#C5E2CA] scale-[1.01]'
-                  : 'bg-white border-[#E2D5C4] hover:border-[#C2B29F]'
+                  ? 'bg-emerald-50/90 ring-2 ring-inset ring-emerald-400'
+                  : 'bg-white/60 hover:bg-white/95'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-bold text-[#3D332A] truncate">
+                <span className="text-xs font-bold text-slate-800 truncate">
                   {subCategory}
                 </span>
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#FAF7F2] text-[#6E5F52] border border-[#E8DFD3] tabular-nums">
-                  {subTags.length} แท็ก
+                <span className="text-xs font-mono font-semibold text-slate-500 tabular-nums shrink-0">
+                  {subTags.length}
                 </span>
               </div>
 
@@ -125,45 +122,47 @@ export const TierCompactRailView: React.FC<TierCompactRailViewProps> = ({
         })}
 
         {/* Quick Add Subcategory in Compact Rail */}
-        {isAddingSubCat ? (
-          <form
-            onSubmit={onSubmitNewSubCat}
-            className="p-2 bg-white rounded-xl border border-[#D8C5A6] space-y-1.5"
-          >
-            <input
-              type="text"
-              value={newSubCatName}
-              onChange={(e) => setNewSubCatName(e.target.value)}
-              placeholder="ชื่อหมวดย่อยใหม่..."
-              autoFocus
-              className="w-full px-2 py-1 text-xs rounded-lg border border-[#E2D5C4] focus:outline-none"
-            />
-            <div className="flex items-center justify-end gap-1">
-              <button
-                type="button"
-                onClick={() => setIsAddingSubCat(false)}
-                className="px-2 py-0.5 text-[11px] text-[#7D6E61] cursor-pointer"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="submit"
-                className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-white ${theme.accentBtnBg} cursor-pointer`}
-              >
-                สร้าง
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsAddingSubCat(true)}
-            className="w-full py-1.5 px-2.5 rounded-xl border border-dashed border-[#D5C6B4] text-xs font-bold text-[#6E5F52] hover:bg-white transition-colors cursor-pointer flex items-center justify-center gap-1"
-          >
-            <FolderPlus className="w-3.5 h-3.5" />
-            <span>+ เพิ่มหมวดย่อยใน {theme.badgeText}</span>
-          </button>
-        )}
+        <div className="p-2">
+          {isAddingSubCat ? (
+            <form
+              onSubmit={onSubmitNewSubCat}
+              className="p-2 bg-white/90 rounded-xl border border-indigo-200/80 space-y-1.5"
+            >
+              <input
+                type="text"
+                value={newSubCatName}
+                onChange={(e) => setNewSubCatName(e.target.value)}
+                placeholder="ชื่อหมวดย่อยใหม่..."
+                autoFocus
+                className="w-full px-2 py-1 text-xs rounded-lg border border-indigo-200/80 text-slate-800 focus:outline-none focus:border-indigo-400"
+              />
+              <div className="flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  onClick={() => setIsAddingSubCat(false)}
+                  className="px-2 py-0.5 text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-white ${theme.accentBtnBg} ${theme.accentBtnHover} cursor-pointer`}
+                >
+                  สร้าง
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAddingSubCat(true)}
+              className="w-full py-1.5 px-2.5 rounded-xl border border-dashed border-indigo-200/80 text-xs font-bold text-slate-600 hover:bg-white hover:text-indigo-700 transition-colors cursor-pointer flex items-center justify-center gap-1"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+              <span>เพิ่มหมวดย่อย</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

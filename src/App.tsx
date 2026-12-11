@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { EpisodeBuilderView } from './components/episodes/EpisodeBuilderView';
 import { EpisodeDetailModal } from './components/episodes/EpisodeDetailModal';
@@ -188,10 +188,12 @@ const MainWorkspace: React.FC = () => {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <CMSProvider>
-        <MainWorkspace />
-      </CMSProvider>
-    </AuthProvider>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <CMSProvider>
+          <MainWorkspace />
+        </CMSProvider>
+      </AuthProvider>
+    </MotionConfig>
   );
 }

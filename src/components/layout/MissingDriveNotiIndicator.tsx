@@ -1,115 +1,132 @@
 import React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Inbox, Link2, MessageSquarePlus } from 'lucide-react';
 
 const TEXT_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-interface MissingDrivePulseDotProps {
+export interface VaultTriageCounts {
+  missingDriveCount: number;
+  untaggedCount: number;
+  missingPunchlineCount: number;
+}
+
+export function buildVaultTriageSummary({
+  missingDriveCount,
+  untaggedCount,
+  missingPunchlineCount,
+}: VaultTriageCounts): string {
+  const parts: string[] = [];
+  if (missingDriveCount > 0) parts.push(`รอ Drive ${missingDriveCount.toLocaleString()}`);
+  if (untaggedCount > 0) parts.push(`ไร้หมวด ${untaggedCount.toLocaleString()}`);
+  if (missingPunchlineCount > 0) {
+    parts.push(`ขาดคำสร้อย ${missingPunchlineCount.toLocaleString()}`);
+  }
+  return parts.join(' · ');
+}
+
+interface VaultTriageCornerDotProps {
   visible: boolean;
+  totalCount?: number;
   size?: 'sm' | 'md';
   className?: string;
 }
 
 /**
- * Subtle iOS-style pulsing alert dot anchored on the icon corner
+ * Clean non-pulsing iOS-style corner alert dot anchored on the icon corner
  * (used in Collapsed Sidebar Rail & Mobile Bottom Navigation).
  */
-export const MissingDrivePulseDot: React.FC<MissingDrivePulseDotProps> = ({
+export const VaultTriageCornerDot: React.FC<VaultTriageCornerDotProps> = ({
   visible,
+  totalCount = 0,
   size = 'md',
   className = '',
 }) => {
-  const prefersReducedMotion = useReducedMotion();
-  const dimCls = size === 'sm' ? 'w-2 h-2' : 'w-2.5 h-2.5';
+  const showCompactCount = size === 'md' && totalCount > 0;
+  const displayCount = totalCount > 99 ? '99+' : String(totalCount);
 
   return (
     <AnimatePresence initial={false}>
       {visible && (
         <motion.span
-          key="missing-drive-pulse-dot"
-          initial={{ opacity: 0, scale: 0.4 }}
+          key="vault-triage-corner-dot"
+          initial={{ opacity: 0, scale: 0.5 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.4 }}
+          exit={{ opacity: 0, scale: 0.5 }}
           transition={{ duration: 0.18, ease: TEXT_EASE }}
           aria-hidden="true"
-          className={`pointer-events-none inline-flex items-center justify-center ${dimCls} ${className || 'absolute -top-1 -right-1'}`}
+          className={`pointer-events-none inline-flex items-center justify-center rounded-full bg-gradient-to-tr from-rose-500 via-amber-500 to-indigo-500 text-white ring-2 ring-white shadow-xs ${
+            showCompactCount
+              ? 'min-w-[16px] h-[16px] px-1 text-[9px] font-mono tabular-nums font-extrabold leading-none -top-1.5 -right-1.5'
+              : size === 'sm'
+              ? 'w-2 h-2 -top-0.5 -right-0.5'
+              : 'w-2.5 h-2.5 -top-1 -right-1'
+          } ${className || 'absolute'}`}
         >
-          {!prefersReducedMotion && (
-            <motion.span
-              animate={{
-                scale: [1, 2.25],
-                opacity: [0.75, 0],
-              }}
-              transition={{
-                duration: 1.55,
-                repeat: Infinity,
-                ease: 'easeOut',
-              }}
-              className="absolute inset-0 rounded-full bg-rose-400"
-            />
-          )}
-          <span className="relative inline-flex w-full h-full rounded-full bg-gradient-to-tr from-rose-500 to-amber-400 ring-2 ring-white shadow-[0_0_8px_rgba(244,63,94,0.55)]" />
+          {showCompactCount ? displayCount : null}
         </motion.span>
       )}
     </AnimatePresence>
   );
 };
 
-interface MissingDriveActionBadgeProps {
-  count: number;
-  onClick: () => void;
-  compact?: boolean;
+interface VaultTriageNotiStripProps extends VaultTriageCounts {
+  className?: string;
 }
 
 /**
- * Clickable pulsing count badge shown in Expanded Sidebar & Mobile Drawer.
- * Jumps directly to Footage Library filtered by MISSING_DRIVE_ONLY.
+ * Compact color-coded triage count chips for expanded Desktop Sidebar & Mobile Drawer.
+ * Displays non-zero queues (Drive / หมวด / คำสร้อย) cleanly on a single sub-row.
  */
-export const MissingDriveActionBadge: React.FC<MissingDriveActionBadgeProps> = ({
-  count,
-  onClick,
-  compact = false,
+export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
+  missingDriveCount,
+  untaggedCount,
+  missingPunchlineCount,
+  className = '',
 }) => {
-  const prefersReducedMotion = useReducedMotion();
-  const displayCount = count > 99 ? '99+' : String(count);
-  const labelText = `รอใส่ลิงก์ Drive ${count} คลิป — คลิกเพื่อกรองทันที`;
+  const hasAny =
+    missingDriveCount > 0 || untaggedCount > 0 || missingPunchlineCount > 0;
+
+  if (!hasAny) return null;
 
   return (
-    <motion.button
-      type="button"
-      initial={{ opacity: 0, scale: 0.85, x: 4 }}
-      animate={{ opacity: 1, scale: 1, x: 0 }}
-      exit={{ opacity: 0, scale: 0.85, x: 4 }}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.94 }}
-      transition={{ duration: 0.18, ease: TEXT_EASE }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      aria-label={labelText}
-      title={labelText}
-      className={`relative z-20 inline-flex items-center gap-1 rounded-lg bg-rose-50/95 hover:bg-rose-100/95 text-rose-700 border border-rose-200/90 shadow-2xs font-mono tabular-nums font-bold cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
-        compact ? 'px-1.5 py-0.5 text-[11px] min-h-[22px]' : 'px-2 py-1 text-xs min-h-[30px]'
-      }`}
+    <motion.div
+      initial={{ opacity: 0, y: -2 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -2 }}
+      transition={{ duration: 0.16, ease: TEXT_EASE }}
+      className={`flex flex-wrap items-center gap-1 ${className}`}
     >
-      <span className="relative inline-flex items-center justify-center w-2 h-2 shrink-0" aria-hidden="true">
-        {!prefersReducedMotion && (
-          <motion.span
-            animate={{
-              scale: [1, 2.2],
-              opacity: [0.75, 0],
-            }}
-            transition={{
-              duration: 1.55,
-              repeat: Infinity,
-              ease: 'easeOut',
-            }}
-            className="absolute inset-0 rounded-full bg-rose-400"
-          />
-        )}
-        <span className="relative inline-flex w-2 h-2 rounded-full bg-rose-500" />
-      </span>
-      <span>{displayCount}</span>
-    </motion.button>
+      {missingDriveCount > 0 && (
+        <span
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50/95 text-rose-700 border border-rose-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          title={`รอใส่ลิงก์ Drive ${missingDriveCount.toLocaleString()} คลิป`}
+        >
+          <Link2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          <span>Drive {missingDriveCount > 999 ? '999+' : missingDriveCount}</span>
+        </span>
+      )}
+
+      {untaggedCount > 0 && (
+        <span
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50/95 text-amber-800 border border-amber-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          title={`คลิปยังไม่มีหมวดหมู่ ${untaggedCount.toLocaleString()} คลิป`}
+        >
+          <Inbox className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          <span>หมวด {untaggedCount > 999 ? '999+' : untaggedCount}</span>
+        </span>
+      )}
+
+      {missingPunchlineCount > 0 && (
+        <span
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50/95 text-indigo-700 border border-indigo-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          title={`คลิปยังไม่มีคำสร้อย ${missingPunchlineCount.toLocaleString()} คลิป`}
+        >
+          <MessageSquarePlus className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          <span>
+            คำสร้อย {missingPunchlineCount > 999 ? '999+' : missingPunchlineCount}
+          </span>
+        </span>
+      )}
+    </motion.div>
   );
 };

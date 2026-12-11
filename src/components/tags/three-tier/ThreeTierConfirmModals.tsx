@@ -50,7 +50,6 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
   tags = [],
   computedFootage = [],
 }) => {
-  // Wipe metrics
   const totalGroupsCount = categoryGroups.length;
   const totalMainCatsCount = tags.filter(
     (t) => t.tier === 1 || (!t.parentId && !t.tier)
@@ -59,7 +58,6 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
     (t) => t.tier === 2 || Boolean(t.parentId)
   ).length;
 
-  // Target group for delete
   const targetGroup = showDeleteGroupConfirm
     ? categoryGroups.find((g) => g.id === showDeleteGroupConfirm)
     : null;
@@ -75,7 +73,6 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
       )
     : [];
 
-  // Target tag for delete
   const targetTag = showDeleteTagConfirm
     ? tags.find((t) => t.id === showDeleteTagConfirm)
     : null;
@@ -111,31 +108,31 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
 
   return (
     <>
-      {/* 1. Wipe All Safeguard Modal via BaseModal (Portal + Framer Motion) */}
+      {/* 1. Wipe All Safeguard Modal */}
       <BaseModal
         isOpen={showWipeConfirm}
         onClose={() => setShowWipeConfirm(false)}
         maxWidthClass="max-w-md"
-        icon={<AlertTriangle className="w-5 h-5 text-[#8A3C31]" />}
+        icon={<AlertTriangle className="w-5 h-5 text-rose-600" />}
         title="ยืนยันการล้างข้อมูลหมวดหมู่ทั้งหมด?"
         subtitle="ระบบความปลอดภัยป้องกันการลบผิดพลาด"
-        bodyClassName="p-5 bg-[#FAF8F5] space-y-4"
+        bodyClassName="p-5 bg-white/60 space-y-4"
         footer={
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowWipeConfirm(false)}
-              className="px-3.5 py-2 text-xs font-semibold text-[#524538] bg-[#FAF7F2] hover:bg-[#F2EBE0] border border-[#E2D5C4] rounded-xl cursor-pointer transition-colors"
+              className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors"
             >
               ยกเลิก
             </button>
             <button
               type="button"
               onClick={onConfirmWipe}
-              className="px-4 py-2 text-xs font-bold text-white bg-[#8A3C31] hover:bg-[#702E24] rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>
+              <span className="tabular-nums">
                 ยืนยันลบทั้งหมด (
                 {totalGroupsCount + totalMainCatsCount + totalSubCatsCount}{' '}
                 รายการ)
@@ -144,64 +141,56 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
           </div>
         }
       >
-        <div className="text-xs text-[#4D4133] leading-relaxed bg-[#FDF2F0] p-3.5 rounded-xl border border-[#F0CEC8] space-y-2.5">
+        <div className="text-xs text-slate-700 leading-relaxed bg-rose-50/85 p-3.5 rounded-xl border border-rose-200 space-y-2.5">
           <p>
             การกระทำนี้จะ{' '}
-            <strong className="text-[#8A3C31] font-bold">
-              ลบกลุ่มหมวดหมู่ (Tier 0), หมวดหมู่หลัก (Tier 1), และหมวดหมู่ย่อย
-              (Tier 2) ทั้งหมด
+            <strong className="text-rose-800 font-bold">
+              ลบกลุ่มหมวดหมู่, หมวดหมู่หลัก, และหมวดหมู่ย่อยทั้งหมด
             </strong>{' '}
-            ออกจากฐานข้อมูล เพื่อให้คุณเริ่มต้นใส่โครงสร้างข้อมูลของตนเองได้แบบ
-            100% สะอาดหมดจด
+            ออกจากฐานข้อมูล เพื่อเริ่มต้นจัดโครงสร้างแท็กใหม่ทั้งหมด
           </p>
-          <div className="pt-2 border-t border-[#F0CEC8] grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white p-2 rounded-lg border border-[#F0CEC8]">
-              <span className="text-[10px] text-[#7D6E61] block">
-                กลุ่ม (Tier 0)
-              </span>
-              <span className="text-sm font-extrabold text-[#8A3C31] font-mono">
-                {totalGroupsCount} กลุ่ม
+          <div className="pt-2 border-t border-rose-200/80 grid grid-cols-3 gap-2 text-center">
+            <div className="bg-white/90 p-2 rounded-lg border border-rose-200/75">
+              <span className="text-[10px] text-slate-500 block">กลุ่ม</span>
+              <span className="text-sm font-extrabold text-rose-700 font-mono tabular-nums">
+                {totalGroupsCount}
               </span>
             </div>
-            <div className="bg-white p-2 rounded-lg border border-[#F0CEC8]">
-              <span className="text-[10px] text-[#7D6E61] block">
-                หมวดหลัก (Tier 1)
-              </span>
-              <span className="text-sm font-extrabold text-[#8A3C31] font-mono">
-                {totalMainCatsCount} หมวด
+            <div className="bg-white/90 p-2 rounded-lg border border-rose-200/75">
+              <span className="text-[10px] text-slate-500 block">หมวดหลัก</span>
+              <span className="text-sm font-extrabold text-rose-700 font-mono tabular-nums">
+                {totalMainCatsCount}
               </span>
             </div>
-            <div className="bg-white p-2 rounded-lg border border-[#F0CEC8]">
-              <span className="text-[10px] text-[#7D6E61] block">
-                หมวดย่อย (Tier 2)
-              </span>
-              <span className="text-sm font-extrabold text-[#8A3C31] font-mono">
-                {totalSubCatsCount} หมวด
+            <div className="bg-white/90 p-2 rounded-lg border border-rose-200/75">
+              <span className="text-[10px] text-slate-500 block">หมวดย่อย</span>
+              <span className="text-sm font-extrabold text-rose-700 font-mono tabular-nums">
+                {totalSubCatsCount}
               </span>
             </div>
           </div>
         </div>
       </BaseModal>
 
-      {/* 2. Delete Group Confirm Modal via BaseModal (Portal + Framer Motion) */}
+      {/* 2. Delete Group Confirm Modal */}
       <BaseModal
         isOpen={Boolean(showDeleteGroupConfirm)}
         onClose={() => setShowDeleteGroupConfirm(null)}
         maxWidthClass="max-w-md"
-        icon={<Trash2 className="w-5 h-5 text-[#8A3C31]" />}
+        icon={<Trash2 className="w-5 h-5 text-rose-600" />}
         title={
           isTargetGroupStaging
             ? 'ไม่อนุญาตให้ลบกลุ่มระบบ'
             : 'ยืนยันการลบกลุ่มหมวดหมู่?'
         }
-        subtitle="ระดับ Tier 0 (Category Cluster)"
-        bodyClassName="p-5 bg-[#FAF8F5] space-y-3.5"
+        subtitle="ระดับกลุ่มหมวดหมู่ (Category Cluster)"
+        bodyClassName="p-5 bg-white/60 space-y-3.5"
         footer={
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowDeleteGroupConfirm(null)}
-              className="px-3.5 py-2 text-xs font-semibold text-[#524538] bg-[#FAF7F2] hover:bg-[#F2EBE0] border border-[#E2D5C4] rounded-xl cursor-pointer transition-colors"
+              className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors"
             >
               {isTargetGroupStaging ? 'รับทราบ' : 'ยกเลิก'}
             </button>
@@ -209,7 +198,7 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
               <button
                 type="button"
                 onClick={() => onConfirmDeleteGroup(showDeleteGroupConfirm)}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#8A3C31] hover:bg-[#702E24] rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>ยืนยันลบกลุ่มนี้</span>
@@ -219,12 +208,12 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
         }
       >
         {isTargetGroupStaging ? (
-          <div className="bg-[#FEF8ED] p-3.5 rounded-xl border border-[#EDD7AF] text-xs text-[#734B17] space-y-1.5">
+          <div className="bg-amber-50/90 p-3.5 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold">
-              <ShieldAlert className="w-4 h-4 text-[#8A5A22]" />
+              <ShieldAlert className="w-4 h-4 text-amber-600" />
               <span>พื้นที่พักรอจัดหมวดหมู่ (Staging Group)</span>
             </div>
-            <p className="text-[11px] text-[#6E583C]">
+            <p className="text-[11px] text-amber-800">
               กลุ่มนี้เป็นโครงสร้างระบบสำหรับพักคลิปฟุตเทจที่เพิ่งนำเข้าและยังไม่ระบุหมวดหมู่
               จึงไม่สามารถลบออกจากระบบได้
             </p>
@@ -232,19 +221,19 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
         ) : (
           <div className="space-y-2.5">
             {targetGroup && (
-              <div className="bg-white p-3 rounded-xl border border-[#E8DFD3] flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#F5EEE3] border border-[#E6DBC9] text-[#755938] flex items-center justify-center shrink-0">
+              <div className="bg-white/95 p-3 rounded-xl border border-indigo-100 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                   <CategoryGroupIcon
                     icon={targetGroup.icon}
                     className="w-4 h-4"
                   />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#3D332A] truncate">
+                  <div className="text-xs font-bold text-slate-900 truncate">
                     {targetGroup.name}
                   </div>
                   {targetGroup.description && (
-                    <div className="text-[11px] text-[#7D6E61] truncate">
+                    <div className="text-[11px] text-slate-500 truncate">
                       {targetGroup.description}
                     </div>
                   )}
@@ -252,30 +241,27 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
               </div>
             )}
 
-            <div className="bg-[#FEF8ED] p-3.5 rounded-xl border border-[#EDD7AF] text-xs text-[#4D4133] space-y-1.5">
-              <div className="flex items-center gap-1.5 font-bold text-[#734B17]">
-                <Layers className="w-3.5 h-3.5 text-[#8A5A22]" />
-                <span>สรุปผลกระทบที่จะเกิดขึ้น:</span>
+            <div className="bg-amber-50/85 p-3.5 rounded-xl border border-amber-200 text-xs text-slate-700 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                <Layers className="w-3.5 h-3.5 text-amber-600" />
+                <span>ผลกระทบที่จะเกิดขึ้น:</span>
               </div>
-              <p className="text-[11px] text-[#6E583C]">
+              <p className="text-[11px] text-amber-900/80">
                 หมวดหมู่หลักในกลุ่มนี้จะไม่ถูกลบ แต่จะถูก{' '}
-                <strong className="text-[#4D3A24] font-semibold">
-                  ปลดออกจากกลุ่ม
-                </strong>{' '}
-                (กลายเป็นหมวดอิสระรอจัดกลุ่มใหม่)
+                <strong className="font-semibold">ปลดออกจากกลุ่ม</strong>
               </p>
               {linkedMainCats.length > 0 && (
-                <div className="pt-1.5 border-t border-[#EDD7AF] text-[11px]">
-                  <span className="font-semibold text-[#734B17]">
-                    หมวดหลักที่สังกัดอยู่ ({linkedMainCats.length} หมวด):{' '}
+                <div className="pt-1.5 border-t border-amber-200/80 text-[11px]">
+                  <span className="font-semibold text-amber-900">
+                    หมวดหลักที่สังกัดอยู่ ({linkedMainCats.length}):{' '}
                   </span>
-                  <span className="text-[#6E583C]">
+                  <span className="text-amber-800">
                     {linkedMainCats
                       .map((c) => `#${c.name}`)
                       .slice(0, 4)
                       .join(', ')}
                     {linkedMainCats.length > 4
-                      ? ` และอีก ${linkedMainCats.length - 4} หมวด`
+                      ? ` และอีก ${linkedMainCats.length - 4}`
                       : ''}
                   </span>
                 </div>
@@ -285,31 +271,31 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
         )}
       </BaseModal>
 
-      {/* 3. Delete Tag Confirm Modal via BaseModal (Portal + Framer Motion) */}
+      {/* 3. Delete Tag Confirm Modal */}
       <BaseModal
         isOpen={Boolean(showDeleteTagConfirm)}
         onClose={() => setShowDeleteTagConfirm(null)}
         maxWidthClass="max-w-md"
-        icon={<Trash2 className="w-5 h-5 text-[#8A3C31]" />}
+        icon={<Trash2 className="w-5 h-5 text-rose-600" />}
         title={
           isTargetTagStaging
             ? 'ไม่อนุญาตให้ลบหมวดหมู่ระบบ'
             : isMainCategory
             ? 'ยืนยันการลบหมวดหมู่หลัก?'
-            : 'ยืนยันการลบหมวดหมู่ย่อย?'
+            : 'ยืนยันการลบป้ายแท็ก?'
         }
         subtitle={
           isMainCategory
             ? 'Tier 1 (Main Category)'
-            : 'Tier 2 (Subcategory / Entity)'
+            : 'Tag / Sub-entity'
         }
-        bodyClassName="p-5 bg-[#FAF8F5] space-y-3.5"
+        bodyClassName="p-5 bg-white/60 space-y-3.5"
         footer={
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowDeleteTagConfirm(null)}
-              className="px-3.5 py-2 text-xs font-semibold text-[#524538] bg-[#FAF7F2] hover:bg-[#F2EBE0] border border-[#E2D5C4] rounded-xl cursor-pointer transition-colors"
+              className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors"
             >
               {isTargetTagStaging ? 'รับทราบ' : 'ยกเลิก'}
             </button>
@@ -317,7 +303,7 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
               <button
                 type="button"
                 onClick={() => onConfirmDeleteTag(showDeleteTagConfirm)}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#8A3C31] hover:bg-[#702E24] rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>ยืนยันลบรายการนี้</span>
@@ -327,40 +313,37 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
         }
       >
         {isTargetTagStaging ? (
-          <div className="bg-[#FEF8ED] p-3.5 rounded-xl border border-[#EDD7AF] text-xs text-[#734B17] space-y-1.5">
+          <div className="bg-amber-50/90 p-3.5 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold">
-              <ShieldAlert className="w-4 h-4 text-[#8A5A22]" />
+              <ShieldAlert className="w-4 h-4 text-amber-600" />
               <span>พื้นที่พักรอจัดหมวดหมู่ (Staging Tag)</span>
             </div>
-            <p className="text-[11px] text-[#6E583C]">
-              หมวดหมู่นี้เป็นค่าเริ่มต้นของระบบสำหรับรองรับคลิปนำเข้าใหม่
-              ไม่สามารถลบได้
+            <p className="text-[11px] text-amber-800">
+              หมวดหมู่นี้เป็นค่าเริ่มต้นของระบบสำหรับรองรับคลิปนำเข้าใหม่ ไม่สามารถลบได้
             </p>
           </div>
         ) : (
           <div className="space-y-2.5">
             {targetTag && (
-              <div className="bg-white p-3 rounded-xl border border-[#E8DFD3] space-y-1">
+              <div className="bg-white/95 p-3 rounded-xl border border-indigo-100 space-y-1">
                 <div className="flex items-center gap-2">
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                       isMainCategory
-                        ? 'bg-[#EDF4FA] text-[#1B4369] border-[#B2D5ED]'
-                        : 'bg-[#FEF8ED] text-[#734B17] border-[#EDD7AF]'
+                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                        : 'bg-indigo-50 text-indigo-800 border-indigo-200'
                     }`}
                   >
-                    {isMainCategory
-                      ? 'หมวดหมู่หลัก Tier 1'
-                      : 'หมวดหมู่ย่อย Tier 2'}
+                    {isMainCategory ? 'Tier 1' : 'Tag'}
                   </span>
-                  <span className="text-xs font-extrabold text-[#3D332A]">
+                  <span className="text-xs font-extrabold text-slate-900">
                     #{targetTag.name}
                   </span>
                 </div>
                 {parentMainCat && (
-                  <div className="text-[11px] text-[#7D6E61]">
+                  <div className="text-[11px] text-slate-500">
                     สังกัดอยู่ใต้หมวดหลัก:{' '}
-                    <span className="font-semibold text-[#3D332A]">
+                    <span className="font-semibold text-slate-800">
                       #{parentMainCat.name}
                     </span>
                   </div>
@@ -368,37 +351,37 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
               </div>
             )}
 
-            <div className="bg-[#FDF2F0] p-3.5 rounded-xl border border-[#F0CEC8] text-xs text-[#4D4133] space-y-2">
-              <div className="flex items-center gap-1.5 font-bold text-[#8A3C31]">
-                <AlertTriangle className="w-3.5 h-3.5 text-[#8A3C31]" />
-                <span>สรุปผลกระทบที่จะเกิดขึ้น:</span>
+            <div className="bg-rose-50/85 p-3.5 rounded-xl border border-rose-200 text-xs text-slate-700 space-y-2">
+              <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                <span>ผลกระทบที่จะเกิดขึ้น:</span>
               </div>
 
               {isMainCategory ? (
                 <div className="space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-[#F0CEC8]">
-                    <span className="flex items-center gap-1 text-[#6E5F52]">
-                      <Tag className="w-3 h-3 text-[#8A3C31]" />
-                      <span>หมวดหมู่ย่อยด้านในที่จะถูกลบด้วย:</span>
+                  <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded-lg border border-rose-200/75">
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <Tag className="w-3 h-3 text-rose-600" />
+                      <span>แท็กย่อยด้านในที่จะถูกลบด้วย:</span>
                     </span>
-                    <span className="font-bold font-mono text-[#8A3C31]">
-                      {childSubcategories.length} หมวด
+                    <span className="font-bold font-mono text-rose-700 tabular-nums">
+                      {childSubcategories.length}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-[#F0CEC8]">
-                    <span className="flex items-center gap-1 text-[#6E5F52]">
-                      <Film className="w-3 h-3 text-[#8A3C31]" />
-                      <span>คลิปฟุตเทจที่จะถูกปลดป้ายหมวดนี้:</span>
+                  <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded-lg border border-rose-200/75">
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <Film className="w-3 h-3 text-rose-600" />
+                      <span>คลิปฟุตเทจที่จะถูกปลดป้ายนี้:</span>
                     </span>
-                    <span className="font-bold font-mono text-[#8A3C31]">
+                    <span className="font-bold font-mono text-rose-700 tabular-nums">
                       {affectedFootages.length} คลิป
                     </span>
                   </div>
 
                   {childSubcategories.length > 0 && (
-                    <p className="text-[10px] text-[#7D6E61] pt-1">
-                      หมวดย่อยที่จะถูกลบ:{' '}
+                    <p className="text-[10px] text-slate-500 pt-1">
+                      รายการที่จะถูกลบ:{' '}
                       {childSubcategories
                         .map((s) => s.name)
                         .slice(0, 4)
@@ -411,18 +394,17 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
                 </div>
               ) : (
                 <div className="space-y-1 text-[11px]">
-                  <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-[#F0CEC8]">
-                    <span className="flex items-center gap-1 text-[#6E5F52]">
-                      <Film className="w-3 h-3 text-[#8A3C31]" />
+                  <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded-lg border border-rose-200/75">
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <Film className="w-3 h-3 text-rose-600" />
                       <span>คลิปฟุตเทจที่ติดป้ายนี้อยู่:</span>
                     </span>
-                    <span className="font-bold font-mono text-[#8A3C31]">
+                    <span className="font-bold font-mono text-rose-700 tabular-nums">
                       {affectedFootages.length} คลิป
                     </span>
                   </div>
-                  <p className="text-[10px] text-[#7D6E61] pt-1">
-                    คลิปฟุตเทจจะไม่สูญหาย
-                    แต่ป้ายหมวดย่อยนี้จะถูกปลดออกจากคลิปดังกล่าว
+                  <p className="text-[10px] text-slate-500 pt-1">
+                    คลิปฟุตเทจจะไม่สูญหาย แต่ป้ายแท็กนี้จะถูกปลดออกจากคลิปดังกล่าว
                   </p>
                 </div>
               )}
@@ -431,29 +413,29 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
         )}
       </BaseModal>
 
-      {/* 4. Batch Delete Selected Tags Confirm Modal via BaseModal */}
+      {/* 4. Batch Delete Selected Tags Confirm Modal */}
       {setShowBatchDeleteConfirm && onConfirmBatchDelete && (
         <BaseModal
           isOpen={showBatchDeleteConfirm}
           onClose={() => setShowBatchDeleteConfirm(false)}
           maxWidthClass="max-w-md"
-          icon={<Trash2 className="w-5 h-5 text-[#8A3C31]" />}
-          title={`ยืนยันการลบหมวดหมู่ที่เลือก (${selectedTagIds.length} รายการ)?`}
+          icon={<Trash2 className="w-5 h-5 text-rose-600" />}
+          title={`ยืนยันการลบแท็กที่เลือก (${selectedTagIds.length} รายการ)?`}
           subtitle="ลบหลายรายการพร้อมกันและซิงก์ขึ้น Cloud ทันที"
-          bodyClassName="p-5 bg-[#FAF8F5] space-y-3.5"
+          bodyClassName="p-5 bg-white/60 space-y-3.5"
           footer={
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowBatchDeleteConfirm(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-[#524538] bg-[#FAF7F2] hover:bg-[#F2EBE0] border border-[#E2D5C4] rounded-xl cursor-pointer transition-colors"
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors"
               >
                 ยกเลิก
               </button>
               <button
                 type="button"
                 onClick={onConfirmBatchDelete}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#8A3C31] hover:bg-[#702E24] rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>ยืนยันลบทั้ง {selectedTagIds.length} แท็ก</span>
@@ -482,50 +464,50 @@ export const ThreeTierConfirmModals: React.FC<ThreeTierConfirmModalsProps> = ({
 
             return (
               <div className="space-y-3">
-                <div className="bg-white p-3 rounded-xl border border-[#E8DFD3] space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#524538]">
+                <div className="bg-white/95 p-3 rounded-xl border border-indigo-100 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-700 tabular-nums">
                     รายการแท็กที่เลือก ({selectedTagsList.length} แท็ก):
                   </div>
                   <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto scrollbar-thin">
                     {selectedTagsList.slice(0, 18).map((t) => (
                       <span
                         key={t.id}
-                        className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#FAF7F2] text-[#3D332A] border border-[#E2D5C4]"
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50/75 text-slate-800 border border-indigo-100"
                       >
                         #{t.name}
                       </span>
                     ))}
                     {selectedTagsList.length > 18 && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 text-[#7D6E61]">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 text-slate-500">
                         และอีก {selectedTagsList.length - 18} แท็ก...
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-[#FDF2F0] p-3.5 rounded-xl border border-[#F0CEC8] text-xs text-[#4D4133] space-y-2">
-                  <div className="flex items-center gap-1.5 font-bold text-[#8A3C31]">
-                    <AlertTriangle className="w-3.5 h-3.5 text-[#8A3C31]" />
-                    <span>สรุปผลกระทบที่จะเกิดขึ้น:</span>
+                <div className="bg-rose-50/85 p-3.5 rounded-xl border border-rose-200 text-xs text-slate-700 space-y-2">
+                  <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                    <span>ผลกระทบที่จะเกิดขึ้น:</span>
                   </div>
                   <div className="space-y-1.5 text-[11px]">
                     {cascadedSubtags.length > 0 && (
-                      <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-[#F0CEC8]">
-                        <span className="flex items-center gap-1 text-[#6E5F52]">
-                          <Tag className="w-3 h-3 text-[#8A3C31]" />
+                      <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded-lg border border-rose-200/75">
+                        <span className="flex items-center gap-1 text-slate-600">
+                          <Tag className="w-3 h-3 text-rose-600" />
                           <span>แท็กย่อยด้านในที่จะถูกลบพ่วงด้วย:</span>
                         </span>
-                        <span className="font-bold font-mono text-[#8A3C31] tabular-nums">
+                        <span className="font-bold font-mono text-rose-700 tabular-nums">
                           {cascadedSubtags.length} แท็กย่อย
                         </span>
                       </div>
                     )}
-                    <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-[#F0CEC8]">
-                      <span className="flex items-center gap-1 text-[#6E5F52]">
-                        <Film className="w-3 h-3 text-[#8A3C31]" />
+                    <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded-lg border border-rose-200/75">
+                      <span className="flex items-center gap-1 text-slate-600">
+                        <Film className="w-3 h-3 text-rose-600" />
                         <span>คลิปฟุตเทจที่จะถูกปลดป้ายแท็กเหล่านี้:</span>
                       </span>
-                      <span className="font-bold font-mono text-[#8A3C31] tabular-nums">
+                      <span className="font-bold font-mono text-rose-700 tabular-nums">
                         {batchAffectedClipsCount} คลิป
                       </span>
                     </div>

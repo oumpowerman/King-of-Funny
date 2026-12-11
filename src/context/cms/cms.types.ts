@@ -243,6 +243,7 @@ export interface CMSContextType {
   categoryMatrix: CategoryMatrixStat[];
   untaggedFootages: ComputedFootage[];
   missingDriveFootages: ComputedFootage[];
+  missingPunchlineCount: number;
 
   // Actions: Tags, Sub-categories & Settings
   createTag: (

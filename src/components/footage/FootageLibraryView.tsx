@@ -8,6 +8,8 @@ import { MissingDriveQueueBanner } from './lineIntegration/MissingDriveQueueBann
 import { QuickDriveLinkerModal } from './lineIntegration/QuickDriveLinkerModal';
 import { FullscreenStagingStudioModal } from './stagingStudio/FullscreenStagingStudioModal';
 import { useFootageVault } from './vault/useFootageVault';
+import { MissingPunchlineBanner } from './vault/MissingPunchlineBanner';
+import { UncategorizedStagingBanner } from './vault/UncategorizedStagingBanner';
 import { VaultFootageResultsSection } from './vault/VaultFootageResultsSection';
 import { VaultHeaderKpiSection } from './vault/VaultHeaderKpiSection';
 import { VaultResultsHeaderBar } from './vault/VaultResultsHeaderBar';
@@ -23,7 +25,11 @@ export const FootageLibraryView: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       {(vault.duplicateScan.duplicateClusterCount > 0 ||
-        vault.missingDriveFootages.length > 0) && (
+        vault.missingDriveFootages.length > 0 ||
+        vault.untaggedFootages.length > 0 ||
+        vault.isStagingFilterActive ||
+        vault.punchlineCounts.missing > 0 ||
+        vault.punchlineFilter === 'MISSING') && (
         <div className="space-y-2">
           {/* 0. Duplicate Footage Scanner Alert Banner */}
           <VaultDuplicateBanner
@@ -40,25 +46,38 @@ export const FootageLibraryView: React.FC = () => {
             onActionFilterChange={vault.setActionFilter}
             onOpenQuickDriveLinker={() => setIsQuickDriveLinkerOpen(true)}
           />
+
+          {/* 0.75 Uncategorized Staging Clips Banner */}
+          <UncategorizedStagingBanner
+            stagingCount={vault.untaggedFootages.length}
+            isStagingFilterActive={vault.isStagingFilterActive}
+            onToggleStagingFilter={vault.handleToggleStagingFilter}
+            onOpenFullscreenStudio={() => vault.setIsFullscreenStudioOpen(true)}
+          />
+
+          {/* 0.9 Missing Punchline Clips Banner */}
+          <MissingPunchlineBanner
+            missingPunchlineCount={vault.punchlineCounts.missing}
+            punchlineFilter={vault.punchlineFilter}
+            stagingCount={vault.untaggedFootages.length}
+            onPunchlineFilterChange={vault.setPunchlineFilter}
+            onOpenFullscreenStudio={() => vault.setIsFullscreenStudioOpen(true)}
+          />
         </div>
       )}
 
       {/* 1. Header, Quick Actions & Contextual 4-Card KPI Summary */}
       <VaultHeaderKpiSection
         totalVaultCount={vault.computedFootage.length}
-        stagingCount={vault.untaggedFootages.length}
         missingDriveCount={vault.missingDriveFootages.length}
-        isStagingFilterActive={vault.isStagingFilterActive}
         vaultMetrics={vault.vaultMetrics}
         activeScopeDescription={vault.activeScopeDescription}
         hasHierarchySelection={vault.hasHierarchySelection}
         statusFilter={vault.statusFilter}
         settings={vault.settings}
-        onToggleStagingFilter={vault.handleToggleStagingFilter}
         onStatusFilterChange={vault.setStatusFilter}
         onClearHierarchySelection={vault.handleClearHierarchySelection}
         onOpenGoogleDriveBatchModal={() => vault.setIsGoogleDriveBatchModalOpen(true)}
-        onOpenFullscreenStudio={() => vault.setIsFullscreenStudioOpen(true)}
         onOpenSheetTagImportModal={() => vault.setIsSheetTagImportModalOpen(true)}
         onOpenYouTubeDateSyncModal={() => vault.setIsYouTubeDateSyncModalOpen(true)}
         onOpenLineOaModal={() => setIsLineOaModalOpen(true)}
@@ -152,9 +171,6 @@ export const FootageLibraryView: React.FC = () => {
         onClearBatchSelection={vault.handleClearBatchSelection}
         viewMode={vault.viewMode}
         onViewModeChange={vault.setViewMode}
-        punchlineFilter={vault.punchlineFilter}
-        punchlineCounts={vault.punchlineCounts}
-        onPunchlineFilterChange={vault.setPunchlineFilter}
         sortBy={vault.sortBy}
         onSortByChange={vault.setSortBy}
       />

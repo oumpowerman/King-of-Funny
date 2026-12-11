@@ -25,8 +25,9 @@ import {
 } from '../../constants/appVersion';
 import logoImg from '../../assets/logo.png';
 import {
-  MissingDriveActionBadge,
-  MissingDrivePulseDot,
+  buildVaultTriageSummary,
+  VaultTriageCornerDot,
+  VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
 
 interface MobileNavigationProps {
@@ -43,7 +44,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
     setActiveTab,
     computedFootage,
     missingDriveFootages,
-    openFootageVaultMissingDrive,
+    untaggedFootages,
+    missingPunchlineCount,
     sources,
     episodes,
     tags,
@@ -58,6 +60,14 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
   } = useCMS();
 
   const missingDriveCount = missingDriveFootages.length;
+  const untaggedCount = untaggedFootages.length;
+  const totalTriageAlerts =
+    missingDriveCount + untaggedCount + missingPunchlineCount;
+  const triageSummary = buildVaultTriageSummary({
+    missingDriveCount,
+    untaggedCount,
+    missingPunchlineCount,
+  });
 
   const { role, setIsAuthModalOpen } = useAuth();
 
@@ -160,8 +170,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                       <div className="text-sm font-extrabold text-slate-900 tracking-tight truncate">
                         เรียงเรื่องลั่น
                       </div>
-                      <div className="text-[11px] text-emerald-700 font-semibold truncate">
-                        พร้อมใช้งานทันที {readyTotal} ฟุตเทจ
+                      <div className="text-[11px] text-emerald-700 font-semibold font-mono tabular-nums truncate">
+                        พร้อมใช้ + ใหม่ {readyTotal} ฟุตเทจ
                       </div>
                     </div>
                   </div>
@@ -234,13 +244,14 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                   <nav className="space-y-1">
                     {navItems.map((item) => {
                       const isActive = activeTab === item.id;
-                      const hasMissingDriveAlert =
-                        item.id === 'FOOTAGE_LIBRARY' && missingDriveCount > 0;
+                      const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
+                      const hasTriageAlerts =
+                        isFootageTab && totalTriageAlerts > 0;
 
                       return (
                         <div
                           key={item.id}
-                          className={`w-full min-h-[48px] flex items-center justify-between gap-2 rounded-2xl transition-colors ${
+                          className={`w-full min-h-[48px] rounded-2xl transition-colors ${
                             isActive
                               ? 'bg-gradient-to-r from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 text-indigo-950 font-bold shadow-xs'
                               : 'text-slate-700 hover:bg-white/75 border border-transparent'
@@ -249,46 +260,38 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSelectTab(item.id)}
-                            className="flex-1 min-w-0 min-h-[48px] flex items-center gap-3 pl-3.5 pr-2 py-2.5 text-left cursor-pointer focus-visible:outline-none"
+                            aria-label={
+                              hasTriageAlerts
+                                ? `${item.label} (${triageSummary})`
+                                : item.label
+                            }
+                            className="w-full min-h-[48px] flex flex-col items-stretch px-3.5 py-2.5 text-left cursor-pointer focus-visible:outline-none"
                           >
-                            <span
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                isActive
-                                  ? 'ios-primary-btn text-white'
-                                  : 'bg-white/80 border border-indigo-100/60 text-slate-600'
-                              }`}
-                              aria-hidden="true"
-                            >
-                              {item.icon}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold truncate">
-                                {item.label}
+                            <div className="w-full flex items-center justify-between gap-2">
+                              <div className="flex-1 min-w-0 flex items-center gap-3">
+                                <span
+                                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                                    isActive
+                                      ? 'ios-primary-btn text-white'
+                                      : 'bg-white/80 border border-indigo-100/60 text-slate-600'
+                                  }`}
+                                  aria-hidden="true"
+                                >
+                                  {item.icon}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold truncate">
+                                    {item.label}
+                                  </div>
+                                  <div
+                                    className={`text-[11px] truncate ${
+                                      isActive ? 'text-indigo-700' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {item.sublabel}
+                                  </div>
+                                </div>
                               </div>
-                              <div
-                                className={`text-[11px] truncate ${
-                                  isActive ? 'text-indigo-700' : 'text-slate-400'
-                                }`}
-                              >
-                                {item.sublabel}
-                              </div>
-                            </div>
-                          </button>
-
-                          {(hasMissingDriveAlert || item.count !== undefined) && (
-                            <div className="flex items-center gap-1.5 pr-3 shrink-0">
-                              <AnimatePresence initial={false}>
-                                {hasMissingDriveAlert && (
-                                  <MissingDriveActionBadge
-                                    key="mobile-drawer-missing-drive-badge"
-                                    count={missingDriveCount}
-                                    onClick={() => {
-                                      openFootageVaultMissingDrive();
-                                      onClose();
-                                    }}
-                                  />
-                                )}
-                              </AnimatePresence>
 
                               {item.count !== undefined && (
                                 <span
@@ -302,7 +305,19 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                                 </span>
                               )}
                             </div>
-                          )}
+
+                            <AnimatePresence initial={false}>
+                              {hasTriageAlerts && (
+                                <VaultTriageNotiStrip
+                                  key="mobile-drawer-triage-strip"
+                                  missingDriveCount={missingDriveCount}
+                                  untaggedCount={untaggedCount}
+                                  missingPunchlineCount={missingPunchlineCount}
+                                  className="mt-2 pl-11"
+                                />
+                              )}
+                            </AnimatePresence>
+                          </button>
                         </div>
                       );
                     })}
@@ -433,8 +448,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
-            const hasMissingDriveAlert =
-              item.id === 'FOOTAGE_LIBRARY' && missingDriveCount > 0;
+            const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
+            const hasTriageAlerts = isFootageTab && totalTriageAlerts > 0;
 
             return (
               <button
@@ -442,8 +457,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 aria-label={
-                  hasMissingDriveAlert
-                    ? `${item.label} (มี ${missingDriveCount} คลิปรอใส่ลิงก์ Drive)`
+                  hasTriageAlerts
+                    ? `${item.label} (${triageSummary})`
                     : item.label
                 }
                 className={`relative min-h-[50px] flex flex-col items-center justify-center rounded-2xl py-1 px-1 transition-colors cursor-pointer ${
@@ -468,9 +483,9 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                     aria-hidden="true"
                   >
                     {item.icon}
-                    {item.id === 'FOOTAGE_LIBRARY' && (
-                      <MissingDrivePulseDot
-                        visible={hasMissingDriveAlert}
+                    {isFootageTab && (
+                      <VaultTriageCornerDot
+                        visible={hasTriageAlerts}
                         size="sm"
                         className="absolute -top-1 -right-1"
                       />

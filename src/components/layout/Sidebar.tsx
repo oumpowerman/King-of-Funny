@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Archive,
+  CheckCircle2,
   ChevronDown,
   Film,
   FolderTree,
@@ -17,8 +18,9 @@ import { ActiveNavTab, useCMS } from '../../context/CMSContext';
 import { useAuth } from '../../context/AuthContext';
 import logoImg from '../../assets/logo.png';
 import {
-  MissingDriveActionBadge,
-  MissingDrivePulseDot,
+  buildVaultTriageSummary,
+  VaultTriageCornerDot,
+  VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 
@@ -39,7 +41,8 @@ export const Sidebar: React.FC = () => {
     setActiveTab,
     computedFootage,
     missingDriveFootages,
-    openFootageVaultMissingDrive,
+    untaggedFootages,
+    missingPunchlineCount,
     sources,
     episodes,
     tags,
@@ -52,6 +55,18 @@ export const Sidebar: React.FC = () => {
   } = useCMS();
 
   const missingDriveCount = missingDriveFootages.length;
+  const untaggedCount = untaggedFootages.length;
+  const totalTriageAlerts =
+    missingDriveCount + untaggedCount + missingPunchlineCount;
+  const triageSummary = useMemo(
+    () =>
+      buildVaultTriageSummary({
+        missingDriveCount,
+        untaggedCount,
+        missingPunchlineCount,
+      }),
+    [missingDriveCount, untaggedCount, missingPunchlineCount]
+  );
 
   const { role, setIsAuthModalOpen } = useAuth();
   const [isHovered, setIsHovered] = useState(false);
@@ -354,10 +369,11 @@ export const Sidebar: React.FC = () => {
           <nav className="space-y-1.5 flex flex-col items-center">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
-              const hasMissingDriveAlert =
-                item.id === 'FOOTAGE_LIBRARY' && missingDriveCount > 0;
-              const collapsedTitle = hasMissingDriveAlert
-                ? `${item.label} · รอใส่ลิงก์ Drive ${missingDriveCount} คลิป`
+              const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
+              const hasTriageAlerts = isFootageTab && totalTriageAlerts > 0;
+              const showExpandedTriageRow = isHovered && hasTriageAlerts;
+              const collapsedTitle = hasTriageAlerts
+                ? `${item.label} · ${triageSummary}`
                 : item.label;
 
               return (
@@ -365,8 +381,12 @@ export const Sidebar: React.FC = () => {
                   key={item.id}
                   whileHover={{ x: isHovered ? 2 : 0, scale: !isHovered ? 1.04 : 1 }}
                   whileTap={{ scale: 0.98 }}
-                  className={`relative h-12 rounded-2xl overflow-hidden flex items-center ${
-                    isHovered ? 'w-full justify-between' : 'w-12 justify-center'
+                  className={`relative rounded-2xl overflow-hidden flex ${
+                    isHovered
+                      ? showExpandedTriageRow
+                        ? 'w-full min-h-12 flex-col items-stretch'
+                        : 'w-full h-12 items-center justify-between'
+                      : 'w-12 h-12 items-center justify-center'
                   } ${
                     isActive
                       ? 'text-indigo-950 font-semibold'
@@ -390,76 +410,73 @@ export const Sidebar: React.FC = () => {
                     }}
                     title={!isHovered ? collapsedTitle : undefined}
                     aria-label={
-                      hasMissingDriveAlert
-                        ? `${item.label} (มี ${missingDriveCount} คลิปรอใส่ลิงก์ Drive)`
+                      hasTriageAlerts
+                        ? `${item.label} (${triageSummary})`
                         : item.label
                     }
-                    className={`relative z-10 h-full flex items-center cursor-pointer focus-visible:outline-none ${
+                    className={`relative z-10 flex cursor-pointer focus-visible:outline-none ${
                       isHovered
-                        ? 'flex-1 min-w-0 gap-2.5 pl-2.5 pr-1.5 text-left'
-                        : 'w-full justify-center px-0'
+                        ? showExpandedTriageRow
+                          ? 'w-full flex-col items-stretch px-2.5 py-2 text-left'
+                          : 'w-full h-full items-center justify-between gap-2 px-2.5 text-left'
+                        : 'w-full h-full items-center justify-center px-0'
                     }`}
                   >
-                    <span
-                      className={`relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                        isActive
-                          ? 'text-white ios-primary-btn'
-                          : 'text-slate-500 bg-white/60 border border-white/80'
+                    <div
+                      className={`flex items-center ${
+                        isHovered ? 'w-full justify-between gap-2 min-w-0' : 'justify-center'
                       }`}
-                      aria-hidden="true"
                     >
-                      {item.icon}
-                      {item.id === 'FOOTAGE_LIBRARY' && (
-                        <MissingDrivePulseDot
-                          visible={hasMissingDriveAlert && !isHovered}
-                          className="absolute -top-1 -right-1"
-                        />
-                      )}
-                    </span>
-
-                    <AnimatePresence initial={false}>
-                      {isHovered && (
-                        <motion.div
-                          key="nav-label"
-                          initial={{ opacity: 0, x: -8 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -8 }}
-                          transition={{ duration: 0.2, ease: TEXT_EASE }}
-                          className="min-w-0 flex-1 overflow-hidden whitespace-nowrap"
+                      <div
+                        className={`flex items-center ${
+                          isHovered ? 'min-w-0 flex-1 gap-2.5' : 'justify-center'
+                        }`}
+                      >
+                        <span
+                          className={`relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                            isActive
+                              ? 'text-white ios-primary-btn'
+                              : 'text-slate-500 bg-white/60 border border-white/80'
+                          }`}
+                          aria-hidden="true"
                         >
-                          <div className="text-sm font-bold truncate leading-tight">
-                            {item.label}
-                          </div>
-                          <div
-                            className={`text-[11px] truncate leading-tight mt-0.5 ${
-                              isActive ? 'text-indigo-700' : 'text-slate-500'
-                            }`}
-                          >
-                            {item.sublabel}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </button>
+                          {item.icon}
+                          {isFootageTab && (
+                            <VaultTriageCornerDot
+                              visible={hasTriageAlerts && !isHovered}
+                              totalCount={totalTriageAlerts}
+                              className="absolute -top-1.5 -right-1.5"
+                            />
+                          )}
+                        </span>
 
-                  {isHovered && (hasMissingDriveAlert || item.count !== undefined) && (
-                    <div className="relative z-10 flex items-center gap-1 pr-2.5 shrink-0">
-                      <AnimatePresence initial={false}>
-                        {hasMissingDriveAlert && (
-                          <MissingDriveActionBadge
-                            key="missing-drive-noti-badge"
-                            count={missingDriveCount}
-                            compact
-                            onClick={() => {
-                              openFootageVaultMissingDrive();
-                              handleCollapseImmediate();
-                            }}
-                          />
-                        )}
-                      </AnimatePresence>
+                        <AnimatePresence initial={false}>
+                          {isHovered && (
+                            <motion.div
+                              key="nav-label"
+                              initial={{ opacity: 0, x: -8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: -8 }}
+                              transition={{ duration: 0.2, ease: TEXT_EASE }}
+                              className="min-w-0 flex-1 overflow-hidden whitespace-nowrap"
+                            >
+                              <div className="text-sm font-bold truncate leading-tight">
+                                {item.label}
+                              </div>
+                              <div
+                                className={`text-[11px] truncate leading-tight mt-0.5 ${
+                                  isActive ? 'text-indigo-700' : 'text-slate-500'
+                                }`}
+                              >
+                                {item.sublabel}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
 
-                      <AnimatePresence initial={false}>
-                        {item.count !== undefined && (
+                      {isHovered && item.count !== undefined && (
+                        <AnimatePresence initial={false}>
                           <motion.span
                             key="nav-count"
                             initial={{ opacity: 0, scale: 0.8, x: 4 }}
@@ -474,10 +491,22 @@ export const Sidebar: React.FC = () => {
                           >
                             {item.count}
                           </motion.span>
-                        )}
-                      </AnimatePresence>
+                        </AnimatePresence>
+                      )}
                     </div>
-                  )}
+
+                    <AnimatePresence initial={false}>
+                      {showExpandedTriageRow && (
+                        <VaultTriageNotiStrip
+                          key="sidebar-vault-triage-strip"
+                          missingDriveCount={missingDriveCount}
+                          untaggedCount={untaggedCount}
+                          missingPunchlineCount={missingPunchlineCount}
+                          className="pt-1.5 pl-0.5"
+                        />
+                      )}
+                    </AnimatePresence>
+                  </button>
                 </motion.div>
               );
             })}
@@ -493,8 +522,8 @@ export const Sidebar: React.FC = () => {
               setIsStatusRuleModalOpen(true);
               handleCollapseImmediate();
             }}
-            aria-label={`ฟุตพร้อมใช้ ${readyTotal} ฟุต — คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ`}
-            title={`ฟุตพร้อมใช้งาน ${readyTotal} ฟุต (คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ)`}
+            aria-label={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่) — คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ`}
+            title={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่ · คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ)`}
             className={`rounded-xl bg-emerald-50/75 hover:bg-emerald-100/80 border border-emerald-200/80 text-emerald-900 transition-colors cursor-pointer overflow-hidden flex items-center ${
               isHovered
                 ? 'w-full h-8 justify-between gap-2 px-2.5'
@@ -503,13 +532,13 @@ export const Sidebar: React.FC = () => {
           >
             <span
               className={`inline-flex items-center min-w-0 whitespace-nowrap ${
-                isHovered ? 'gap-2' : 'justify-center'
+                isHovered ? 'gap-1.5' : 'justify-center'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.55)] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               {isHovered && (
                 <span className="text-xs font-bold text-emerald-950 truncate">
-                  ฟุตพร้อมใช้
+                  พร้อมใช้ + ใหม่
                 </span>
               )}
             </span>

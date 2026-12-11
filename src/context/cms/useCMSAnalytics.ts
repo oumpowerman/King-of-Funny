@@ -17,6 +17,7 @@ import {
   isObsoleteSubCategoryName,
   normalizeLegacySubCategory,
 } from '../../utils/reorganizeTagsToDictionary';
+import { hasRealVaultPunchline } from '../../components/footage/vault/vaultPunchlineFilter';
 import { CategoryMatrixStat, SubcategoryStat } from './cms.types';
 
 interface UseCMSAnalyticsParams {
@@ -131,17 +132,26 @@ export function useCMSAnalytics({
     return map;
   }, [computedFootage]);
 
-  // Single-pass O(F) bucket index by tagId + staging list
+  // Single-pass O(F) bucket index by tagId + staging / missing-drive / missing-punchline lists
   // Eliminates O(T * F) repeated .filter() calls across 10,000 footages
-  const { untaggedFootages, missingDriveFootages, footagesByTagId } = useMemo(() => {
+  const {
+    untaggedFootages,
+    missingDriveFootages,
+    missingPunchlineCount,
+    footagesByTagId,
+  } = useMemo(() => {
     const stagingList: ComputedFootage[] = [];
     const missingDriveList: ComputedFootage[] = [];
+    let missingPunchlineTotal = 0;
     const byTag = new Map<string, ComputedFootage[]>();
 
     for (let i = 0; i < computedFootage.length; i++) {
       const ft = computedFootage[i];
       if (!hasRealDriveLink(ft.driveFileUrl)) {
         missingDriveList.push(ft);
+      }
+      if (!hasRealVaultPunchline(ft)) {
+        missingPunchlineTotal += 1;
       }
       if (isFootageInStaging(ft.tags)) {
         stagingList.push(ft);
@@ -162,6 +172,7 @@ export function useCMSAnalytics({
     return {
       untaggedFootages: stagingList,
       missingDriveFootages: missingDriveList,
+      missingPunchlineCount: missingPunchlineTotal,
       footagesByTagId: byTag,
     };
   }, [computedFootage]);
@@ -281,6 +292,7 @@ export function useCMSAnalytics({
     computedFootageMap,
     untaggedFootages,
     missingDriveFootages,
+    missingPunchlineCount,
     categoryMatrix,
   };
 }

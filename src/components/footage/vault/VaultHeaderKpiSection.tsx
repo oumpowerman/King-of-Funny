@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Inbox,
-  RotateCcw,
   Film,
   CheckCircle2,
   Sparkles,
   Clock,
-  Maximize2,
   FileSpreadsheet,
   ChevronDown,
   Wrench,
@@ -23,15 +20,12 @@ import { ActiveScopeDescription, VaultMetricsSummary } from './vault.types';
 
 export interface VaultHeaderKpiSectionProps {
   totalVaultCount: number;
-  stagingCount: number;
   missingDriveCount?: number;
-  isStagingFilterActive: boolean;
   vaultMetrics: VaultMetricsSummary;
   activeScopeDescription: ActiveScopeDescription;
   hasHierarchySelection: boolean;
   statusFilter: CooldownStatus | 'ALL';
   settings: SystemSettings;
-  onToggleStagingFilter: () => void;
   onStatusFilterChange: (status: CooldownStatus | 'ALL') => void;
   onClearHierarchySelection: () => void;
   onOpenStatusRuleModal?: () => void;
@@ -39,7 +33,6 @@ export interface VaultHeaderKpiSectionProps {
   onOpenSourceSplitter?: () => void;
   onOpenDirectFootageModal?: () => void;
   onOpenGoogleDriveBatchModal?: () => void;
-  onOpenFullscreenStudio?: () => void;
   onOpenSheetTagImportModal?: () => void;
   onOpenYouTubeDateSyncModal?: () => void;
   onOpenLineOaModal?: () => void;
@@ -48,18 +41,14 @@ export interface VaultHeaderKpiSectionProps {
 
 export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
   totalVaultCount,
-  stagingCount,
   missingDriveCount = 0,
-  isStagingFilterActive,
   vaultMetrics,
   activeScopeDescription,
   hasHierarchySelection,
   statusFilter,
   settings,
-  onToggleStagingFilter,
   onStatusFilterChange,
   onOpenGoogleDriveBatchModal,
-  onOpenFullscreenStudio,
   onOpenSheetTagImportModal,
   onOpenLineOaModal,
   onOpenQuickDriveLinker,
@@ -84,69 +73,10 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
 
   return (
     <div className="ios-glass-panel border border-white/90 rounded-2xl p-3.5 sm:p-4 space-y-3">
-      {/* Top Action & Uncategorized Triage Bar */}
+      {/* Top Action Bar */}
       <div className="flex items-center justify-between gap-2">
-        {/* Left: Unified Uncategorized Clips Toggle Button + Desktop Studio/Clean Actions */}
+        {/* Left: Clean Prefixed Titles Utility */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onToggleStagingFilter}
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              isStagingFilterActive
-                ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900 shadow-2xs'
-                : stagingCount > 0
-                ? 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-300 text-amber-950 shadow-2xs'
-                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
-            }`}
-            title={
-              isStagingFilterActive
-                ? 'คลิกเพื่อกลับไปดูฟุตเทจทั้งหมดในคลัง'
-                : 'คลิกเพื่อกรองดูเฉพาะคลิปที่ยังไม่มีหมวดหมู่'
-            }
-          >
-            {isStagingFilterActive ? (
-              <>
-                <RotateCcw className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="hidden sm:inline">
-                  กำลังดูไม่มีหมวด ({stagingCount}) · ดูทั้งหมด ({totalVaultCount})
-                </span>
-                <span className="sm:hidden">
-                  ไม่มีหมวด ({stagingCount}) · ดูทั้งหมด
-                </span>
-              </>
-            ) : (
-              <>
-                <Inbox
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    stagingCount > 0 ? 'text-amber-600' : 'text-slate-400'
-                  }`}
-                />
-                <span className="hidden sm:inline">คลิปไม่มีหมวดหมู่</span>
-                <span className="sm:hidden">ไม่มีหมวด</span>
-                <span className="opacity-50">·</span>
-                <span
-                  className={`font-mono tabular-nums font-extrabold ${
-                    stagingCount > 0 ? 'text-amber-900' : 'text-slate-600'
-                  }`}
-                >
-                  {stagingCount}
-                </span>
-              </>
-            )}
-          </button>
-
-          {stagingCount > 0 && onOpenFullscreenStudio && (
-            <button
-              type="button"
-              onClick={onOpenFullscreenStudio}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-              title="เปิดสตูดิโอคัดแยกหมวดหมู่เต็มจอ"
-            >
-              <Maximize2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>คัดแยกเต็มจอ</span>
-            </button>
-          )}
-
           <div className="hidden sm:block">
             <CleanPrefixedTitlesButton />
           </div>
@@ -265,20 +195,6 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
                     <GoogleDriveIcon className="w-4 h-4 shrink-0" />
                     <span>ดึงข้อมูลจาก Google Drive</span>
                   </button>
-
-                  {stagingCount > 0 && onOpenFullscreenStudio && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileToolsOpen(false);
-                        onOpenFullscreenStudio();
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-bold text-indigo-700 flex items-center gap-2.5 transition-colors cursor-pointer"
-                    >
-                      <Maximize2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                      <span>สตูดิโอคัดแยกเต็มจอ ({stagingCount})</span>
-                    </button>
-                  )}
 
                   <div className="pt-1 border-t border-slate-100 px-1">
                     <CleanPrefixedTitlesButton compact />

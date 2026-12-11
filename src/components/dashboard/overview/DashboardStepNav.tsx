@@ -158,8 +158,8 @@ export const DashboardStepNav: React.FC<DashboardStepNavProps> = ({
                 <span className="truncate">เช็กสถานะฟุต</span>
               </span>
             </div>
-            <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums">
-              พร้อมใช้ {metrics.usableTotal}
+            <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap tabular-nums">
+              พร้อมใช้ + ใหม่ {metrics.usableTotal}
             </span>
           </div>
           <div className="flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-slate-600 relative z-10">
