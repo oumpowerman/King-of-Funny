@@ -72,11 +72,17 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
   }, [isMobileToolsOpen]);
 
   return (
-    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3.5 sm:p-4 space-y-3">
+    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3">
       {/* Top Action Bar */}
       <div className="flex items-center justify-between gap-2">
-        {/* Left: Clean Prefixed Titles Utility */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
+        {/* Left: Mobile Scope Title + Desktop Clean Prefixed Titles Utility */}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:hidden min-w-0">
+            <Film className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span className="text-xs font-extrabold text-slate-800 truncate">
+              {hasHierarchySelection ? activeScopeDescription.label : 'สรุปคลังฟุตเทจ'}
+            </span>
+          </div>
           <div className="hidden sm:block">
             <CleanPrefixedTitlesButton />
           </div>
@@ -207,13 +213,13 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
       </div>
 
       {/* 4 Clean KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
         {/* KPI 1: Total */}
         <motion.button
           type="button"
           whileTap={{ scale: 0.985 }}
           onClick={() => onStatusFilterChange('ALL')}
-          className={`text-left p-3 sm:p-3.5 rounded-2xl border cursor-pointer ${
+          className={`text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border cursor-pointer ${
             statusFilter === 'ALL'
               ? 'bg-gradient-to-br from-sky-50/90 via-indigo-50/90 to-pink-50/80 text-indigo-950 border-indigo-300 ring-2 ring-indigo-200/60 shadow-xs'
               : 'bg-white/75 hover:bg-white border-white/90 text-slate-900 shadow-2xs'
@@ -221,7 +227,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
         >
           <div className="flex items-center justify-between gap-1.5">
             <span
-              className={`text-xs font-bold flex items-center gap-1.5 min-w-0 ${
+              className={`text-[11px] sm:text-xs font-bold flex items-center gap-1.5 min-w-0 ${
                 statusFilter === 'ALL' ? 'text-indigo-800' : 'text-slate-600'
               }`}
             >
@@ -236,12 +242,12 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               </span>
             )}
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+          <div className="mt-1 sm:mt-1.5 flex items-baseline justify-between gap-1">
             <AnimatedMetricNumber
               value={vaultMetrics.total}
-              className="text-2xl font-extrabold tabular-nums"
+              className="text-xl sm:text-2xl font-extrabold tabular-nums"
             />
-            <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
+            <span className="text-[10px] sm:text-[11px] text-slate-500 whitespace-nowrap">
               คลิป
             </span>
           </div>
@@ -256,7 +262,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               statusFilter === 'READY_FRESH' ? 'ALL' : 'READY_FRESH'
             )
           }
-          className={`text-left p-3 sm:p-3.5 rounded-2xl border cursor-pointer ${
+          className={`text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border cursor-pointer ${
             statusFilter === 'READY_FRESH'
               ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-300/60 shadow-sm'
               : 'bg-emerald-50/65 hover:bg-emerald-50/90 border-emerald-200/75 text-slate-900 shadow-2xs'
@@ -264,7 +270,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
         >
           <div className="flex items-center justify-between gap-1.5">
             <span
-              className={`text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
+              className={`text-[11px] sm:text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
                 statusFilter === 'READY_FRESH' ? 'text-white' : 'text-emerald-800'
               }`}
             >
@@ -279,15 +285,15 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               พัก ≥{settings.greenReadyDays ?? 21}ว.
             </span>
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+          <div className="mt-1 sm:mt-1.5 flex items-baseline justify-between gap-1">
             <AnimatedMetricNumber
               value={vaultMetrics.readyFresh}
-              className={`text-2xl font-extrabold tabular-nums ${
+              className={`text-xl sm:text-2xl font-extrabold tabular-nums ${
                 statusFilter === 'READY_FRESH' ? 'text-white' : 'text-emerald-700'
               }`}
             />
             <span
-              className={`hidden sm:inline text-[11px] font-mono tabular-nums whitespace-nowrap ${
+              className={`text-[10px] sm:text-[11px] font-mono tabular-nums whitespace-nowrap ${
                 statusFilter === 'READY_FRESH' ? 'text-emerald-100' : 'text-emerald-700'
               }`}
             >
@@ -305,7 +311,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               statusFilter === 'NEW_UNTOUCHED' ? 'ALL' : 'NEW_UNTOUCHED'
             )
           }
-          className={`text-left p-3 sm:p-3.5 rounded-2xl border cursor-pointer ${
+          className={`text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border cursor-pointer ${
             statusFilter === 'NEW_UNTOUCHED'
               ? 'bg-sky-600 text-white border-sky-600 ring-2 ring-sky-300/60 shadow-sm'
               : 'bg-sky-50/65 hover:bg-sky-50/90 border-sky-200/75 text-slate-900 shadow-2xs'
@@ -313,7 +319,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
         >
           <div className="flex items-center justify-between gap-1.5">
             <span
-              className={`text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
+              className={`text-[11px] sm:text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
                 statusFilter === 'NEW_UNTOUCHED' ? 'text-white' : 'text-sky-800'
               }`}
             >
@@ -328,15 +334,15 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               ยังไม่เคยใช้
             </span>
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+          <div className="mt-1 sm:mt-1.5 flex items-baseline justify-between gap-1">
             <AnimatedMetricNumber
               value={vaultMetrics.newUntouched}
-              className={`text-2xl font-extrabold tabular-nums ${
+              className={`text-xl sm:text-2xl font-extrabold tabular-nums ${
                 statusFilter === 'NEW_UNTOUCHED' ? 'text-white' : 'text-sky-700'
               }`}
             />
             <span
-              className={`hidden sm:inline text-[11px] whitespace-nowrap ${
+              className={`text-[10px] sm:text-[11px] whitespace-nowrap ${
                 statusFilter === 'NEW_UNTOUCHED' ? 'text-sky-100' : 'text-sky-700'
               }`}
             >
@@ -354,7 +360,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               statusFilter === 'RECENT_COOLDOWN' ? 'ALL' : 'RECENT_COOLDOWN'
             )
           }
-          className={`text-left p-3 sm:p-3.5 rounded-2xl border cursor-pointer ${
+          className={`text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border cursor-pointer ${
             statusFilter === 'RECENT_COOLDOWN'
               ? 'bg-rose-600 text-white border-rose-600 ring-2 ring-rose-300/60 shadow-sm'
               : 'bg-rose-50/65 hover:bg-rose-50/90 border-rose-200/75 text-slate-900 shadow-2xs'
@@ -362,7 +368,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
         >
           <div className="flex items-center justify-between gap-1.5">
             <span
-              className={`text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
+              className={`text-[11px] sm:text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
                 statusFilter === 'RECENT_COOLDOWN' ? 'text-white' : 'text-rose-800'
               }`}
             >
@@ -377,15 +383,15 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
               พัก &lt;{settings.cooldownDays}ว.
             </span>
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-1">
+          <div className="mt-1 sm:mt-1.5 flex items-baseline justify-between gap-1">
             <AnimatedMetricNumber
               value={vaultMetrics.inCooldown}
-              className={`text-2xl font-extrabold tabular-nums ${
+              className={`text-xl sm:text-2xl font-extrabold tabular-nums ${
                 statusFilter === 'RECENT_COOLDOWN' ? 'text-white' : 'text-rose-700'
               }`}
             />
             <span
-              className={`hidden sm:inline text-[11px] whitespace-nowrap ${
+              className={`text-[10px] sm:text-[11px] whitespace-nowrap ${
                 statusFilter === 'RECENT_COOLDOWN' ? 'text-rose-100' : 'text-rose-700'
               }`}
             >

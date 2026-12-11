@@ -40,14 +40,14 @@ export const VaultDuplicateBanner: React.FC<VaultDuplicateBannerProps> = ({
   ).filter(([, count]) => count > 0);
 
   return (
-    <div className="ios-glass-card bg-gradient-to-r from-amber-50/80 via-white/90 to-rose-50/75 border border-amber-200/85 rounded-2xl px-3.5 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-2xs">
-      <div className="flex items-center gap-2.5 min-w-0">
+    <div className="ios-glass-card bg-gradient-to-r from-amber-50/80 via-white/90 to-rose-50/75 border border-amber-200/85 rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-2xs">
+      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-amber-100/95 to-orange-100/90 border border-amber-200/90 text-amber-700 flex items-center justify-center shrink-0 shadow-2xs">
           <CopyCheck className="w-3.5 h-3.5" />
         </div>
 
-        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs sm:text-sm">
-          <span className="font-extrabold text-slate-900 whitespace-nowrap">
+        <div className="min-w-0 flex items-baseline gap-x-2 text-xs sm:text-sm">
+          <span className="font-extrabold text-slate-900 truncate">
             พบฟุตเทจเข้าข่ายซ้ำ{' '}
             <span className="font-mono tabular-nums text-amber-700">
               {duplicateScan.duplicateClusterCount}
@@ -55,7 +55,7 @@ export const VaultDuplicateBanner: React.FC<VaultDuplicateBannerProps> = ({
             กลุ่ม
           </span>
 
-          <span className="text-xs text-slate-600 font-medium font-mono tabular-nums">
+          <span className="hidden sm:inline text-xs text-slate-600 font-medium font-mono tabular-nums shrink-0">
             · รวม {duplicateScan.totalItemsInClusters} คลิป (ซ้ำเกิน{' '}
             {duplicateScan.redundantCount})
             {activeReasons.map(([reason, count]) => (
@@ -68,14 +68,16 @@ export const VaultDuplicateBanner: React.FC<VaultDuplicateBannerProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={onOpenMergeModal}
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-xs transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+          className="min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-xs transition-all cursor-pointer shadow-2xs whitespace-nowrap"
         >
           <GitMerge className="w-3.5 h-3.5 shrink-0" />
-          <span>จัดการตัวซ้ำ ({duplicateScan.duplicateClusterCount})</span>
+          <span className="font-mono tabular-nums truncate">
+            จัดการตัวซ้ำ ({duplicateScan.duplicateClusterCount})
+          </span>
         </button>
 
         <button
@@ -85,7 +87,7 @@ export const VaultDuplicateBanner: React.FC<VaultDuplicateBannerProps> = ({
               isFilteredByDuplicates ? 'ALL' : 'DUPLICATES_ONLY'
             )
           }
-          className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
+          className={`min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
             isFilteredByDuplicates
               ? 'bg-indigo-600 text-white border-indigo-600'
               : 'bg-white/90 hover:bg-amber-50/80 text-slate-700 hover:text-amber-900 border-amber-200/85'
@@ -94,12 +96,12 @@ export const VaultDuplicateBanner: React.FC<VaultDuplicateBannerProps> = ({
           {isFilteredByDuplicates ? (
             <>
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-              <span>แสดงทั้งหมด</span>
+              <span className="truncate">แสดงทั้งหมด</span>
             </>
           ) : (
             <>
               <Filter className="w-3.5 h-3.5 shrink-0" />
-              <span>ดูเฉพาะคลิปซ้ำ</span>
+              <span className="truncate">ดูเฉพาะคลิปซ้ำ</span>
             </>
           )}
         </button>
