@@ -24,15 +24,9 @@ export const GoogleDriveBatchImportModal: React.FC = () => {
       closeOnEsc={!driveImport.isImporting}
       maxWidthClass="max-w-[96vw] xl:max-w-[1580px]"
       heightClass="h-[94dvh] sm:h-[92vh]"
-      icon={<FolderDown className="w-5 h-5 text-[#2E7D32]" />}
-      title="นำเข้าฟุตเทจจำนวนมากจาก Google Drive"
-      badge={
-        <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-[#EEF5EE] text-[#1C4824] border border-[#BAD8BF] font-bold">
-          Enterprise Recursive Scanner
-        </span>
-      }
-      subtitle="สแกนโฟลเดอร์ย่อยอัตโนมัติ เลือกได้ว่าจะใช้ชื่อ Subfolder เป็นหมวดหมู่ หรือส่งเข้าพื้นที่พักรอจัดหมวดหมู่ (Staging Area) ก่อน"
-      bodyClassName="p-5 sm:p-6 bg-[#FAF8F5] overflow-y-auto scrollbar-thin space-y-5"
+      icon={<FolderDown className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />}
+      title="นำเข้าฟุตเทจจาก Google Drive"
+      bodyClassName="p-3.5 sm:p-5 bg-gradient-to-b from-sky-50/35 via-white/45 to-pink-50/25 overflow-y-auto scrollbar-thin space-y-3.5"
       footer={
         driveImport.importSuccessData === null ? (
           <DriveImportModalFooter
@@ -73,12 +67,14 @@ export const GoogleDriveBatchImportModal: React.FC = () => {
             }
           />
 
-          {/* 2. Mode Switcher & Clip ID Prefix */}
+          {/* 2. Mode Switcher & Collapsible Secondary Settings */}
           <DriveImportModeBar
             activeImportMode={driveImport.activeImportMode}
             onModeChange={driveImport.setActiveImportMode}
             idPrefix={driveImport.idPrefix}
             onIdPrefixChange={driveImport.setIdPrefix}
+            maxDepth={driveImport.maxDepth}
+            onMaxDepthChange={driveImport.setMaxDepth}
           />
 
           {/* 3A. Mode 1: RECURSIVE SCANNER */}
@@ -97,8 +93,6 @@ export const GoogleDriveBatchImportModal: React.FC = () => {
                 isScanning={driveImport.isScanning}
                 onStartScan={driveImport.handleStartScan}
                 onCancelScan={driveImport.handleCancelScan}
-                maxDepth={driveImport.maxDepth}
-                onMaxDepthChange={driveImport.setMaxDepth}
                 syncMode={driveImport.syncMode}
                 onSyncModeChange={driveImport.setSyncMode}
                 folderSyncRecord={driveImport.folderSyncRecord}

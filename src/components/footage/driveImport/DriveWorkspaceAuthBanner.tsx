@@ -23,65 +23,57 @@ export const DriveWorkspaceAuthBanner: React.FC<DriveWorkspaceAuthBannerProps> =
   onToggleApiKeyExpanded,
 }) => {
   return (
-    <>
-      {/* 1. Google Workspace Connection Card */}
-      <div className="bg-slate-50/90 border border-slate-200/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="space-y-2">
+      {/* Step 1: Slim Connection Strip */}
+      <div className="ios-glass-card border border-indigo-100/90 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
               isGoogleDriveConnected
-                ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                : 'bg-white text-slate-500 border-slate-200'
+                ? 'bg-emerald-50/90 text-emerald-600 border-emerald-200/80'
+                : 'bg-indigo-50/80 text-indigo-500 border-indigo-200/70'
             }`}
           >
             {isGoogleDriveConnected ? (
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
             ) : (
-              <Lock className="w-5 h-5 text-slate-400" />
+              <Lock className="w-4 h-4 text-indigo-500" />
             )}
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-900 truncate">
-                {isGoogleDriveConnected
-                  ? `เชื่อมต่อบัญชี Google: ${currentUser?.displayName || currentUser?.email}`
-                  : 'การเชื่อมต่อ Google Workspace / Drive API'}
-              </span>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-md font-bold ${
-                  isGoogleDriveConnected
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {isGoogleDriveConnected ? 'OAuth พร้อมใช้งาน' : 'ต้องยืนยันสิทธิ์'}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+          <div className="min-w-0 flex items-center gap-1.5 text-xs">
+            <span className="font-bold text-slate-900 truncate">
               {isGoogleDriveConnected
-                ? 'พร้อมสแกนโฟลเดอร์ส่วนตัวของทีม และ Shared Drives ได้อย่างปลอดภัย'
-                : 'เข้าสู่ระบบด้วย Google เพื่อให้แอปสามารถเข้าถึงและจัดระเบียบไฟล์ตามที่ได้รับอนุญาต'}
-            </p>
+                ? currentUser?.displayName || currentUser?.email || 'บัญชี Google'
+                : 'เชื่อมต่อ Google Drive'}
+            </span>
+            <span className="text-slate-300 shrink-0 hidden sm:inline">·</span>
+            <span
+              className={`text-xs truncate hidden sm:inline ${
+                isGoogleDriveConnected ? 'text-emerald-700 font-semibold' : 'text-slate-500'
+              }`}
+            >
+              {isGoogleDriveConnected ? 'พร้อมสแกน' : 'ยืนยันสิทธิ์เพื่อเข้าถึงโฟลเดอร์'}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+        <div className="flex items-center gap-1.5 shrink-0">
           {isGoogleDriveConnected ? (
             <button
               type="button"
               onClick={onSignInWithGoogle}
-              className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-indigo-700 bg-white/85 border border-indigo-100/90 rounded-xl hover:bg-indigo-50/70 transition-colors cursor-pointer"
             >
-              สลับบัญชี Google
+              สลับบัญชี
             </button>
           ) : (
             <button
               type="button"
               onClick={onSignInWithGoogle}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl shadow-2xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-slate-800 bg-white/95 hover:bg-indigo-50/70 border border-indigo-200/90 rounded-xl shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -106,44 +98,51 @@ export const DriveWorkspaceAuthBanner: React.FC<DriveWorkspaceAuthBannerProps> =
           <button
             type="button"
             onClick={onToggleApiKeyExpanded}
-            className="p-2 text-slate-500 hover:text-slate-800 bg-white border border-slate-200 rounded-xl transition-colors cursor-pointer"
-            title="ตั้งค่า Google Drive API Key สำรอง"
+            aria-label="ตั้งค่า Google Drive API Key สำรอง"
+            title="ตั้งค่า API Key สำรอง (สำหรับโฟลเดอร์สาธารณะ)"
+            className={`w-8 h-8 flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+              isApiKeyExpanded || apiKey
+                ? 'bg-indigo-50/90 text-indigo-600 border-indigo-200/90'
+                : 'bg-white/85 text-slate-500 hover:text-indigo-600 border-indigo-100/90'
+            }`}
           >
-            <Key className="w-4 h-4" />
+            <Key className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Collapsible API Key setting */}
+      {/* Collapsible API Key Input */}
       <AnimatePresence>
         {isApiKeyExpanded && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 overflow-hidden text-xs"
+            className="overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                <Key className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Google Drive API Key สำรอง (สำหรับโฟลเดอร์สาธารณะโดยไม่ต้องล็อกอิน)</span>
-              </span>
-              {apiKey && (
-                <span className="text-[10px] text-emerald-700 font-mono font-bold">
-                  บันทึกไว้แล้ว
+            <div className="ios-glass-card border border-indigo-100/90 rounded-2xl p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Key className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>API Key สำรอง (โฟลเดอร์สาธารณะ)</span>
                 </span>
-              )}
+                {apiKey && (
+                  <span className="text-xs text-emerald-700 font-mono font-bold">
+                    บันทึกแล้ว
+                  </span>
+                )}
+              </div>
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => onSaveApiKey(e.target.value)}
+                placeholder="AIzaSy..."
+                className="w-full px-3 py-1.5 bg-white/90 border border-indigo-200/80 rounded-xl font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400/30"
+              />
             </div>
-            <input
-              type="password"
-              value={apiKey}
-              onChange={(e) => onSaveApiKey(e.target.value)}
-              placeholder="AIzaSy..."
-              className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
