@@ -3,8 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { parseLineFootageCommand } from './lineCommandParser';
-import { assertSafePublicUrl } from './socialProxyHelpers';
+import { parseLineFootageCommand } from './lineCommandParser.js';
+import { assertSafePublicUrl } from './socialProxyHelpers.js';
 
 export interface LineBotProfile {
   userId?: string;

@@ -1,23 +1,23 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ALLOWED_SOCIAL_HOSTS,
-  ServerExtractErrorCode,
-  ServerProviderAttempt,
-  ServerProviderId,
-  ServerRapidApiQuota,
-  SocialToDriveRequestBody,
+  type ServerExtractErrorCode,
+  type ServerProviderAttempt,
+  type ServerProviderId,
+  type ServerRapidApiQuota,
+  type SocialToDriveRequestBody,
   assertSafePublicUrl,
   classifyRapidApiError,
   extractRapidApiQuotaFromHeaders,
   probeFreeProviderUrl,
   readJsonBody,
   sendJson,
-} from './_lib/socialProxyHelpers';
+} from './_lib/socialProxyHelpers.js';
 import {
   fetchSafeVideoBuffer,
   uploadBufferToGoogleDrive,
   verifyGoogleAccessToken,
-} from './_lib/socialDriveTransport';
+} from './_lib/socialDriveTransport.js';
 
 interface ProviderResolutionResult {
   urls: string[];

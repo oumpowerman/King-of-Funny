@@ -413,6 +413,22 @@ async function tryServerProxySocialToDrive(params: {
   }
 
   const contentType = res.headers.get('content-type') || '';
+  if (res.status >= 500 && !contentType.includes('application/json')) {
+    const rawSnippet = (await res.text().catch(() => ''))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120);
+    throw new SocialExtractError(
+      `เซิร์ฟเวอร์ Vercel API (/api/social-to-drive) ขัดข้อง (HTTP ${res.status}${
+        rawSnippet ? `: ${rawSnippet}` : ''
+      })`,
+      {
+        errorCode: 'TIMEOUT_OR_NETWORK',
+        httpStatus: res.status,
+      }
+    );
+  }
   if (res.status === 404 || !contentType.includes('application/json')) {
     return null;
   }

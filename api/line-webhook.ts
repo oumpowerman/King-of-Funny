@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { sendJson } from './_lib/socialProxyHelpers';
+import { sendJson } from './_lib/socialProxyHelpers.js';
 import {
   processLineWebhookEvents,
   readRawBodyBuffer,
   runLineWebhookDiagnostics,
   verifyLineSignature,
-} from './_lib/lineWebhookService';
+} from './_lib/lineWebhookService.js';
 
 export default async function handler(
   req: IncomingMessage,

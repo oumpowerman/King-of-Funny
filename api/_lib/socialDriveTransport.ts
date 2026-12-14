@@ -2,7 +2,7 @@ import {
   FETCH_TIMEOUT_MS,
   MAX_VIDEO_BYTES,
   assertSafePublicUrl,
-} from './socialProxyHelpers';
+} from './socialProxyHelpers.js';
 
 /**
  * Verifies the caller's Google OAuth Bearer token against Google's tokeninfo endpoint
