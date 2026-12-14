@@ -5,7 +5,8 @@ import {
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
 import { ComputedFootage } from '../../../types/footage.types';
-import { CategoryTag } from '../../../types/tag.types';
+import { SavedMixPreset, SlotMixRule } from '../../../types/mixPreset.types';
+import { CategoryTag, SystemSettings } from '../../../types/tag.types';
 import {
   MixRecipeId,
   analyzeEpisodeCollisions,
@@ -20,20 +21,33 @@ import {
   RecipeShortfallNotice,
   SlotDropPayload,
 } from './builder.types';
-import { computeBuilderPoolPipeline } from './builderPoolFilter';
+import {
+  buildScopeSummaryLabel,
+  computeBuilderPoolPipeline,
+} from './builderPoolFilter';
 import {
   assignFootageToRankingsList,
+  buildRankingsFromCustomMixOutcomes,
   buildRecipeRankingsAndNotice,
   computeDuplicateSubcategories,
   swapRankingsSlotsList,
   updateSlotRankFieldInList,
 } from './builderRankingsHelpers';
+import {
+  buildSeriesLookbackBlocklist,
+  createDefaultSlotRulesForRecipe,
+  generateCustomSlotMix,
+  getSeriesOrderedEpisodes,
+} from './seriesLookbackEngine';
 
 interface UseBuilderStep2RankingsAndPoolParams {
   computedFootage: ComputedFootage[];
   computedFootageMap: Record<string, ComputedFootage>;
   episodes: Episode[];
   tagMap: Record<string, CategoryTag>;
+  settings: SystemSettings;
+  updateSettings: (updates: Partial<SystemSettings>) => void;
+  effectiveSeriesKey: string;
   selectedGroupId: string;
   mainCategoryTagId: string;
   productionTarget: EpisodeProductionTarget;
@@ -55,6 +69,9 @@ export function useBuilderStep2RankingsAndPool({
   computedFootageMap,
   episodes,
   tagMap,
+  settings,
+  updateSettings,
+  effectiveSeriesKey,
   selectedGroupId,
   mainCategoryTagId,
   productionTarget,
@@ -78,6 +95,20 @@ export function useBuilderStep2RankingsAndPool({
   const [recipeShortfallNotice, setRecipeShortfallNotice] =
     useState<RecipeShortfallNotice | null>(null);
 
+  // Series Lookback Guard (Default: block clips from last 5 episodes in the active series)
+  const [seriesLookbackCount, setSeriesLookbackCount] = useState<number>(5);
+  const [showLookbackBlockedInPool, setShowLookbackBlockedInPool] =
+    useState<boolean>(false);
+
+  // Slot-by-Slot Custom Mix Recipe & Team Presets
+  const [isCustomMixOpen, setIsCustomMixOpen] = useState<boolean>(false);
+  const [customSlotRules, setCustomSlotRules] = useState<SlotMixRule[]>(() =>
+    createDefaultSlotRulesForRecipe('FORMULA_2_NEW_3_FRESH')
+  );
+  const [activeCustomPresetId, setActiveCustomPresetId] = useState<
+    string | null
+  >(null);
+
   // Right Pool Filter & Pagination State
   const [allowCrossCategory, setAllowCrossCategory] = useState(false);
   const [poolFilterGroupId, setPoolFilterGroupId] = useState<string>('ALL');
@@ -93,6 +124,25 @@ export function useBuilderStep2RankingsAndPool({
   const [pickerPage, setPickerPage] = useState(1);
   const [pickerPageSize, setPickerPageSize] = useState(6);
 
+  // Ordered Series Episodes (newest -> oldest) + Lookback Blocklist
+  const seriesEpisodes = useMemo(
+    () => getSeriesOrderedEpisodes(episodes, effectiveSeriesKey, tagMap),
+    [episodes, effectiveSeriesKey, tagMap]
+  );
+
+  const seriesLookbackResult = useMemo(
+    () => buildSeriesLookbackBlocklist(seriesEpisodes, seriesLookbackCount),
+    [seriesEpisodes, seriesLookbackCount]
+  );
+
+  const lockedRanksMap = useMemo(() => {
+    const map: Partial<Record<RankNumber, boolean>> = {};
+    for (const rule of customSlotRules) {
+      if (rule.locked) map[rule.rank] = true;
+    }
+    return map;
+  }, [customSlotRules]);
+
   // Diversity Collision Guard
   const duplicateSubcategories = useMemo<DuplicateSubcategoryWarning[]>(
     () =>
@@ -105,7 +155,7 @@ export function useBuilderStep2RankingsAndPool({
     [productionTarget, rankings, computedFootageMap, currentSubcategories]
   );
 
-  // Populate rankings 1..5 using a recipe and the active 3-Tier Scope (strictly respecting OR/AND)
+  // Populate rankings 1..5 using a recipe and the active 3-Tier Scope (strictly respecting OR/AND, Series Lookback, and Slot Locks)
   const applyRecipeForCategory = useCallback(
     (
       tagId: string,
@@ -115,6 +165,15 @@ export function useBuilderStep2RankingsAndPool({
       overrideAllowCrossCategory?: boolean
     ) => {
       setActiveRecipe(recipeId);
+      setActiveCustomPresetId(null);
+      setCustomSlotRules((prev) => {
+        const nextDefaults = createDefaultSlotRulesForRecipe(recipeId);
+        return nextDefaults.map((defRule) => {
+          const prevRule = prev.find((r) => r.rank === defRule.rank);
+          return prevRule?.locked ? prevRule : defRule;
+        });
+      });
+
       const facets = overrideFacetIds ?? selectedFacetTagIds;
       const cleanFacets = facets.filter((id) => Boolean(id) && id !== tagId);
       const mode = overrideMatchMode ?? scopeMatchMode;
@@ -128,6 +187,10 @@ export function useBuilderStep2RankingsAndPool({
         mode,
         effectiveAllowCross,
         tagMap,
+        excludedFootageIds: seriesLookbackResult.blockedFootageIds,
+        existingRankings: rankings,
+        lockedRanks: lockedRanksMap,
+        computedFootageMap,
       });
 
       setRankings(nextRankings);
@@ -136,11 +199,168 @@ export function useBuilderStep2RankingsAndPool({
     [
       allowCrossCategory,
       computedFootage,
+      computedFootageMap,
+      lockedRanksMap,
+      rankings,
       scopeMatchMode,
       selectedFacetTagIds,
+      seriesLookbackResult.blockedFootageIds,
       setRankings,
       tagMap,
     ]
+  );
+
+  const handleToggleSlotLock = useCallback((rank: RankNumber) => {
+    setCustomSlotRules((prev) =>
+      prev.map((rule) =>
+        rule.rank === rank ? { ...rule, locked: !rule.locked } : rule
+      )
+    );
+  }, []);
+
+  const handleUpdateSlotRule = useCallback(
+    (rank: RankNumber, patch: Partial<SlotMixRule>) => {
+      setActiveCustomPresetId(null);
+      setCustomSlotRules((prev) =>
+        prev.map((rule) => (rule.rank === rank ? { ...rule, ...patch } : rule))
+      );
+    },
+    []
+  );
+
+  const handleApplyRuleToAllSlots = useCallback((sourceRule: SlotMixRule) => {
+    setActiveCustomPresetId(null);
+    setCustomSlotRules((prev) =>
+      prev.map((rule) =>
+        rule.locked
+          ? rule
+          : {
+              ...rule,
+              sourceType: sourceRule.sourceType,
+              minRestDays: sourceRule.minRestDays,
+              seriesLookbackCount: sourceRule.seriesLookbackCount,
+              targetRankFilter: sourceRule.targetRankFilter,
+              crossCategory: sourceRule.crossCategory,
+            }
+      )
+    );
+  }, []);
+
+  const handleApplyCustomSlotMix = useCallback(
+    (overrideRules?: SlotMixRule[], overrideLookbackGuard?: number) => {
+      const rulesToRun = overrideRules || customSlotRules;
+      const cleanFacets = selectedFacetTagIds.filter(
+        (id) => Boolean(id) && id !== mainCategoryTagId
+      );
+      const preferredTagIds = [mainCategoryTagId, ...cleanFacets].filter(Boolean);
+      const effectiveBlockedIds =
+        overrideLookbackGuard !== undefined
+          ? buildSeriesLookbackBlocklist(seriesEpisodes, overrideLookbackGuard)
+              .blockedFootageIds
+          : seriesLookbackResult.blockedFootageIds;
+
+      const mixResult = generateCustomSlotMix({
+        allFootage: computedFootage,
+        computedFootageMap,
+        slotRules: rulesToRun,
+        existingRankings: rankings,
+        preferredTagIds,
+        tagMatchMode: scopeMatchMode,
+        globalAllowCrossCategory: allowCrossCategory,
+        seriesEpisodes,
+        seriesLookbackBlockedIds: effectiveBlockedIds,
+      });
+
+      const nextRankings = buildRankingsFromCustomMixOutcomes({
+        mixResult,
+        existingRankings: rankings,
+      });
+      setRankings(nextRankings);
+
+      if (mixResult.matchedCount < 5) {
+        setRecipeShortfallNotice({
+          matchedCount: mixResult.matchedCount,
+          missingCount: 5 - mixResult.matchedCount,
+          scopeMatchMode,
+          wasCrossCategory: allowCrossCategory,
+          scopeSummaryLabel: buildScopeSummaryLabel(
+            mainCategoryTagId,
+            cleanFacets,
+            scopeMatchMode,
+            tagMap
+          ),
+          hasFacetTags: cleanFacets.length > 0,
+        });
+      } else {
+        setRecipeShortfallNotice(null);
+      }
+    },
+    [
+      allowCrossCategory,
+      computedFootage,
+      computedFootageMap,
+      customSlotRules,
+      mainCategoryTagId,
+      rankings,
+      scopeMatchMode,
+      selectedFacetTagIds,
+      seriesEpisodes,
+      seriesLookbackResult.blockedFootageIds,
+      setRankings,
+      tagMap,
+    ]
+  );
+
+  const handleSaveCustomMixPreset = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const newPreset: SavedMixPreset = {
+        id: `MIX-${Date.now().toString(36).toUpperCase()}`,
+        name: trimmed,
+        lookbackGuardCount: seriesLookbackCount,
+        slotRules: customSlotRules.map((r) => ({ ...r, locked: false })),
+        createdAt: new Date().toISOString(),
+      };
+      const existingPresets = settings.savedMixPresets || [];
+      updateSettings({
+        savedMixPresets: [...existingPresets, newPreset],
+      });
+      setActiveCustomPresetId(newPreset.id);
+    },
+    [customSlotRules, seriesLookbackCount, settings.savedMixPresets, updateSettings]
+  );
+
+  const handleApplySavedMixPreset = useCallback(
+    (preset: SavedMixPreset) => {
+      setSeriesLookbackCount(preset.lookbackGuardCount);
+      const mergedRules = customSlotRules.map((currentRule) => {
+        if (currentRule.locked) return currentRule;
+        const presetRule = preset.slotRules.find(
+          (r) => r.rank === currentRule.rank
+        );
+        return presetRule
+          ? { ...presetRule, locked: false }
+          : currentRule;
+      });
+      setCustomSlotRules(mergedRules);
+      setActiveCustomPresetId(preset.id);
+      handleApplyCustomSlotMix(mergedRules, preset.lookbackGuardCount);
+    },
+    [customSlotRules, handleApplyCustomSlotMix]
+  );
+
+  const handleDeleteSavedMixPreset = useCallback(
+    (presetId: string) => {
+      const existingPresets = settings.savedMixPresets || [];
+      updateSettings({
+        savedMixPresets: existingPresets.filter((p) => p.id !== presetId),
+      });
+      if (activeCustomPresetId === presetId) {
+        setActiveCustomPresetId(null);
+      }
+    },
+    [activeCustomPresetId, settings.savedMixPresets, updateSettings]
   );
 
   const handleSwitchToOrAndRefill = useCallback(() => {
@@ -204,6 +424,9 @@ export function useBuilderStep2RankingsAndPool({
     poolQuickFilter,
     pickerSearch,
     pickerSortBy,
+    effectiveSeriesKey,
+    seriesLookbackCount,
+    showLookbackBlockedInPool,
   ]);
 
   const footageToEpisodeIndex = useMemo(
@@ -285,6 +508,8 @@ export function useBuilderStep2RankingsAndPool({
               isCustomOverride: false,
               mascotScript: '',
               snapshotNote: '',
+              isCallbackSlot: false,
+              callbackSourceLabel: undefined,
             }
           : s
       )
@@ -293,6 +518,7 @@ export function useBuilderStep2RankingsAndPool({
 
   const clearAllSlots = () => {
     setRankings(DEFAULT_RANKINGS_1_TO_5);
+    setCustomSlotRules((prev) => prev.map((r) => ({ ...r, locked: false })));
     setRecipeShortfallNotice(null);
   };
 
@@ -329,25 +555,15 @@ export function useBuilderStep2RankingsAndPool({
   }, [rankings]);
 
   // Unified Step 2 Candidate Pool Pipeline (Single Source of Truth for candidates, 4 tab counts, and co-tag chips)
-  const { pickerCandidates, poolTabCounts, poolCoTagChips, coTagAllCount } =
-    useMemo(
-      () =>
-        computeBuilderPoolPipeline({
-          computedFootage,
-          scopedFootages,
-          allowCrossCategory,
-          poolFilterGroupId,
-          poolCoTagFilterIds,
-          poolCoTagMatchMode,
-          poolQuickFilter,
-          pickerSearch,
-          pickerSortBy,
-          selectedFootageIds,
-          activeScopeTagIds,
-          tagMap,
-          resolveTagGroupId,
-        }),
-      [
+  const {
+    pickerCandidates,
+    poolTabCounts,
+    poolCoTagChips,
+    coTagAllCount,
+    hiddenLookbackCount,
+  } = useMemo(
+    () =>
+      computeBuilderPoolPipeline({
         computedFootage,
         scopedFootages,
         allowCrossCategory,
@@ -361,8 +577,27 @@ export function useBuilderStep2RankingsAndPool({
         activeScopeTagIds,
         tagMap,
         resolveTagGroupId,
-      ]
-    );
+        seriesLookbackBlockedIds: seriesLookbackResult.blockedFootageIds,
+        showLookbackBlockedInPool,
+      }),
+    [
+      computedFootage,
+      scopedFootages,
+      allowCrossCategory,
+      poolFilterGroupId,
+      poolCoTagFilterIds,
+      poolCoTagMatchMode,
+      poolQuickFilter,
+      pickerSearch,
+      pickerSortBy,
+      selectedFootageIds,
+      activeScopeTagIds,
+      tagMap,
+      resolveTagGroupId,
+      seriesLookbackResult.blockedFootageIds,
+      showLookbackBlockedInPool,
+    ]
+  );
 
   const paginatedPickerCandidates = useMemo(() => {
     const start = (pickerPage - 1) * pickerPageSize;
@@ -378,6 +613,29 @@ export function useBuilderStep2RankingsAndPool({
     setRecipeShortfallNotice,
     handleSwitchToOrAndRefill,
     handleEnableCrossCategoryAndRefill,
+
+    seriesLookbackCount,
+    setSeriesLookbackCount,
+    showLookbackBlockedInPool,
+    setShowLookbackBlockedInPool,
+    hiddenLookbackCount,
+    seriesBlockedEpisodeMap: seriesLookbackResult.blockedEpisodeMap,
+    seriesEpisodesCount: seriesEpisodes.length,
+    checkedLookbackEpisodesCount: seriesLookbackResult.checkedEpisodesCount,
+
+    isCustomMixOpen,
+    setIsCustomMixOpen,
+    customSlotRules,
+    lockedRanksMap,
+    activeCustomPresetId,
+    savedMixPresets: settings.savedMixPresets || [],
+    handleToggleSlotLock,
+    handleUpdateSlotRule,
+    handleApplyRuleToAllSlots,
+    handleApplyCustomSlotMix,
+    handleSaveCustomMixPreset,
+    handleApplySavedMixPreset,
+    handleDeleteSavedMixPreset,
 
     duplicateSubcategories,
     validationReport,
@@ -422,3 +680,4 @@ export function useBuilderStep2RankingsAndPool({
     paginatedPickerCandidates,
   };
 }
+

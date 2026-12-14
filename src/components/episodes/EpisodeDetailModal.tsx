@@ -49,7 +49,9 @@ export const EpisodeDetailModal: React.FC = () => {
     saveEpisode,
     updateEpisodeMasterInfo,
     deleteEpisode,
+    traceabilityFootageId,
     setTraceabilityFootageId,
+    previewFootageId,
     setPreviewFootageId,
   } = useCMS();
 
@@ -328,7 +330,14 @@ export const EpisodeDetailModal: React.FC = () => {
           }
           setSelectedEpisodeDetailId(null);
         }}
-        closeOnEsc={!isDeleteConfirmOpen && pickerTargetRank === null && !isDeletingEpisode}
+        zIndexClass="z-[52]"
+        closeOnEsc={
+          !isDeleteConfirmOpen &&
+          pickerTargetRank === null &&
+          !isDeletingEpisode &&
+          !previewFootageId &&
+          !traceabilityFootageId
+        }
         title={
           isEditMode
             ? `แก้ไขส่วนผสมและรายชื่อคลิป 5 อันดับ — ${episode.id}`

@@ -18,6 +18,7 @@ import {
   TagLiveStockSummary,
 } from './builder.types';
 import { buildScopeSummaryLabel } from './builderPoolFilter';
+import { CustomSlotMixResult } from './seriesLookbackEngine';
 
 export function computeActiveCategoryStat(params: {
   categoryMatrix: CategoryMatrixStat[];
@@ -138,6 +139,47 @@ export function buildRankingsFromPickedFootage(
   });
 }
 
+export function buildRankingsFromCustomMixOutcomes(params: {
+  mixResult: CustomSlotMixResult;
+  existingRankings: EpisodeRankingSlot[];
+}): EpisodeRankingSlot[] {
+  const { mixResult, existingRankings } = params;
+  return RANK_ORDER_1_TO_5.map((rankNum) => {
+    const outcome = mixResult.outcomesByRank[rankNum];
+    const existingSlot = existingRankings.find((s) => s.rank === rankNum);
+
+    if (outcome?.lockedPreserved && existingSlot) {
+      return existingSlot;
+    }
+
+    const picked = outcome?.footage || null;
+    const defaults = extractDefaultRankFields(picked);
+
+    return {
+      rank: rankNum,
+      footageId: picked ? picked.id : null,
+      rankTitle: defaults.rankTitle,
+      punchlineNote: defaults.punchlineNote,
+      isCustomOverride: false,
+      mascotScript: picked
+        ? `อันดับที่ ${rankNum}: ${picked.mascotNotes || picked.title}`
+        : '',
+      snapshotNote: picked
+        ? outcome.isCallbackSlot && outcome.callbackSourceLabel
+          ? `ดึงย้อนหลัง (${outcome.callbackSourceLabel})`
+          : picked.cooldownStatus === 'NEW_UNTOUCHED'
+          ? 'ฟุตใหม่แกะกล่อง'
+          : `วนใช้หลังพัก ${picked.daysSinceLastUsed ?? 0} วัน`
+        : '',
+      isCallbackSlot: Boolean(picked && outcome.isCallbackSlot),
+      callbackSourceLabel:
+        picked && outcome.isCallbackSlot
+          ? outcome.callbackSourceLabel
+          : undefined,
+    };
+  });
+}
+
 export function buildRecipeRankingsAndNotice(params: {
   computedFootage: ComputedFootage[];
   recipeId: MixRecipeId;
@@ -146,6 +188,10 @@ export function buildRecipeRankingsAndNotice(params: {
   mode: 'AND' | 'OR';
   effectiveAllowCross: boolean;
   tagMap: Record<string, CategoryTag>;
+  excludedFootageIds?: Set<string>;
+  existingRankings?: EpisodeRankingSlot[];
+  lockedRanks?: Partial<Record<RankNumber, boolean>>;
+  computedFootageMap?: Record<string, ComputedFootage>;
 }): {
   nextRankings: EpisodeRankingSlot[];
   shortfallNotice: RecipeShortfallNotice | null;
@@ -158,26 +204,73 @@ export function buildRecipeRankingsAndNotice(params: {
     mode,
     effectiveAllowCross,
     tagMap,
+    excludedFootageIds,
+    existingRankings,
+    lockedRanks,
+    computedFootageMap,
   } = params;
 
   const targetTags = effectiveAllowCross ? [] : [tagId, ...cleanFacets];
+
+  // Reserve any locked slots first
+  const lockedFootages: ComputedFootage[] = [];
+  const combinedExclude = new Set<string>(excludedFootageIds || []);
+  if (existingRankings && lockedRanks && computedFootageMap) {
+    for (const slot of existingRankings) {
+      if (lockedRanks[slot.rank] && slot.footageId && computedFootageMap[slot.footageId]) {
+        lockedFootages.push(computedFootageMap[slot.footageId]);
+        combinedExclude.add(slot.footageId);
+      }
+    }
+  }
 
   const autoPicked = generateSmartMixByRecipe(
     computedFootage,
     recipeId,
     targetTags,
     effectiveAllowCross,
-    mode
+    mode,
+    combinedExclude
   );
 
-  const nextRankings = buildRankingsFromPickedFootage(autoPicked);
+  let nextRankings: EpisodeRankingSlot[];
+  if (lockedFootages.length > 0 && existingRankings) {
+    let pickIdx = 0;
+    nextRankings = RANK_ORDER_1_TO_5.map((rankNum) => {
+      const existingSlot = existingRankings.find((s) => s.rank === rankNum);
+      if (lockedRanks?.[rankNum] && existingSlot?.footageId) {
+        return existingSlot;
+      }
+      const picked = autoPicked[pickIdx++] || null;
+      const defaults = extractDefaultRankFields(picked);
+      return {
+        rank: rankNum,
+        footageId: picked ? picked.id : null,
+        rankTitle: defaults.rankTitle,
+        punchlineNote: defaults.punchlineNote,
+        mascotScript: picked
+          ? `อันดับที่ ${rankNum}: ${picked.mascotNotes || picked.title}`
+          : '',
+        snapshotNote: picked
+          ? picked.cooldownStatus === 'NEW_UNTOUCHED'
+            ? 'ฟุตใหม่แกะกล่อง'
+            : `วนใช้หลังพัก ${picked.daysSinceLastUsed ?? 0} วัน`
+          : '',
+        isCallbackSlot: false,
+      };
+    });
+  } else {
+    nextRankings = buildRankingsFromPickedFootage(autoPicked);
+  }
 
-  if (autoPicked.length < 5) {
+  const filledCount = nextRankings.filter((s) => Boolean(s.footageId)).length;
+
+  if (filledCount < 5) {
     return {
       nextRankings,
       shortfallNotice: {
-        matchedCount: autoPicked.length,
-        missingCount: 5 - autoPicked.length,
+        matchedCount: filledCount,
+        missingCount: 5 - filledCount,
         scopeMatchMode: mode,
         wasCrossCategory: effectiveAllowCross,
         scopeSummaryLabel: buildScopeSummaryLabel(
@@ -220,6 +313,8 @@ export function assignFootageToRankingsList(params: {
         punchlineNote: '',
         mascotScript: '',
         snapshotNote: '',
+        isCallbackSlot: false,
+        callbackSourceLabel: undefined,
       };
     }
     if (slot.rank !== targetRank) return slot;
@@ -232,6 +327,8 @@ export function assignFootageToRankingsList(params: {
         ? `อันดับที่ ${slot.rank}: ${ft.mascotNotes}`
         : `มาต่อกันที่อันดับ ${slot.rank} ช็อตนี้บอกเลยว่าพีคจัด!`,
       snapshotNote: snapText,
+      isCallbackSlot: false,
+      callbackSourceLabel: undefined,
     };
   });
 }
@@ -256,6 +353,8 @@ export function swapRankingsSlotsList(
         isCustomOverride: toSlot.isCustomOverride,
         mascotScript: toSlot.mascotScript,
         snapshotNote: toSlot.snapshotNote,
+        isCallbackSlot: toSlot.isCallbackSlot,
+        callbackSourceLabel: toSlot.callbackSourceLabel,
       };
     }
     if (s.rank === toRank) {
@@ -267,6 +366,8 @@ export function swapRankingsSlotsList(
         isCustomOverride: fromSlot.isCustomOverride,
         mascotScript: fromSlot.mascotScript,
         snapshotNote: fromSlot.snapshotNote,
+        isCallbackSlot: fromSlot.isCallbackSlot,
+        callbackSourceLabel: fromSlot.callbackSourceLabel,
       };
     }
     return s;
@@ -317,6 +418,10 @@ export function resolveRankingsForSave(
       isCustomOverride: isCustom,
       rankTitle: isCustom ? slot.rankTitle : defaults.rankTitle,
       punchlineNote: isCustom ? slot.punchlineNote : defaults.punchlineNote,
+      isCallbackSlot: Boolean(slot.isCallbackSlot),
+      ...(slot.callbackSourceLabel
+        ? { callbackSourceLabel: slot.callbackSourceLabel }
+        : {}),
     };
   });
 }

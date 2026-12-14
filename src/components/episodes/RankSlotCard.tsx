@@ -12,6 +12,7 @@ import {
   Mic,
   RefreshCw,
   Lock,
+  Unlock,
   UploadCloud,
   Check,
 } from 'lucide-react';
@@ -40,6 +41,8 @@ interface RankSlotCardProps {
   ) => void;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  isLocked?: boolean;
+  onToggleLock?: () => void;
   onSlotDragStart: (rank: 1 | 2 | 3 | 4 | 5) => void;
   onDropItemOnSlot: (
     targetRank: 1 | 2 | 3 | 4 | 5,
@@ -60,6 +63,8 @@ export const RankSlotCard: React.FC<RankSlotCardProps> = ({
   onRankFieldChange,
   canMoveUp,
   canMoveDown,
+  isLocked = false,
+  onToggleLock,
   onSlotDragStart,
   onDropItemOnSlot,
 }) => {
@@ -238,6 +243,15 @@ export const RankSlotCard: React.FC<RankSlotCardProps> = ({
                   {footage.title}
                 </h4>
 
+                {slot.isCallbackSlot && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-700 font-mono tabular-nums truncate">
+                    <History className="w-3 h-3 shrink-0" />
+                    <span className="truncate">
+                      ดึงย้อนหลัง{slot.callbackSourceLabel ? ` · ${slot.callbackSourceLabel}` : ''} · เว้นเตือน
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-1 pt-0.5">
                   {footage.tags.map((tid) => (
                     <TagPill key={tid} tag={tagMap[tid]} />
@@ -288,6 +302,32 @@ export const RankSlotCard: React.FC<RankSlotCardProps> = ({
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
+
+          {onToggleLock && (
+            <button
+              type="button"
+              onClick={onToggleLock}
+              className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                isLocked
+                  ? 'bg-amber-500 text-white shadow-2xs'
+                  : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50/80'
+              }`}
+              title={
+                isLocked
+                  ? 'ปลดล็อกอันดับนี้'
+                  : 'ล็อกคลิปในอันดับนี้ไว้ไม่ให้เปลี่ยนตอนสุ่มสูตรใหม่'
+              }
+              aria-label={
+                isLocked ? `ปลดล็อกอันดับ ${slot.rank}` : `ล็อกอันดับ ${slot.rank}`
+              }
+            >
+              {isLocked ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Unlock className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
 
           {footage && (
             <>

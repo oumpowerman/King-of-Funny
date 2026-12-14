@@ -19,6 +19,7 @@ export interface BaseModalProps {
   bodyClassName?: string;
   closeOnBackdropClick?: boolean;
   closeOnEsc?: boolean;
+  zIndexClass?: string;
   children: React.ReactNode;
 }
 
@@ -56,6 +57,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   bodyClassName = 'p-3.5 sm:p-5 bg-white/55',
   closeOnBackdropClick = true,
   closeOnEsc = true,
+  zIndexClass = 'z-50',
   children,
 }) => {
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
@@ -109,7 +111,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     <AnimatePresence>
       {isOpen && (
         <div
-          className={`fixed inset-0 z-50 flex overscroll-contain ${
+          className={`fixed inset-0 ${zIndexClass} flex overscroll-contain ${
             fullScreen
               ? 'items-center justify-center p-0'
               : 'items-end sm:items-center justify-center p-0 sm:p-4'

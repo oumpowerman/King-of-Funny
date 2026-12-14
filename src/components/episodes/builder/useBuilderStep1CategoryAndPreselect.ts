@@ -4,6 +4,7 @@ import {
   CategoryMatrixStat,
 } from '../../../context/CMSContext';
 import {
+  Episode,
   EpisodeProductionTarget,
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
@@ -24,6 +25,11 @@ import {
   buildRankingsFromPickedFootage,
   computeActiveCategoryStat,
 } from './builderRankingsHelpers';
+import { buildCanonicalSeriesKeyFromName } from './builderSeriesEngine';
+import {
+  buildSeriesLookbackBlocklist,
+  getSeriesOrderedEpisodes,
+} from './seriesLookbackEngine';
 
 interface UseBuilderStep1CategoryAndPreselectParams {
   categoryGroups: CategoryGroup[];
@@ -31,6 +37,8 @@ interface UseBuilderStep1CategoryAndPreselectParams {
   tagMap: Record<string, CategoryTag>;
   categoryMatrix: CategoryMatrixStat[];
   computedFootage: ComputedFootage[];
+  episodes: Episode[];
+  seriesLookbackCount?: number;
   tagStockMap: Record<string, TagLiveStockSummary>;
   selectedGroupId: string;
   setSelectedGroupId: React.Dispatch<React.SetStateAction<string>>;
@@ -85,6 +93,8 @@ export function useBuilderStep1CategoryAndPreselect({
   tagMap,
   categoryMatrix,
   computedFootage,
+  episodes,
+  seriesLookbackCount = 5,
   tagStockMap,
   selectedGroupId,
   setSelectedGroupId,
@@ -384,19 +394,26 @@ export function useBuilderStep1CategoryAndPreselect({
     setActiveRecipe(recipeId);
 
     // Lock Series target when launched from Master Archive Series Shelf/Drawer
+    let resolvedSeriesKey = reqSeriesKey || '';
     let preselectLabel = `#${targetTag?.name || resolvedPrimaryId}`;
     if (reqSeriesKey) {
       const matched = selectExistingSeries(reqSeriesKey);
       if (matched) {
+        resolvedSeriesKey = matched.seriesKey;
         preselectLabel = `${matched.fullSeriesTitle} (EP.${matched.nextEpisodeNo})`;
       } else if (reqSeriesName) {
+        resolvedSeriesKey = buildCanonicalSeriesKeyFromName(reqSeriesName);
         switchToNewSeries(reqSeriesName);
         preselectLabel = `5 อันดับ ${reqSeriesName}`;
       }
     } else if (reqSeriesName) {
+      resolvedSeriesKey = buildCanonicalSeriesKeyFromName(reqSeriesName);
       switchToNewSeries(reqSeriesName);
       preselectLabel = `5 อันดับ ${reqSeriesName}`;
     } else {
+      resolvedSeriesKey = buildCanonicalSeriesKeyFromName(
+        targetTag?.name || resolvedPrimaryId
+      );
       syncDefaultForPrimaryTag(resolvedPrimaryId);
     }
 
@@ -405,6 +422,15 @@ export function useBuilderStep1CategoryAndPreselect({
     }
 
     const filterTagIds = [resolvedPrimaryId, ...nextFacets];
+    const seriesEps = getSeriesOrderedEpisodes(
+      episodes,
+      resolvedSeriesKey,
+      tagMap
+    );
+    const lookbackExcludedIds = buildSeriesLookbackBlocklist(
+      seriesEps,
+      seriesLookbackCount
+    ).blockedFootageIds;
 
     if (customFootageIds && customFootageIds.length > 0) {
       const customPicked = customFootageIds
@@ -416,7 +442,8 @@ export function useBuilderStep1CategoryAndPreselect({
         recipeId,
         filterTagIds,
         false,
-        'AND'
+        'AND',
+        lookbackExcludedIds
       );
 
       const combinedPicked = [...customPicked, ...fallbackPicked].slice(0, 5);
@@ -436,7 +463,8 @@ export function useBuilderStep1CategoryAndPreselect({
       recipeId,
       filterTagIds,
       false,
-      preselectMode
+      preselectMode,
+      lookbackExcludedIds
     );
     setRankings(buildRankingsFromPickedFootage(autoPicked));
     setActiveBuilderStep(2);
@@ -448,6 +476,8 @@ export function useBuilderStep1CategoryAndPreselect({
     builderPreselectRequest,
     tagMap,
     computedFootage,
+    episodes,
+    seriesLookbackCount,
     mainCategoryTagId,
     clearBuilderPreselectRequest,
     resolveTagGroupId,

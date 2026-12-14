@@ -42,7 +42,8 @@ export function extractDefaultRankFields(
       !punchMatch &&
       !rawNotes.startsWith('ซิงค์จากตาราง') &&
       !rawNotes.startsWith('EP:') &&
-      !rawNotes.startsWith('ส่งลิงก์ผ่าน LINE OA')
+      !rawNotes.startsWith('ส่งลิงก์ผ่าน LINE OA') &&
+      !rawNotes.startsWith('บันทึกด่วนจาก')
     ) {
       punchlineNote = rawNotes;
     }
@@ -120,7 +121,8 @@ export function buildFootageCatchphraseUpdate(
       !rankMatch &&
       !raw.startsWith('ซิงค์จากตาราง') &&
       !raw.startsWith('EP:') &&
-      !raw.startsWith('ส่งลิงก์ผ่าน LINE OA')
+      !raw.startsWith('ส่งลิงก์ผ่าน LINE OA') &&
+      !raw.startsWith('บันทึกด่วนจาก')
     ) {
       nextPunchline = raw;
     }

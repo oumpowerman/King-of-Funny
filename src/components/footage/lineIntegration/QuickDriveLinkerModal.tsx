@@ -15,6 +15,10 @@ import {
   saveDriveAutoUploadConfig,
 } from '../../../services/socialDriveAutoUploadService';
 import type { Footage } from '../../../types/footage.types';
+import {
+  buildFootageCatchphraseUpdate,
+  extractDefaultRankFields,
+} from '../../../utils/episodeScriptGenerator';
 import { hasRealDriveLink } from '../../../utils/fileNameGenerator';
 import {
   DEFAULT_DATE_HIERARCHY_FILTER,
@@ -42,7 +46,15 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   onClose,
   onSelectForTraceability,
 }) => {
-  const { computedFootage, updateFootage, settings } = useCMS();
+  const {
+    computedFootage,
+    updateFootage,
+    settings,
+    traceabilityFootageId,
+    selectedEpisodeDetailId,
+    isSourceSplitterModalOpen,
+    previewFootageId,
+  } = useCMS();
   const { driveAccessToken, isGoogleDriveConnected, signInWithGoogle } =
     useAuth();
 
@@ -159,9 +171,16 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       }
       if (!q) return true;
       const liveTitle = getFieldValue(ft.id, 'title', ft.title);
+      const basePunchline =
+        typeof ft.punchlineNote === 'string'
+          ? ft.punchlineNote
+          : extractDefaultRankFields(ft).punchlineNote;
+      const livePunchline =
+        getFieldValue(ft.id, 'punchlineNote', basePunchline) ?? '';
       return (
         ft.id.toLowerCase().includes(q) ||
         liveTitle.toLowerCase().includes(q) ||
+        livePunchline.toLowerCase().includes(q) ||
         (ft.originalUrl || '').toLowerCase().includes(q)
       );
     });
@@ -334,7 +353,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="ค้นหารหัส หรือชื่อคลิป..."
+          placeholder="ค้นหารหัส ชื่อคลิป หรือคำสร้อย..."
           className="w-full pl-8 pr-7 py-1.5 text-xs bg-white/85 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
         />
         {searchQuery && (
@@ -362,10 +381,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     />
   );
 
+  const isStackedModalOpen = Boolean(
+    traceabilityFootageId ||
+      selectedEpisodeDetailId ||
+      isSourceSplitterModalOpen ||
+      previewFootageId
+  );
+
   return (
     <BaseModal
       isOpen={isOpen}
       onClose={handleCloseModal}
+      closeOnEsc={!isStackedModalOpen}
+      closeOnBackdropClick={!isStackedModalOpen}
       title="คิวลิงก์ Google Drive"
       icon={<FolderCheck className="w-4 h-4 text-indigo-600" />}
       headerRight={headerRight}
@@ -427,76 +455,91 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
           )}
         </div>
       ) : (
-        filteredItems.map((ft) => (
-          <QuickDriveLinkerRowCard
-            key={ft.id}
-            footage={ft}
-            liveTitle={getFieldValue(ft.id, 'title', ft.title)}
-            liveDriveUrl={getFieldValue(
-              ft.id,
-              'driveFileUrl',
-              ft.driveFileUrl || ''
-            )}
-            autoUploadConfig={autoUploadConfig}
-            isCopied={copiedId === ft.id}
-            rowSyncStatus={getItemStatus(ft.id)}
-            uploadProgress={itemUploadProgressMap[ft.id]}
-            isBatchActive={
-              batchStatus.isRunning && batchStatus.currentFootageId === ft.id
-            }
-            cardRef={(el) => {
-              if (el) {
-                cardRefsMap.current.set(ft.id, el);
-              } else {
-                cardRefsMap.current.delete(ft.id);
+        filteredItems.map((ft) => {
+          const basePunchline =
+            typeof ft.punchlineNote === 'string'
+              ? ft.punchlineNote
+              : extractDefaultRankFields(ft).punchlineNote;
+
+          return (
+            <QuickDriveLinkerRowCard
+              key={ft.id}
+              footage={ft}
+              liveTitle={getFieldValue(ft.id, 'title', ft.title)}
+              livePunchline={
+                getFieldValue(ft.id, 'punchlineNote', basePunchline) ?? ''
               }
-            }}
-            isDragOver={dragOverFootageId === ft.id}
-            onDragOverCard={(id, e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (dragOverFootageId !== id) {
-                setDragOverFootageId(id);
+              liveDriveUrl={getFieldValue(
+                ft.id,
+                'driveFileUrl',
+                ft.driveFileUrl || ''
+              )}
+              autoUploadConfig={autoUploadConfig}
+              isCopied={copiedId === ft.id}
+              rowSyncStatus={getItemStatus(ft.id)}
+              uploadProgress={itemUploadProgressMap[ft.id]}
+              isBatchActive={
+                batchStatus.isRunning && batchStatus.currentFootageId === ft.id
               }
-            }}
-            onDragLeaveCard={(id, e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (dragOverFootageId === id) {
-                setDragOverFootageId(null);
+              cardRef={(el) => {
+                if (el) {
+                  cardRefsMap.current.set(ft.id, el);
+                } else {
+                  cardRefsMap.current.delete(ft.id);
+                }
+              }}
+              isDragOver={dragOverFootageId === ft.id}
+              onDragOverCard={(id, e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragOverFootageId !== id) {
+                  setDragOverFootageId(id);
+                }
+              }}
+              onDragLeaveCard={(id, e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragOverFootageId === id) {
+                  setDragOverFootageId(null);
+                }
+              }}
+              onDropFileOnCard={handleCardFileDrop}
+              onAutoUploadItem={(item, file) => {
+                void handleSingleItemAutoUpload(item, file);
+              }}
+              onCopyFileName={(id, name) => {
+                void handleCopyFileName(id, name);
+              }}
+              onTitleChange={(id, nextTitle) => {
+                scheduleUpdate(id, { title: nextTitle });
+              }}
+              onPunchlineChange={(id, nextPunchline) => {
+                const synced = buildFootageCatchphraseUpdate(ft, {
+                  punchlineNote: nextPunchline,
+                });
+                scheduleUpdate(id, synced);
+              }}
+              onDriveUrlChange={(id, nextUrl) => {
+                scheduleUpdate(id, { driveFileUrl: nextUrl });
+              }}
+              onDrivePaste={handleDrivePaste}
+              onFlushItem={(id) => {
+                void flushItem(id);
+              }}
+              onRetrySyncItem={(id) => {
+                void retryItem(id);
+              }}
+              onOpenFullEdit={
+                onSelectForTraceability
+                  ? (id) => {
+                      void flushAll();
+                      onSelectForTraceability(id);
+                    }
+                  : undefined
               }
-            }}
-            onDropFileOnCard={handleCardFileDrop}
-            onAutoUploadItem={(item, file) => {
-              void handleSingleItemAutoUpload(item, file);
-            }}
-            onCopyFileName={(id, name) => {
-              void handleCopyFileName(id, name);
-            }}
-            onTitleChange={(id, nextTitle) => {
-              scheduleUpdate(id, { title: nextTitle });
-            }}
-            onDriveUrlChange={(id, nextUrl) => {
-              scheduleUpdate(id, { driveFileUrl: nextUrl });
-            }}
-            onDrivePaste={handleDrivePaste}
-            onFlushItem={(id) => {
-              void flushItem(id);
-            }}
-            onRetrySyncItem={(id) => {
-              void retryItem(id);
-            }}
-            onOpenFullEdit={
-              onSelectForTraceability
-                ? (id) => {
-                    void flushAll();
-                    onClose();
-                    onSelectForTraceability(id);
-                  }
-                : undefined
-            }
-          />
-        ))
+            />
+          );
+        })
       )}
     </BaseModal>
   );

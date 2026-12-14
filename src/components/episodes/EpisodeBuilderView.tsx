@@ -57,6 +57,29 @@ export const EpisodeBuilderView: React.FC = () => {
     activeRecipe,
     applyRecipeForCategory,
 
+    seriesLookbackCount,
+    setSeriesLookbackCount,
+    showLookbackBlockedInPool,
+    setShowLookbackBlockedInPool,
+    hiddenLookbackCount,
+    seriesBlockedEpisodeMap,
+    seriesEpisodesCount,
+    checkedLookbackEpisodesCount,
+
+    isCustomMixOpen,
+    setIsCustomMixOpen,
+    customSlotRules,
+    lockedRanksMap,
+    activeCustomPresetId,
+    savedMixPresets,
+    handleToggleSlotLock,
+    handleUpdateSlotRule,
+    handleApplyRuleToAllSlots,
+    handleApplyCustomSlotMix,
+    handleSaveCustomMixPreset,
+    handleApplySavedMixPreset,
+    handleDeleteSavedMixPreset,
+
     duplicateSubcategories,
     validationReport,
     duplicateConfirmModalOpen,
@@ -299,6 +322,29 @@ export const EpisodeBuilderView: React.FC = () => {
         onDismissRecipeShortfall={() => setRecipeShortfallNotice(null)}
         onSwitchToOrAndRefill={handleSwitchToOrAndRefill}
         onEnableCrossCategoryAndRefill={handleEnableCrossCategoryAndRefill}
+        seriesLookbackCount={seriesLookbackCount}
+        onChangeSeriesLookbackCount={setSeriesLookbackCount}
+        showLookbackBlockedInPool={showLookbackBlockedInPool}
+        onToggleShowLookbackBlockedInPool={() =>
+          setShowLookbackBlockedInPool((prev) => !prev)
+        }
+        hiddenLookbackCount={hiddenLookbackCount}
+        seriesBlockedEpisodeMap={seriesBlockedEpisodeMap}
+        seriesEpisodesCount={seriesEpisodesCount}
+        checkedLookbackEpisodesCount={checkedLookbackEpisodesCount}
+        isCustomMixOpen={isCustomMixOpen}
+        onToggleCustomMixOpen={() => setIsCustomMixOpen((prev) => !prev)}
+        customSlotRules={customSlotRules}
+        lockedRanksMap={lockedRanksMap}
+        activeCustomPresetId={activeCustomPresetId}
+        savedMixPresets={savedMixPresets}
+        onToggleSlotLock={handleToggleSlotLock}
+        onUpdateSlotRule={handleUpdateSlotRule}
+        onApplyRuleToAllSlots={handleApplyRuleToAllSlots}
+        onApplyCustomSlotMix={() => handleApplyCustomSlotMix()}
+        onSaveCustomMixPreset={handleSaveCustomMixPreset}
+        onApplySavedMixPreset={handleApplySavedMixPreset}
+        onDeleteSavedMixPreset={handleDeleteSavedMixPreset}
       />
 
       {/* Step 3: Metadata Form & Save Episode */}

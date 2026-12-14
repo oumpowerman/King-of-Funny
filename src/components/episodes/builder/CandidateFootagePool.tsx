@@ -15,7 +15,11 @@ import {
   AlertTriangle,
   Plus,
   ChevronRight,
+  Eye,
+  EyeOff,
+  ShieldCheck,
 } from 'lucide-react';
+import { SeriesLookbackBlockedInfo } from './seriesLookbackEngine';
 import { CategoryMatrixStat, useCMS } from '../../../context/CMSContext';
 import {
   EpisodeProductionTarget,
@@ -88,6 +92,11 @@ interface CandidateFootagePoolProps {
   onAssignFootageToRank: (rank: RankNumber, footageId: string) => void;
   tagMap: Record<string, CategoryTag>;
   settings: SystemSettings;
+  seriesLookbackCount?: number;
+  hiddenLookbackCount?: number;
+  showLookbackBlockedInPool?: boolean;
+  onToggleShowLookbackBlockedInPool?: () => void;
+  seriesBlockedEpisodeMap?: Record<string, SeriesLookbackBlockedInfo>;
 }
 
 export const CandidateFootagePool: React.FC<CandidateFootagePoolProps> = ({
@@ -134,6 +143,11 @@ export const CandidateFootagePool: React.FC<CandidateFootagePoolProps> = ({
   onAssignFootageToRank,
   tagMap,
   settings,
+  seriesLookbackCount = 5,
+  hiddenLookbackCount = 0,
+  showLookbackBlockedInPool = false,
+  onToggleShowLookbackBlockedInPool,
+  seriesBlockedEpisodeMap = {},
 }) => {
   const { setPreviewFootageId } = useCMS();
 
@@ -359,6 +373,39 @@ export const CandidateFootagePool: React.FC<CandidateFootagePoolProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Series Lookback Guard Inline Bar */}
+        {seriesLookbackCount > 0 &&
+          (hiddenLookbackCount > 0 || showLookbackBlockedInPool) &&
+          onToggleShowLookbackBlockedInPool && (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/75 border border-amber-200/80 text-[11px] text-amber-900">
+              <span className="inline-flex items-center gap-1.5 min-w-0 font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span className="truncate font-mono tabular-nums">
+                  {showLookbackBlockedInPool
+                    ? `กำลังแสดงคลิปใน ${seriesLookbackCount} EP ล่าสุด (${hiddenLookbackCount} คลิป)`
+                    : `ซ่อนคลิปใน ${seriesLookbackCount} EP ล่าสุด ${hiddenLookbackCount} คลิป`}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={onToggleShowLookbackBlockedInPool}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/90 hover:bg-amber-100/80 text-amber-900 border border-amber-200/90 font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {showLookbackBlockedInPool ? (
+                  <>
+                    <EyeOff className="w-3 h-3" />
+                    <span>ซ่อนกลับ</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3 h-3" />
+                    <span>แสดงดู</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
       </div>
 
       {/* Candidate Footage Cards */}
@@ -410,6 +457,7 @@ export const CandidateFootagePool: React.FC<CandidateFootagePoolProps> = ({
         ) : (
           paginatedPickerCandidates.map((ft, idx) => {
             const assignedRank = footageToAssignedRankMap[ft.id];
+            const lookbackBlockedInfo = seriesBlockedEpisodeMap[ft.id];
             const collidingPartnerIds = selectedFootageIds.filter(
               (selId) => selId !== ft.id && (ft.coUsedWithMap[selId] || 0) > 0
             );
@@ -489,6 +537,15 @@ export const CandidateFootagePool: React.FC<CandidateFootagePoolProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {lookbackBlockedInfo && (
+                  <div className="text-[11px] text-amber-800 bg-amber-50/85 border border-amber-200/85 rounded-lg px-2 py-1 flex items-center gap-1.5 font-mono tabular-nums">
+                    <ShieldCheck className="w-3 h-3 text-amber-600 shrink-0" />
+                    <span>
+                      เคยใช้ใน EP.{lookbackBlockedInfo.episodeNo} (อันดับ {lookbackBlockedInfo.rank})
+                    </span>
+                  </div>
+                )}
 
                 {collidingPartnerIds.length > 0 && !assignedRank && (
                   <div className="text-[11px] text-rose-700 bg-rose-50/85 border border-rose-200/85 rounded-lg px-2 py-1 flex items-center gap-1.5">

@@ -70,18 +70,6 @@ export function useFootageTraceability() {
     setTraceabilityFootageId(null);
   }, [flushAll, setTraceabilityFootageId]);
 
-  // Close on Escape key (flush pending edits first)
-  useEffect(() => {
-    if (!baseFootage) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [baseFootage, handleClose]);
-
   const parentSource = useMemo(() => {
     if (!footage?.sourceId) return null;
     return sourceMap[footage.sourceId] || null;

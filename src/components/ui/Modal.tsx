@@ -13,6 +13,7 @@ interface ModalProps {
   bodyClassName?: string;
   headerContent?: React.ReactNode;
   closeOnEsc?: boolean;
+  zIndexClass?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -29,6 +30,7 @@ export const Modal: React.FC<ModalProps> = ({
   bodyClassName = 'p-3 sm:p-4 bg-white/55',
   headerContent,
   closeOnEsc = true,
+  zIndexClass,
   children,
   footer,
 }) => {
@@ -44,6 +46,7 @@ export const Modal: React.FC<ModalProps> = ({
       heightClass={heightClass}
       headerContent={headerContent}
       closeOnEsc={closeOnEsc}
+      zIndexClass={zIndexClass}
       bodyClassName={bodyClassName}
       footer={footer}
     >

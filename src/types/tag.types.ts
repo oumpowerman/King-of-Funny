@@ -1,4 +1,5 @@
 import { SavedDriveFolderPreset } from './driveSync.types';
+import { SavedMixPreset } from './mixPreset.types';
 
 export type TagGroupType = 'THEME' | 'PERSON' | 'ACTION' | 'GENERAL' | string;
 export type CategoryTier = 1 | 2 | 3;
@@ -106,5 +107,6 @@ export interface SystemSettings {
   archiveSeriesCategories?: ArchiveSeriesCategory[];
   seriesToArchiveCategoryMap?: Record<string, string>;
   seriesToTagIdsMap?: Record<string, string[]>;
+  savedMixPresets?: SavedMixPreset[];
 }
 

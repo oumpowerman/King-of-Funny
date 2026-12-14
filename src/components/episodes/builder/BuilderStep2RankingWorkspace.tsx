@@ -14,6 +14,7 @@ import {
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
 import { ComputedFootage } from '../../../types/footage.types';
+import { SavedMixPreset, SlotMixRule } from '../../../types/mixPreset.types';
 import {
   CategoryGroup,
   CategoryTag,
@@ -21,6 +22,7 @@ import {
 } from '../../../types/tag.types';
 import { MixRecipeId } from '../../../utils/collisionDetector';
 import { RankSlotCard } from '../RankSlotCard';
+import { SeriesLookbackBlockedInfo } from './seriesLookbackEngine';
 import {
   BuilderScopeMatchMode,
   LiveCategoryStock,
@@ -102,6 +104,27 @@ interface BuilderStep2RankingWorkspaceProps {
   onDismissRecipeShortfall?: () => void;
   onSwitchToOrAndRefill?: () => void;
   onEnableCrossCategoryAndRefill?: () => void;
+  seriesLookbackCount?: number;
+  onChangeSeriesLookbackCount?: (count: number) => void;
+  showLookbackBlockedInPool?: boolean;
+  onToggleShowLookbackBlockedInPool?: () => void;
+  hiddenLookbackCount?: number;
+  seriesBlockedEpisodeMap?: Record<string, SeriesLookbackBlockedInfo>;
+  seriesEpisodesCount?: number;
+  checkedLookbackEpisodesCount?: number;
+  isCustomMixOpen?: boolean;
+  onToggleCustomMixOpen?: () => void;
+  customSlotRules?: SlotMixRule[];
+  lockedRanksMap?: Partial<Record<RankNumber, boolean>>;
+  activeCustomPresetId?: string | null;
+  savedMixPresets?: SavedMixPreset[];
+  onToggleSlotLock?: (rank: RankNumber) => void;
+  onUpdateSlotRule?: (rank: RankNumber, patch: Partial<SlotMixRule>) => void;
+  onApplyRuleToAllSlots?: (sourceRule: SlotMixRule) => void;
+  onApplyCustomSlotMix?: () => void;
+  onSaveCustomMixPreset?: (name: string) => void;
+  onApplySavedMixPreset?: (preset: SavedMixPreset) => void;
+  onDeleteSavedMixPreset?: (presetId: string) => void;
 }
 
 const SLIDE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -180,6 +203,27 @@ export const BuilderStep2RankingWorkspace: React.FC<
   onDismissRecipeShortfall,
   onSwitchToOrAndRefill,
   onEnableCrossCategoryAndRefill,
+  seriesLookbackCount = 5,
+  onChangeSeriesLookbackCount,
+  showLookbackBlockedInPool = false,
+  onToggleShowLookbackBlockedInPool,
+  hiddenLookbackCount = 0,
+  seriesBlockedEpisodeMap = {},
+  seriesEpisodesCount = 0,
+  checkedLookbackEpisodesCount = 0,
+  isCustomMixOpen = false,
+  onToggleCustomMixOpen,
+  customSlotRules,
+  lockedRanksMap = {},
+  activeCustomPresetId = null,
+  savedMixPresets = [],
+  onToggleSlotLock,
+  onUpdateSlotRule,
+  onApplyRuleToAllSlots,
+  onApplyCustomSlotMix,
+  onSaveCustomMixPreset,
+  onApplySavedMixPreset,
+  onDeleteSavedMixPreset,
 }) => {
   const [workspaceMode, setWorkspaceMode] =
     useState<WorkspaceLayoutMode>('FORMULA_FOCUSED');
@@ -195,6 +239,85 @@ export const BuilderStep2RankingWorkspace: React.FC<
   const selectedFreshCount = selectedObjects.filter(
     (f) => f.cooldownStatus === 'READY_FRESH'
   ).length;
+
+  const sharedRecipeBarProps = {
+    selectedNewCount,
+    selectedFreshCount,
+    activeRecipe,
+    onApplyRecipe,
+    onOpenManualPool: () => setWorkspaceMode('MANUAL_BROWSE'),
+    allowCrossCategory,
+    onDisableCrossCategory,
+    recipeShortfallNotice,
+    onDismissRecipeShortfall,
+    onSwitchToOrAndRefill,
+    onEnableCrossCategoryAndRefill,
+    seriesLookbackCount,
+    onChangeSeriesLookbackCount,
+    seriesEpisodesCount,
+    checkedLookbackEpisodesCount,
+    isCustomMixOpen,
+    onToggleCustomMixOpen,
+    customSlotRules,
+    activeCustomPresetId,
+    savedMixPresets,
+    onToggleSlotLock,
+    onUpdateSlotRule,
+    onApplyRuleToAllSlots,
+    onApplyCustomSlotMix,
+    onSaveCustomMixPreset,
+    onApplySavedMixPreset,
+    onDeleteSavedMixPreset,
+  };
+
+  const sharedCandidatePoolProps = {
+    className: 'w-full',
+    categoryGroups,
+    activeGroup,
+    activeCategoryStat,
+    scopeSummaryLabel,
+    productionTarget,
+    activeSubcategory,
+    currentSubcategories,
+    poolCoTagChips,
+    coTagAllCount,
+    poolCoTagFilterIds,
+    poolCoTagMatchMode,
+    onChangePoolCoTagMatchMode,
+    onTogglePoolCoTag,
+    onClearPoolCoTags,
+    computedFootage,
+    liveCategoryStock,
+    poolTabCounts,
+    allowCrossCategory,
+    onToggleCrossCategory,
+    onEnableCrossCategory,
+    poolFilterGroupId,
+    onChangePoolFilterGroupId,
+    poolQuickFilter,
+    onChangePoolQuickFilter,
+    pickerSearch,
+    onChangePickerSearch,
+    pickerSortBy,
+    onChangePickerSortBy,
+    pickerCandidatesCount,
+    paginatedPickerCandidates,
+    pickerPage,
+    pickerPageSize,
+    onPageChange,
+    onPageSizeChange,
+    rankings,
+    selectedFootageIds,
+    footageToAssignedRankMap,
+    onAssignFootageToRank,
+    tagMap,
+    settings,
+    seriesLookbackCount,
+    hiddenLookbackCount,
+    showLookbackBlockedInPool,
+    onToggleShowLookbackBlockedInPool,
+    seriesBlockedEpisodeMap,
+  };
 
   return (
     <section
@@ -366,20 +489,8 @@ export const BuilderStep2RankingWorkspace: React.FC<
                   {isFormulaFocused ? (
                     <div className="space-y-3 w-full">
                       <BuilderStep2QuickRecipeBar
+                        {...sharedRecipeBarProps}
                         compact
-                        selectedNewCount={selectedNewCount}
-                        selectedFreshCount={selectedFreshCount}
-                        activeRecipe={activeRecipe}
-                        onApplyRecipe={onApplyRecipe}
-                        onOpenManualPool={() => setWorkspaceMode('MANUAL_BROWSE')}
-                        allowCrossCategory={allowCrossCategory}
-                        onDisableCrossCategory={onDisableCrossCategory}
-                        recipeShortfallNotice={recipeShortfallNotice}
-                        onDismissRecipeShortfall={onDismissRecipeShortfall}
-                        onSwitchToOrAndRefill={onSwitchToOrAndRefill}
-                        onEnableCrossCategoryAndRefill={
-                          onEnableCrossCategoryAndRefill
-                        }
                       />
 
                       <div className="space-y-2">
@@ -407,6 +518,12 @@ export const BuilderStep2RankingWorkspace: React.FC<
                             }
                             canMoveUp={index > 0}
                             canMoveDown={index < rankings.length - 1}
+                            isLocked={Boolean(lockedRanksMap[slot.rank])}
+                            onToggleLock={
+                              onToggleSlotLock
+                                ? () => onToggleSlotLock(slot.rank)
+                                : undefined
+                            }
                             onSlotDragStart={(rank) =>
                               onActivatePickerSlot(rank)
                             }
@@ -446,48 +563,8 @@ export const BuilderStep2RankingWorkspace: React.FC<
                       </div>
 
                       <CandidateFootagePool
-                        className="w-full"
+                        {...sharedCandidatePoolProps}
                         isExpanded={false}
-                        categoryGroups={categoryGroups}
-                        activeGroup={activeGroup}
-                        activeCategoryStat={activeCategoryStat}
-                        scopeSummaryLabel={scopeSummaryLabel}
-                        productionTarget={productionTarget}
-                        activeSubcategory={activeSubcategory}
-                        currentSubcategories={currentSubcategories}
-                        poolCoTagChips={poolCoTagChips}
-                        coTagAllCount={coTagAllCount}
-                        poolCoTagFilterIds={poolCoTagFilterIds}
-                        poolCoTagMatchMode={poolCoTagMatchMode}
-                        onChangePoolCoTagMatchMode={onChangePoolCoTagMatchMode}
-                        onTogglePoolCoTag={onTogglePoolCoTag}
-                        onClearPoolCoTags={onClearPoolCoTags}
-                        computedFootage={computedFootage}
-                        liveCategoryStock={liveCategoryStock}
-                        poolTabCounts={poolTabCounts}
-                        allowCrossCategory={allowCrossCategory}
-                        onToggleCrossCategory={onToggleCrossCategory}
-                        onEnableCrossCategory={onEnableCrossCategory}
-                        poolFilterGroupId={poolFilterGroupId}
-                        onChangePoolFilterGroupId={onChangePoolFilterGroupId}
-                        poolQuickFilter={poolQuickFilter}
-                        onChangePoolQuickFilter={onChangePoolQuickFilter}
-                        pickerSearch={pickerSearch}
-                        onChangePickerSearch={onChangePickerSearch}
-                        pickerSortBy={pickerSortBy}
-                        onChangePickerSortBy={onChangePickerSortBy}
-                        pickerCandidatesCount={pickerCandidatesCount}
-                        paginatedPickerCandidates={paginatedPickerCandidates}
-                        pickerPage={pickerPage}
-                        pickerPageSize={pickerPageSize}
-                        onPageChange={onPageChange}
-                        onPageSizeChange={onPageSizeChange}
-                        rankings={rankings}
-                        selectedFootageIds={selectedFootageIds}
-                        footageToAssignedRankMap={footageToAssignedRankMap}
-                        onAssignFootageToRank={onAssignFootageToRank}
-                        tagMap={tagMap}
-                        settings={settings}
                       />
                     </div>
                   )}
@@ -516,22 +593,8 @@ export const BuilderStep2RankingWorkspace: React.FC<
                           className="space-y-3 w-full"
                         >
                           <BuilderStep2QuickRecipeBar
-                            selectedNewCount={selectedNewCount}
-                            selectedFreshCount={selectedFreshCount}
-                            activeRecipe={activeRecipe}
-                            onApplyRecipe={onApplyRecipe}
+                            {...sharedRecipeBarProps}
                             showManualPoolButton
-                            onOpenManualPool={() =>
-                              setWorkspaceMode('MANUAL_BROWSE')
-                            }
-                            allowCrossCategory={allowCrossCategory}
-                            onDisableCrossCategory={onDisableCrossCategory}
-                            recipeShortfallNotice={recipeShortfallNotice}
-                            onDismissRecipeShortfall={onDismissRecipeShortfall}
-                            onSwitchToOrAndRefill={onSwitchToOrAndRefill}
-                            onEnableCrossCategoryAndRefill={
-                              onEnableCrossCategoryAndRefill
-                            }
                           />
 
                           <div className="space-y-2.5">
@@ -566,6 +629,12 @@ export const BuilderStep2RankingWorkspace: React.FC<
                                 }
                                 canMoveUp={index > 0}
                                 canMoveDown={index < rankings.length - 1}
+                                isLocked={Boolean(lockedRanksMap[slot.rank])}
+                                onToggleLock={
+                                  onToggleSlotLock
+                                    ? () => onToggleSlotLock(slot.rank)
+                                    : undefined
+                                }
                                 onSlotDragStart={(rank) =>
                                   onActivatePickerSlot(rank)
                                 }
@@ -673,57 +742,11 @@ export const BuilderStep2RankingWorkspace: React.FC<
                           className="w-full"
                         >
                           <CandidateFootagePool
-                            className="w-full"
+                            {...sharedCandidatePoolProps}
                             isExpanded={true}
                             onCollapseToStrip={() =>
                               setWorkspaceMode('FORMULA_FOCUSED')
                             }
-                            categoryGroups={categoryGroups}
-                            activeGroup={activeGroup}
-                            activeCategoryStat={activeCategoryStat}
-                            scopeSummaryLabel={scopeSummaryLabel}
-                            productionTarget={productionTarget}
-                            activeSubcategory={activeSubcategory}
-                            currentSubcategories={currentSubcategories}
-                            poolCoTagChips={poolCoTagChips}
-                            coTagAllCount={coTagAllCount}
-                            poolCoTagFilterIds={poolCoTagFilterIds}
-                            poolCoTagMatchMode={poolCoTagMatchMode}
-                            onChangePoolCoTagMatchMode={
-                              onChangePoolCoTagMatchMode
-                            }
-                            onTogglePoolCoTag={onTogglePoolCoTag}
-                            onClearPoolCoTags={onClearPoolCoTags}
-                            computedFootage={computedFootage}
-                            liveCategoryStock={liveCategoryStock}
-                            poolTabCounts={poolTabCounts}
-                            allowCrossCategory={allowCrossCategory}
-                            onToggleCrossCategory={onToggleCrossCategory}
-                            onEnableCrossCategory={onEnableCrossCategory}
-                            poolFilterGroupId={poolFilterGroupId}
-                            onChangePoolFilterGroupId={
-                              onChangePoolFilterGroupId
-                            }
-                            poolQuickFilter={poolQuickFilter}
-                            onChangePoolQuickFilter={onChangePoolQuickFilter}
-                            pickerSearch={pickerSearch}
-                            onChangePickerSearch={onChangePickerSearch}
-                            pickerSortBy={pickerSortBy}
-                            onChangePickerSortBy={onChangePickerSortBy}
-                            pickerCandidatesCount={pickerCandidatesCount}
-                            paginatedPickerCandidates={
-                              paginatedPickerCandidates
-                            }
-                            pickerPage={pickerPage}
-                            pickerPageSize={pickerPageSize}
-                            onPageChange={onPageChange}
-                            onPageSizeChange={onPageSizeChange}
-                            rankings={rankings}
-                            selectedFootageIds={selectedFootageIds}
-                            footageToAssignedRankMap={footageToAssignedRankMap}
-                            onAssignFootageToRank={onAssignFootageToRank}
-                            tagMap={tagMap}
-                            settings={settings}
                           />
                         </motion.div>
                       )}

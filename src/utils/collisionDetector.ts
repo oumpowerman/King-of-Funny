@@ -224,10 +224,12 @@ export function analyzeEpisodeCollisions(
     .map((slot) => ({
       rank: slot.rank,
       footage: computedFootageMap[slot.footageId],
+      isCallbackSlot: Boolean(slot.isCallbackSlot),
     }))
     .filter((item) => Boolean(item.footage));
 
   for (const item of filledSlots) {
+    if (item.isCallbackSlot) continue;
     if (item.footage.cooldownStatus === 'RECENT_COOLDOWN') {
       cooldownViolations.push({
         footage: item.footage,
@@ -245,12 +247,13 @@ export function analyzeEpisodeCollisions(
     }
   }
 
-  // Pairwise historical collision check
+  // Pairwise historical collision check (exempt intentional callback slots)
   for (let i = 0; i < filledSlots.length; i++) {
     for (let j = i + 1; j < filledSlots.length; j++) {
       const slotA = filledSlots[i];
       const slotB = filledSlots[j];
 
+      if (slotA.isCallbackSlot || slotB.isCallbackSlot) continue;
       if (slotA.footage.id === slotB.footage.id) continue;
 
       const sharedEpisodes = episodes
@@ -357,9 +360,17 @@ export function generateSmartMixByRecipe(
   recipeId: MixRecipeId,
   preferredTagIds: string[],
   allowCrossCategoryFallback = false,
-  tagMatchMode: 'AND' | 'OR' = 'OR'
+  tagMatchMode: 'AND' | 'OR' = 'OR',
+  excludedFootageIds?: Set<string>
 ): ComputedFootage[] {
   const cleanTagIds = preferredTagIds.filter(Boolean);
+  const isBlocked = (ft: ComputedFootage) =>
+    Boolean(excludedFootageIds && excludedFootageIds.has(ft.id));
+
+  const eligibleFootage = excludedFootageIds?.size
+    ? allFootage.filter((ft) => !isBlocked(ft))
+    : allFootage;
+
   const matchesTags = (ft: ComputedFootage) => {
     if (cleanTagIds.length === 0) return true;
     if (tagMatchMode === 'AND') {
@@ -368,26 +379,31 @@ export function generateSmartMixByRecipe(
     return cleanTagIds.some((tid) => ft.tags.includes(tid));
   };
 
-  const tagMatchedNew = allFootage.filter(
+  const tagMatchedNew = eligibleFootage.filter(
     (ft) => ft.cooldownStatus === 'NEW_UNTOUCHED' && matchesTags(ft)
   );
-  const allNew = allFootage.filter((ft) => ft.cooldownStatus === 'NEW_UNTOUCHED');
+  const allNew = eligibleFootage.filter(
+    (ft) => ft.cooldownStatus === 'NEW_UNTOUCHED'
+  );
 
-  const tagMatchedFresh = allFootage.filter(
+  const tagMatchedFresh = eligibleFootage.filter(
     (ft) => ft.cooldownStatus === 'READY_FRESH' && matchesTags(ft)
   );
-  const allFresh = allFootage.filter((ft) => ft.cooldownStatus === 'READY_FRESH');
+  const allFresh = eligibleFootage.filter(
+    (ft) => ft.cooldownStatus === 'READY_FRESH'
+  );
 
   const tagMatchedUsable = [...tagMatchedNew, ...tagMatchedFresh];
 
-  const tagMatchedRetro60 = allFootage.filter(
+  const tagMatchedRetro60 = eligibleFootage.filter(
     (ft) =>
       ft.cooldownStatus === 'READY_FRESH' &&
       (ft.daysSinceLastUsed ?? 0) >= 60 &&
       matchesTags(ft)
   );
-  const allRetro60 = allFootage.filter(
-    (ft) => ft.cooldownStatus === 'READY_FRESH' && (ft.daysSinceLastUsed ?? 0) >= 60
+  const allRetro60 = eligibleFootage.filter(
+    (ft) =>
+      ft.cooldownStatus === 'READY_FRESH' && (ft.daysSinceLastUsed ?? 0) >= 60
   );
 
   let selected: ComputedFootage[] = [];
@@ -452,7 +468,9 @@ export function generateSmartMixByRecipe(
 
   // Only fall back across categories if explicitly allowed or preferredTagIds is empty
   if (selected.length < 5 && (allowCrossCategoryFallback || preferredTagIds.length === 0)) {
-    const fallbackPool = allFootage.filter((ft) => ft.cooldownStatus !== 'RECENT_COOLDOWN');
+    const fallbackPool = eligibleFootage.filter(
+      (ft) => ft.cooldownStatus !== 'RECENT_COOLDOWN'
+    );
     const extra = pickNonCollidingFromPool(fallbackPool, 5 - selected.length, selected);
     selected = [...selected, ...extra];
   }

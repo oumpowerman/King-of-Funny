@@ -210,6 +210,7 @@ export const SourceSplitterModal: React.FC = () => {
     <Modal
       isOpen={isSourceSplitterModalOpen}
       onClose={handleClose}
+      zIndexClass="z-[52]"
       title={activeSourceForSplitting ? `หั่นช็อตเพิ่ม: ${currentSourceId}` : 'หั่นคลิปยาว'}
       subtitle={
         activeSourceForSplitting

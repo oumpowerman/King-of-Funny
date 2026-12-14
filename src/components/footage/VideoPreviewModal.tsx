@@ -76,6 +76,7 @@ export const VideoPreviewModal: React.FC = () => {
     <Modal
       isOpen={Boolean(previewFootageId)}
       onClose={() => setPreviewFootageId(null)}
+      zIndexClass="z-[56]"
       title={`${previewTarget.id} • ${previewTarget.title}`}
       subtitle={
         footage

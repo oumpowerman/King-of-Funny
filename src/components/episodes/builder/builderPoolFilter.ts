@@ -45,6 +45,8 @@ interface ComputeBuilderPoolPipelineParams {
   activeScopeTagIds: string[];
   tagMap: Record<string, CategoryTag>;
   resolveTagGroupId: (tag: CategoryTag | undefined | null) => string;
+  seriesLookbackBlockedIds?: Set<string>;
+  showLookbackBlockedInPool?: boolean;
 }
 
 export interface BuilderPoolPipelineResult {
@@ -52,6 +54,7 @@ export interface BuilderPoolPipelineResult {
   poolTabCounts: PoolTabCounts;
   poolCoTagChips: PoolCoTagChip[];
   coTagAllCount: number;
+  hiddenLookbackCount: number;
 }
 
 function matchesQuickFilter(
@@ -88,6 +91,8 @@ export function computeBuilderPoolPipeline({
   activeScopeTagIds,
   tagMap,
   resolveTagGroupId,
+  seriesLookbackBlockedIds,
+  showLookbackBlockedInPool = false,
 }: ComputeBuilderPoolPipelineParams): BuilderPoolPipelineResult {
   const selectedSet = new Set(selectedFootageIds);
   const activeScopeTagSet = new Set(activeScopeTagIds);
@@ -106,6 +111,20 @@ export function computeBuilderPoolPipeline({
         return t && resolveTagGroupId(t) === poolFilterGroupId;
       })
     );
+  }
+
+  let hiddenLookbackCount = 0;
+  if (seriesLookbackBlockedIds && seriesLookbackBlockedIds.size > 0) {
+    for (const ft of scopeBasePool) {
+      if (seriesLookbackBlockedIds.has(ft.id)) {
+        hiddenLookbackCount += 1;
+      }
+    }
+    if (!showLookbackBlockedInPool) {
+      scopeBasePool = scopeBasePool.filter(
+        (ft) => !seriesLookbackBlockedIds.has(ft.id)
+      );
+    }
   }
 
   // 2. Apply Search Query before co-tag & tab counts so all counters stay 100% consistent
@@ -254,5 +273,6 @@ export function computeBuilderPoolPipeline({
     poolTabCounts,
     poolCoTagChips,
     coTagAllCount,
+    hiddenLookbackCount,
   };
 }

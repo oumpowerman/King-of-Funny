@@ -14,6 +14,8 @@ export interface EpisodeRankingSlot {
   isCustomOverride?: boolean; // true = ล็อกคำสร้อย/ชื่อฟุตเฉพาะ EP นี้, false/undefined = ดึงแบบ Realtime จากตัวฟุตเทจหลัก
   mascotScript: string; // บทพูดมาสคอตของอันดับนั้น
   snapshotNote?: string; // บันทึกสถานะฟุตตอนนำมาผสม หรือสรุปชื่ออันดับ/คำสร้อย
+  isCallbackSlot?: boolean; // true = ตั้งใจดึงจากประวัติซีรีส์ (ข้ามกฎกันซ้ำ/คำเตือนวันพักเฉพาะช่องนี้)
+  callbackSourceLabel?: string; // เช่น "EP.12 · อันดับ 1"
 }
 
 export interface MasterVideoInfo {

@@ -8,6 +8,7 @@ import {
   FileVideo,
   FolderCheck,
   Loader2,
+  Quote,
   SlidersHorizontal,
 } from 'lucide-react';
 import { CloudSyncItemStatus } from '../../../hooks/useDebouncedCloudSync';
@@ -30,6 +31,7 @@ import { RowUploadStageTracker } from './RowUploadStageTracker';
 interface QuickDriveLinkerRowCardProps {
   footage: Footage;
   liveTitle: string;
+  livePunchline: string;
   liveDriveUrl: string;
   autoUploadConfig: DriveAutoUploadConfig;
   isCopied: boolean;
@@ -44,6 +46,7 @@ interface QuickDriveLinkerRowCardProps {
   onAutoUploadItem: (footage: Footage, localFile?: File) => void;
   onCopyFileName: (footageId: string, fileName: string) => void;
   onTitleChange: (footageId: string, nextTitle: string) => void;
+  onPunchlineChange: (footageId: string, nextPunchline: string) => void;
   onDriveUrlChange: (footageId: string, nextUrl: string) => void;
   onDrivePaste: (footageId: string, e: React.ClipboardEvent<HTMLInputElement>) => void;
   onFlushItem: (footageId: string) => void;
@@ -54,6 +57,7 @@ interface QuickDriveLinkerRowCardProps {
 export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = ({
   footage,
   liveTitle,
+  livePunchline,
   liveDriveUrl,
   autoUploadConfig,
   isCopied,
@@ -68,6 +72,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
   onAutoUploadItem,
   onCopyFileName,
   onTitleChange,
+  onPunchlineChange,
   onDriveUrlChange,
   onDrivePaste,
   onFlushItem,
@@ -264,20 +269,38 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
         </div>
       </div>
 
-      {/* Row 2: Inline Title + Google Drive URL Input */}
+      {/* Row 2: 3-Column Single Row — Title (3) | Punchline (4) | Google Drive URL (5) */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-        <div className="md:col-span-5 min-w-0">
+        <div className="md:col-span-3 min-w-0">
           <input
             type="text"
             value={liveTitle}
             onChange={(e) => onTitleChange(footage.id, e.target.value)}
             onBlur={() => onFlushItem(footage.id)}
-            placeholder="ชื่อช็อตฟุตเทจ..."
+            placeholder="ชื่อคลิป..."
+            aria-label="ชื่อคลิป"
             className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
           />
         </div>
 
-        <div className="md:col-span-7 relative min-w-0">
+        <div className="md:col-span-4 relative min-w-0">
+          <Quote
+            className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+              livePunchline.trim() ? 'text-indigo-500' : 'text-slate-400'
+            }`}
+          />
+          <input
+            type="text"
+            value={livePunchline}
+            onChange={(e) => onPunchlineChange(footage.id, e.target.value)}
+            onBlur={() => onFlushItem(footage.id)}
+            placeholder="คำสร้อย..."
+            aria-label="คำสร้อยประจำคลิป"
+            className="w-full pl-8 pr-2.5 py-1.5 text-xs font-medium bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
+          />
+        </div>
+
+        <div className="md:col-span-5 relative min-w-0">
           <FolderCheck
             className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
               isDriveReady ? 'text-emerald-600' : 'text-indigo-400'
@@ -290,6 +313,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             onPaste={(e) => onDrivePaste(footage.id, e)}
             onBlur={() => onFlushItem(footage.id)}
             placeholder="วางลิงก์ Drive หรือลากไฟล์ .MP4 วางที่นี่..."
+            aria-label="ลิงก์ Google Drive"
             className={`w-full pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
               isDriveReady
                 ? 'bg-white border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'
