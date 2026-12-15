@@ -54,6 +54,24 @@ export const EpisodeCompletenessBadge: React.FC<
   const validation = validateEpisodeStandard(episode);
   const driveUrl = episode.masterVideoInfo?.masterDriveUrl?.trim();
 
+  const driveLinkButton =
+    completeness.hasRealMasterDrive && driveUrl ? (
+      <a
+        href={driveUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        title="เปิดไฟล์คลิปเต็มใน Google Drive"
+        aria-label="เปิดไฟล์คลิปเต็มใน Google Drive"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-indigo-100/90 bg-white/90 hover:bg-indigo-50/80 hover:border-indigo-200 transition-colors shadow-2xs"
+      >
+        <GoogleDriveIcon className="w-3 h-3 shrink-0" />
+        {!compact && (
+          <ExternalLink className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
+        )}
+      </a>
+    ) : null;
+
   if (completeness.isComplete) {
     return (
       <div className="inline-flex items-center gap-1.5 shrink-0">
@@ -64,22 +82,7 @@ export const EpisodeCompletenessBadge: React.FC<
           <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
           <span>พร้อม</span>
         </span>
-        {driveUrl && (
-          <a
-            href={driveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            title="เปิดไฟล์ใน Google Drive"
-            aria-label="เปิดไฟล์ใน Google Drive"
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-indigo-100/90 bg-white/90 hover:bg-indigo-50/80 hover:border-indigo-200 transition-colors shadow-2xs"
-          >
-            <GoogleDriveIcon className="w-3 h-3 shrink-0" />
-            {!compact && (
-              <ExternalLink className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
-            )}
-          </a>
-        )}
+        {driveLinkButton}
       </div>
     );
   }
@@ -89,22 +92,6 @@ export const EpisodeCompletenessBadge: React.FC<
       title={completeness.detailText}
       className="inline-flex flex-wrap items-center gap-1 shrink-0"
     >
-      {!completeness.hasRealMasterDrive && (
-        <span
-          title={
-            completeness.isPlaceholderDrive
-              ? 'ลิงก์ Google Drive จำลอง (รอวางลิงก์จริง)'
-              : 'ยังไม่มีลิงก์ Google Drive'
-          }
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-200/90 bg-amber-50/85 text-amber-800 text-[11px] font-semibold whitespace-nowrap"
-        >
-          <GoogleDriveIcon muted className="w-3 h-3 shrink-0" />
-          <span className="line-through decoration-amber-700/75 decoration-[1.5px]">
-            Google Drive
-          </span>
-        </span>
-      )}
-
       {validation.hasIncompleteSlots && (
         <span
           title={`ฟุตเทจยังไม่ครบ 5 อันดับ (${validation.filledSlotCount}/5)`}
@@ -130,6 +117,8 @@ export const EpisodeCompletenessBadge: React.FC<
           </span>
         </span>
       )}
+
+      {driveLinkButton}
     </div>
   );
 };

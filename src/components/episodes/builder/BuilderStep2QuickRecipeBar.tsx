@@ -5,7 +5,6 @@ import {
   Flame,
   Gem,
   Globe,
-  PanelRightOpen,
   ShieldCheck,
   Shuffle,
   SlidersHorizontal,
@@ -60,11 +59,12 @@ const LOOKBACK_GUARD_OPTIONS = [
 
 interface BuilderStep2QuickRecipeBarProps {
   compact?: boolean;
+  selectedTotalCount?: number;
   selectedNewCount: number;
   selectedFreshCount: number;
   activeRecipe: MixRecipeId;
+  appliedRecipeHighlight?: MixRecipeId | null;
   onApplyRecipe?: (recipe: MixRecipeId) => void;
-  showManualPoolButton?: boolean;
   onOpenManualPool: () => void;
   allowCrossCategory: boolean;
   onDisableCrossCategory?: () => void;
@@ -94,11 +94,12 @@ export const BuilderStep2QuickRecipeBar: React.FC<
   BuilderStep2QuickRecipeBarProps
 > = ({
   compact = false,
+  selectedTotalCount = 0,
   selectedNewCount,
   selectedFreshCount,
   activeRecipe,
+  appliedRecipeHighlight = null,
   onApplyRecipe,
-  showManualPoolButton = false,
   onOpenManualPool,
   allowCrossCategory,
   onDisableCrossCategory,
@@ -149,7 +150,15 @@ export const BuilderStep2QuickRecipeBar: React.FC<
                   ? 'bg-emerald-50/85 border-emerald-200/90 text-emerald-800'
                   : 'bg-slate-50/85 border-slate-200/90 text-slate-500'
               }`}
-              title="กันไม่ให้นำฟุตจาก EP ก่อนหน้าในซีรีส์นี้กลับมาใช้ซ้ำ"
+              title={
+                seriesLookbackCount > 0
+                  ? `กันไม่ให้นำฟุตจาก EP ก่อนหน้าในซีรีส์นี้กลับมาใช้ซ้ำ${
+                      seriesEpisodesCount > 0
+                        ? ` (ตรวจย้อนหลัง ${checkedLookbackEpisodesCount} จาก ${seriesEpisodesCount} EP)`
+                        : ''
+                    }`
+                  : 'ปิดการกันซ้ำย้อนหลังในซีรีส์'
+              }
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <select
@@ -166,22 +175,25 @@ export const BuilderStep2QuickRecipeBar: React.FC<
                   </option>
                 ))}
               </select>
-              {seriesLookbackCount > 0 && seriesEpisodesCount > 0 && (
-                <span className="text-[10px] font-mono tabular-nums opacity-75">
-                  ({checkedLookbackEpisodesCount}/{seriesEpisodesCount})
-                </span>
-              )}
             </div>
           )}
 
-          {/* New/Fresh Counter */}
+          {/* Live Selected & Mix Ratio Counter */}
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/80 border border-indigo-100/90 text-[11px] font-mono tabular-nums whitespace-nowrap">
-            <span className="text-sky-700 font-bold">
-              ใหม่ {selectedNewCount}/5
+            <span className="text-slate-700 font-bold">
+              เลือก {selectedTotalCount}/5
             </span>
-            <span className="text-slate-300">·</span>
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-sky-700 font-bold">
+              ใหม่ {selectedNewCount}
+            </span>
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
             <span className="text-emerald-700 font-bold">
-              สด {selectedFreshCount}/5
+              สด {selectedFreshCount}
             </span>
           </div>
 
@@ -202,19 +214,6 @@ export const BuilderStep2QuickRecipeBar: React.FC<
               <span>ปรุงสูตรเอง</span>
             </motion.button>
           )}
-
-          {showManualPoolButton && (
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={onOpenManualPool}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50/90 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200/90 text-xs font-bold cursor-pointer whitespace-nowrap"
-            >
-              <PanelRightOpen className="w-3.5 h-3.5" />
-              <span>เปิดคลังเลือกเอง «</span>
-            </motion.button>
-          )}
         </div>
       </div>
 
@@ -226,7 +225,12 @@ export const BuilderStep2QuickRecipeBar: React.FC<
       >
         {QUICK_MIX_RECIPES.map((rec) => {
           const Icon = rec.icon;
-          const isRecActive = !activeCustomPresetId && activeRecipe === rec.id;
+          const highlightedRecipe = appliedRecipeHighlight ?? activeRecipe;
+          const isRecActive =
+            selectedTotalCount > 0 &&
+            !activeCustomPresetId &&
+            highlightedRecipe === rec.id &&
+            appliedRecipeHighlight !== null;
           return (
             <motion.button
               key={rec.id}

@@ -42,6 +42,8 @@ import {
 } from './utils/platformDetector';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider } from './context/AuthContext';
+import { EpisodeZipExportProvider } from './context/EpisodeZipExportContext';
+import { EpisodeZipFloatingProgress } from './components/episodes/archive/components/EpisodeZipFloatingProgress';
 
 const MainWorkspace: React.FC = () => {
   const {
@@ -182,6 +184,9 @@ const MainWorkspace: React.FC = () => {
 
       {/* Floating Batch Categorize Action Bar */}
       <BatchCategorizeFloatingBar />
+
+      {/* Floating Episode ZIP Export Progress Toast */}
+      <EpisodeZipFloatingProgress />
     </div>
   );
 };
@@ -191,7 +196,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <AuthProvider>
         <CMSProvider>
-          <MainWorkspace />
+          <EpisodeZipExportProvider>
+            <MainWorkspace />
+          </EpisodeZipExportProvider>
         </CMSProvider>
       </AuthProvider>
     </MotionConfig>

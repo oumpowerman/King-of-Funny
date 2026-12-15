@@ -62,8 +62,8 @@ export const IOSShortcutGuideDrawer: React.FC<IOSShortcutGuideDrawerProps> = ({
       ref={containerRef}
       className={`rounded-2xl border transition-colors ${
         isExpanded
-          ? 'bg-indigo-50/60 border-indigo-200/90'
-          : 'bg-stone-50/90 hover:bg-indigo-50/40 border-stone-200/80'
+          ? 'bg-gradient-to-br from-sky-50/75 via-indigo-50/65 to-pink-50/60 border-indigo-200/90'
+          : 'bg-gradient-to-r from-sky-50/45 via-white/85 to-pink-50/45 hover:from-sky-50/75 hover:to-pink-50/75 border-indigo-100/90'
       }`}
     >
       {/* Collapsible Trigger Header */}
@@ -72,25 +72,25 @@ export const IOSShortcutGuideDrawer: React.FC<IOSShortcutGuideDrawerProps> = ({
         onClick={handleToggleExpand}
         aria-expanded={isExpanded}
         className={`w-full flex items-center justify-between gap-2.5 text-left cursor-pointer ${
-          compact ? 'px-3 py-2' : 'px-3.5 py-2.5'
+          compact ? 'px-3 py-2.5' : 'px-3.5 py-2.5'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-sky-400 via-indigo-500 to-violet-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
             <Smartphone className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
+            <div className="text-xs font-bold text-slate-800 truncate flex items-center gap-1.5">
               <span>วิธีตั้งปุ่มแชร์ด่วนบน iPhone / iPad (iOS Shortcuts)</span>
-              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200/80">
-                <Sparkles className="w-2.5 h-2.5" />
+              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold bg-pink-50/90 text-pink-700 border border-pink-200/70">
+                <Sparkles className="w-2.5 h-2.5 text-pink-500" />
                 ตั้งครั้งเดียว
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-indigo-700 shrink-0">
+        <div className="flex items-center gap-1 text-[11px] font-semibold text-indigo-600 shrink-0">
           <span>{isExpanded ? 'ซ่อนวิธีทำ' : 'ดูวิธีทำ'}</span>
           <motion.span
             animate={{ rotate: isExpanded ? 180 : 0 }}

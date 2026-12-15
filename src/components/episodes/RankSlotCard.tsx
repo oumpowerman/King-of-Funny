@@ -262,9 +262,9 @@ export const RankSlotCard: React.FC<RankSlotCardProps> = ({
           ) : (
             <div className="flex-1 py-0.5 sm:py-1 min-w-0">
               <div className="text-xs sm:text-sm font-bold text-slate-600 truncate">
-                <span className="sm:hidden">ว่าง · กดเลือกคลิป</span>
+                <span className="sm:hidden">ว่าง · แตะเพื่อเลือกคลิป</span>
                 <span className="hidden sm:inline">
-                  ว่าง · ลากมาวางหรือกด [{slot.rank}] จากคลัง
+                  ว่าง · คลิกเปิดคลังเพื่อเลือกคลิป หรือลากมาวาง
                 </span>
               </div>
               {slot.rank === 1 && (
@@ -277,96 +277,96 @@ export const RankSlotCard: React.FC<RankSlotCardProps> = ({
           )}
         </div>
 
-        {/* Right Compact Controls */}
-        <div
-          className="flex items-center gap-1 shrink-0"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            disabled={!canMoveUp}
-            onClick={() => onMoveRank('UP')}
-            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-indigo-50/80 rounded-lg disabled:opacity-30 cursor-pointer"
-            title="เลื่อนขึ้น"
-            aria-label="เลื่อนขึ้น"
+        {/* Right Compact Controls (shown only when slot has a clip) */}
+        {footage && (
+          <div
+            className="flex items-center gap-1 shrink-0"
+            onClick={(e) => e.stopPropagation()}
           >
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={!canMoveDown}
-            onClick={() => onMoveRank('DOWN')}
-            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-indigo-50/80 rounded-lg disabled:opacity-30 cursor-pointer"
-            title="เลื่อนลง"
-            aria-label="เลื่อนลง"
-          >
-            <ArrowDown className="w-3.5 h-3.5" />
-          </button>
-
-          {onToggleLock && (
             <button
               type="button"
-              onClick={onToggleLock}
-              className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
-                isLocked
-                  ? 'bg-amber-500 text-white shadow-2xs'
-                  : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50/80'
-              }`}
-              title={
-                isLocked
-                  ? 'ปลดล็อกอันดับนี้'
-                  : 'ล็อกคลิปในอันดับนี้ไว้ไม่ให้เปลี่ยนตอนสุ่มสูตรใหม่'
-              }
-              aria-label={
-                isLocked ? `ปลดล็อกอันดับ ${slot.rank}` : `ล็อกอันดับ ${slot.rank}`
-              }
+              disabled={!canMoveUp}
+              onClick={() => onMoveRank('UP')}
+              className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-indigo-50/80 rounded-lg disabled:opacity-30 cursor-pointer"
+              title="เลื่อนขึ้น"
+              aria-label="เลื่อนขึ้น"
             >
-              {isLocked ? (
-                <Lock className="w-3.5 h-3.5" />
-              ) : (
-                <Unlock className="w-3.5 h-3.5" />
-              )}
+              <ArrowUp className="w-3.5 h-3.5" />
             </button>
-          )}
+            <button
+              type="button"
+              disabled={!canMoveDown}
+              onClick={() => onMoveRank('DOWN')}
+              className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-indigo-50/80 rounded-lg disabled:opacity-30 cursor-pointer"
+              title="เลื่อนลง"
+              aria-label="เลื่อนลง"
+            >
+              <ArrowDown className="w-3.5 h-3.5" />
+            </button>
 
-          {footage && (
-            <>
+            {onToggleLock && (
               <button
                 type="button"
-                onClick={() => setIsScriptExpanded((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer ${
-                  isScriptExpanded || slot.mascotScript
-                    ? 'bg-violet-50/90 text-violet-700 border-violet-200/90'
-                    : 'bg-white/85 text-slate-600 border-indigo-100/90 hover:text-indigo-700 hover:border-indigo-200'
+                onClick={onToggleLock}
+                className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                  isLocked
+                    ? 'bg-amber-500 text-white shadow-2xs'
+                    : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50/80'
                 }`}
-                title="บทพากย์มาสคอต"
+                title={
+                  isLocked
+                    ? 'ปลดล็อกอันดับนี้'
+                    : 'ล็อกคลิปในอันดับนี้ไว้ไม่ให้เปลี่ยนตอนสุ่มสูตรใหม่'
+                }
+                aria-label={
+                  isLocked
+                    ? `ปลดล็อกอันดับ ${slot.rank}`
+                    : `ล็อกอันดับ ${slot.rank}`
+                }
               >
-                <Mic className="w-3 h-3" />
-                <span>บทพากย์</span>
+                {isLocked ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Unlock className="w-3.5 h-3.5" />
+                )}
               </button>
+            )}
 
-              <button
-                type="button"
-                onClick={() => setTraceabilityFootageId(footage.id)}
-                className="p-1.5 text-slate-400 hover:text-indigo-700 hover:bg-indigo-50/80 rounded-lg cursor-pointer"
-                title="แก้ไขข้อมูลฟุตเทจหลัก"
-                aria-label="แก้ไขข้อมูลฟุตเทจหลัก"
-              >
-                <History className="w-3.5 h-3.5" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setIsScriptExpanded((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer ${
+                isScriptExpanded || slot.mascotScript
+                  ? 'bg-violet-50/90 text-violet-700 border-violet-200/90'
+                  : 'bg-white/85 text-slate-600 border-indigo-100/90 hover:text-indigo-700 hover:border-indigo-200'
+              }`}
+              title="บทพากย์มาสคอต"
+            >
+              <Mic className="w-3 h-3" />
+              <span>บทพากย์</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={onClearSlot}
-                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50/90 rounded-lg cursor-pointer"
-                title="นำคลิปออก"
-                aria-label="นำคลิปออก"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setTraceabilityFootageId(footage.id)}
+              className="p-1.5 text-slate-400 hover:text-indigo-700 hover:bg-indigo-50/80 rounded-lg cursor-pointer"
+              title="แก้ไขข้อมูลฟุตเทจหลัก"
+              aria-label="แก้ไขข้อมูลฟุตเทจหลัก"
+            >
+              <History className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onClearSlot}
+              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50/90 rounded-lg cursor-pointer"
+              title="นำคลิปออก"
+              aria-label="นำคลิปออก"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Compact Editable Fields (ชื่อฟุต & คำสร้อย) + Mini Sync Switch */}

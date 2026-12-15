@@ -55,6 +55,7 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
 
   // Core Form Fields
   const [title, setTitle] = useState('');
+  const [punchlineNote, setPunchlineNote] = useState('');
   const [driveFileUrl, setDriveFileUrl] = useState('');
   const [originalUrl, setOriginalUrl] = useState('');
 
@@ -140,6 +141,7 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
 
   const handleReset = () => {
     setTitle('');
+    setPunchlineNote('');
     setDriveFileUrl('');
     setOriginalUrl('');
     setDurationSec(25);
@@ -173,6 +175,7 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
       originalUrl: originalUrl.trim(),
       tags: normalizeFootageTags(selectedTags),
       driveFileUrl: driveFileUrl.trim(),
+      punchlineNote: punchlineNote.trim(),
       mascotNotes: autoNote,
       durationSec: durationSec || 25,
     });
@@ -193,6 +196,7 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
       originalUrl: originalUrl.trim(),
       tags: normalizeFootageTags(selectedTags),
       driveFileUrl: driveFileUrl.trim(),
+      punchlineNote: punchlineNote.trim(),
       mascotNotes: mascotNotes.trim(),
       durationSec: durationSec || 25,
     });
@@ -234,7 +238,7 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
         <button
           type="button"
           onClick={() => goToStep(currentStep - 1)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg cursor-pointer shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/80 rounded-xl cursor-pointer shrink-0 whitespace-nowrap transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
           <span>กลับ</span>
@@ -243,17 +247,17 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
         <div />
       )}
 
-      <div className="flex items-center gap-1.5 ml-auto">
+      <div className="flex items-center gap-2 ml-auto">
         {currentStep < 3 && (
           <>
             <button
               type="button"
               disabled={!hasAnyLink}
               onClick={handleQuickSave}
-              className={`inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg border cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border transition-colors whitespace-nowrap ${
                 hasAnyLink
-                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
-                  : 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed'
+                  ? 'bg-pink-50/90 hover:bg-pink-100/85 text-pink-700 border-pink-200/90 shadow-2xs cursor-pointer'
+                  : 'bg-slate-100/80 text-slate-400 border-slate-200/80 cursor-not-allowed'
               }`}
               title="บันทึกเข้าคลังทันที (ตั้งชื่อตามแพลตฟอร์มและเก็บเข้าพื้นที่พักรออัตโนมัติ)"
             >
@@ -265,10 +269,10 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
               type="button"
               disabled={currentStep === 1 ? !hasAnyLink : !hasTitle}
               onClick={() => goToStep(currentStep + 1)}
-              className={`inline-flex items-center justify-center gap-1 px-3.5 py-1.5 text-xs font-bold rounded-lg cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap ${
                 (currentStep === 1 ? hasAnyLink : hasTitle)
-                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs'
-                  : 'bg-stone-100 text-stone-400 cursor-not-allowed'
+                  ? 'ios-primary-btn text-white cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200/70 cursor-not-allowed'
               }`}
             >
               <span>ถัดไป</span>
@@ -284,10 +288,10 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
             onClick={() => handleSubmit()}
             whileHover={canSubmit ? { scale: 1.01 } : undefined}
             whileTap={canSubmit ? { scale: 0.98 } : undefined}
-            className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-lg shadow-2xs cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap ${
               canSubmit
-                ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                ? 'ios-primary-btn text-white cursor-pointer'
+                : 'bg-slate-100 text-slate-400 border border-slate-200/70 cursor-not-allowed'
             }`}
           >
             {hasDriveUrl ? (
@@ -313,31 +317,33 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
       onClose={handleClose}
       title="นำเข้าฟุตเดี่ยว"
       maxWidthClass="max-w-xl"
-      heightClass="h-[82dvh] sm:h-[600px] max-h-[90dvh] sm:max-h-[85dvh]"
+      heightClass="h-[82dvh] sm:h-[620px] max-h-[90dvh] sm:max-h-[85dvh]"
+      bodyClassName="p-3.5 sm:p-5 bg-gradient-to-b from-sky-50/30 via-white/75 to-pink-50/30"
       badge={
-        <div className="inline-flex items-center gap-1">
+        <div className="inline-flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopyFileName}
             title={`คลิกเพื่อคัดลอกชื่อไฟล์: ${previewFileName}`}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100/90 hover:bg-amber-200/80 text-amber-900 border border-amber-300/80 font-mono tabular-nums font-bold text-[11px] cursor-pointer select-none whitespace-nowrap"
+            aria-label={`คัดลอกชื่อไฟล์ ${previewFileName}`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-r from-sky-50 via-indigo-50 to-pink-50 hover:from-sky-100 hover:to-pink-100 text-indigo-700 border border-indigo-200/80 font-mono tabular-nums font-bold text-[11px] cursor-pointer select-none whitespace-nowrap transition-colors"
           >
             <span>{previewNextId}</span>
             {copiedFileName ? (
-              <Check className="w-2.5 h-2.5 text-emerald-700" />
+              <Check className="w-2.5 h-2.5 text-emerald-600" />
             ) : (
-              <Copy className="w-2.5 h-2.5 text-amber-700/80" />
+              <Copy className="w-2.5 h-2.5 text-indigo-400" />
             )}
           </button>
 
           <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border whitespace-nowrap ${
               isInStaging
-                ? 'bg-stone-100 text-stone-700 border-stone-200'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                ? 'bg-white/85 text-slate-600 border-indigo-100/90'
+                : 'bg-sky-50/90 text-indigo-700 border-sky-200/80'
             }`}
           >
-            <Layers className="w-2.5 h-2.5 shrink-0" />
+            <Layers className="w-2.5 h-2.5 shrink-0 text-indigo-400" />
             <span>{isInStaging ? 'พักรอ' : `${realTagCount} หมวด`}</span>
           </span>
         </div>
@@ -386,6 +392,8 @@ export const DirectFootageModal: React.FC<DirectFootageModalProps> = ({
             <DirectStepDetails
               title={title}
               setTitle={setTitle}
+              punchlineNote={punchlineNote}
+              setPunchlineNote={setPunchlineNote}
               durationSec={durationSec}
               setDurationSec={setDurationSec}
               previewFileName={previewFileName}

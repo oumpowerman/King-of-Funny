@@ -27,7 +27,13 @@ export interface MasterVideoInfo {
   instagramUrl?: string;
   viewsCount: number;
   performanceNote: string;
-  [key: string]: any;
+  coverImageUrl?: string; // ลิงก์รูปปกคลิป (Google Drive หรือ URL รูปภาพ)
+  coverDriveFileId?: string; // Google Drive File ID ของรูปปกคลิป
+  coverFileName?: string; // ชื่อไฟล์รูปปกมาตรฐานที่อัปโหลดเข้า Drive
+  coverChannelId?: string; // รหัสช่องทาง (Channel ID) ที่ผูกกับปกคลิปนี้
+  coverChannelName?: string; // ชื่อช่องทางที่แสดงคู่กับปกคลิป
+  coverUpdatedAt?: string; // ISO 8601 timestamp อัปเดตปกคลิปล่าสุด
+  [key: string]: unknown;
 }
 
 export type EpisodeProductionTarget = 'MAIN_CATEGORY_VARIETY' | 'SINGLE_SUBCATEGORY_SPECIAL';

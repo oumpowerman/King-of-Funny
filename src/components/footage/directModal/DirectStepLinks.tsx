@@ -117,44 +117,44 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {/* Source Link Section */}
       <div
-        className={`p-2.5 sm:p-3 rounded-xl border transition-colors ${
+        className={`p-3 sm:p-3.5 rounded-2xl border transition-colors ${
           originalUrl
-            ? 'bg-amber-50/40 border-amber-300/80 ring-2 ring-amber-500/10'
-            : 'bg-white border-stone-200 hover:border-stone-300'
+            ? 'bg-gradient-to-br from-sky-50/80 via-white/90 to-indigo-50/60 border-sky-200/90 ring-2 ring-sky-400/15'
+            : 'bg-white/85 border-indigo-100/90 hover:border-indigo-200/90 shadow-2xs'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5 whitespace-nowrap">
-            <Link2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+        <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+          <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+            <Link2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
             <span>ลิงก์ต้นฉบับ</span>
           </label>
 
           <div className="flex items-center gap-1.5 shrink-0">
             {originalPlatform ? (
               <span
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${originalPlatform.badgeBg} ${originalPlatform.badgeText} border ${originalPlatform.badgeBorder}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold ${originalPlatform.badgeBg} ${originalPlatform.badgeText} border ${originalPlatform.badgeBorder}`}
               >
                 <PlatformIcon platform={originalPlatform.type} className="w-3 h-3" />
                 <span>{originalPlatform.name}</span>
               </span>
             ) : (
-              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-stone-100/80 border border-stone-200/70 text-stone-500">
-                <span title="YouTube" className="text-rose-600">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-indigo-50/60 border border-indigo-100/80 text-slate-500">
+                <span title="YouTube" className="text-rose-500">
                   <PlatformIcon platform="YOUTUBE" className="w-3 h-3" />
                 </span>
-                <span title="Facebook" className="text-blue-600">
+                <span title="Facebook" className="text-blue-500">
                   <PlatformIcon platform="FACEBOOK" className="w-3 h-3" />
                 </span>
-                <span title="TikTok" className="text-stone-900">
+                <span title="TikTok" className="text-slate-800">
                   <PlatformIcon platform="TIKTOK" className="w-3 h-3" />
                 </span>
-                <span title="Instagram" className="text-fuchsia-600">
+                <span title="Instagram" className="text-pink-500">
                   <PlatformIcon platform="INSTAGRAM" className="w-3 h-3" />
                 </span>
-                <span title="X / Twitter" className="text-stone-800">
+                <span title="X / Twitter" className="text-slate-700">
                   <PlatformIcon platform="TWITTER" className="w-3 h-3" />
                 </span>
               </div>
@@ -165,7 +165,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
                 href={originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5"
+                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5"
               >
                 <ExternalLink className="w-3 h-3" />
                 <span>เปิดดู</span>
@@ -181,13 +181,14 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
             value={originalUrl}
             onChange={(e) => applySmartInput(e.target.value, 'original')}
             placeholder="วางลิงก์ TikTok / IG / YouTube / FB..."
-            className="w-full pl-3 pr-16 py-2 text-xs sm:text-sm font-mono bg-[#FAF8F5] focus:bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition-colors text-stone-900 placeholder:text-stone-400"
+            className="w-full pl-3 pr-16 py-2 text-xs sm:text-sm font-mono bg-sky-50/35 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 transition-colors text-slate-800 placeholder:text-slate-400"
           />
           <button
             type="button"
             onClick={handlePasteOriginal}
             aria-label="วางลิงก์ต้นฉบับจากคลิปบอร์ด"
-            className="absolute right-1.5 min-h-[28px] px-2 py-0.5 text-[11px] font-semibold text-stone-700 hover:text-emerald-800 bg-white hover:bg-stone-50 border border-stone-200 rounded-md flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+            title="วางลิงก์จากคลิปบอร์ด"
+            className="absolute right-1.5 min-h-[28px] px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white/95 hover:bg-indigo-50/90 border border-indigo-100/90 rounded-lg flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
           >
             {pasteFeedback?.target === 'original' && pasteFeedback.status === 'pasted' ? (
               <>
@@ -196,7 +197,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
               </>
             ) : (
               <>
-                <Clipboard className="w-3 h-3" />
+                <Clipboard className="w-3 h-3 text-indigo-500" />
                 <span>วาง</span>
               </>
             )}
@@ -204,7 +205,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
         </div>
 
         {pasteFeedback?.target === 'original' && pasteFeedback.status === 'blocked' && (
-          <p className="mt-1 text-[11px] text-amber-700 font-medium">
+          <p className="mt-1.5 text-[11px] text-pink-700 font-medium">
             กดค้างที่ช่องด้านบน แล้วเลือก &quot;วาง&quot; (Paste) ได้เลยครับ
           </p>
         )}
@@ -212,17 +213,17 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
 
       {/* Google Drive Link Section */}
       <div
-        className={`p-2.5 sm:p-3 rounded-xl border transition-colors ${
+        className={`p-3 sm:p-3.5 rounded-2xl border transition-colors ${
           driveFileUrl
-            ? 'bg-emerald-50/50 border-emerald-300/80 ring-2 ring-emerald-500/10'
-            : 'bg-white border-stone-200 hover:border-stone-300'
+            ? 'bg-gradient-to-br from-emerald-50/70 via-white/90 to-sky-50/60 border-emerald-200/90 ring-2 ring-emerald-400/15'
+            : 'bg-white/85 border-indigo-100/90 hover:border-indigo-200/90 shadow-2xs'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
-          <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5 min-w-0">
-            <FolderOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+        <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+          <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
+            <FolderOpen className="w-3.5 h-3.5 text-violet-500 shrink-0" />
             <span className="shrink-0">ลิงก์ Google Drive</span>
-            <span className="text-[11px] font-normal text-stone-400 truncate">(รอฝากทีหลังได้)</span>
+            <span className="text-[11px] font-normal text-slate-400 truncate">· รอฝากทีหลังได้</span>
           </label>
 
           {driveFileUrl && (
@@ -230,7 +231,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
               href={driveFileUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-0.5 shrink-0"
+              className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5 shrink-0"
             >
               <ExternalLink className="w-3 h-3" />
               <span>เปิด Drive</span>
@@ -245,13 +246,14 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
             value={driveFileUrl}
             onChange={(e) => applySmartInput(e.target.value, 'drive')}
             placeholder="วางลิงก์ https://drive.google.com/file/d/..."
-            className="w-full pl-3 pr-16 py-2 text-xs sm:text-sm font-mono bg-[#FAF8F5] focus:bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition-colors text-stone-900 placeholder:text-stone-400"
+            className="w-full pl-3 pr-16 py-2 text-xs sm:text-sm font-mono bg-indigo-50/25 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 transition-colors text-slate-800 placeholder:text-slate-400"
           />
           <button
             type="button"
             onClick={handlePasteDrive}
             aria-label="วางลิงก์ Google Drive จากคลิปบอร์ด"
-            className="absolute right-1.5 min-h-[28px] px-2 py-0.5 text-[11px] font-semibold text-stone-700 hover:text-emerald-800 bg-white hover:bg-stone-50 border border-stone-200 rounded-md flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+            title="วางลิงก์ Drive จากคลิปบอร์ด"
+            className="absolute right-1.5 min-h-[28px] px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white/95 hover:bg-indigo-50/90 border border-indigo-100/90 rounded-lg flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
           >
             {pasteFeedback?.target === 'drive' && pasteFeedback.status === 'pasted' ? (
               <>
@@ -260,7 +262,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
               </>
             ) : (
               <>
-                <Clipboard className="w-3 h-3" />
+                <Clipboard className="w-3 h-3 text-indigo-500" />
                 <span>วาง</span>
               </>
             )}
@@ -268,7 +270,7 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
         </div>
 
         {pasteFeedback?.target === 'drive' && pasteFeedback.status === 'blocked' && (
-          <p className="mt-1 text-[11px] text-amber-700 font-medium">
+          <p className="mt-1.5 text-[11px] text-pink-700 font-medium">
             กดค้างที่ช่องด้านบน แล้วเลือก &quot;วาง&quot; (Paste) ได้เลยครับ
           </p>
         )}

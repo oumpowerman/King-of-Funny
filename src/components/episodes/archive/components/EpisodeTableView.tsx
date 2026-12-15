@@ -19,7 +19,9 @@ import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator'
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
+import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
+import { EpisodeZipActionButton } from './EpisodeZipActionButton';
 import type { Episode } from '../../../../types/episode.types';
 import type { EpisodeFootageMix } from '../hooks/useMasterArchiveMetrics';
 import type { SortOption } from '../hooks/useMasterArchiveFilter';
@@ -148,7 +150,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 </th>
 
                 {/* 7. Action */}
-                <th className="py-3 px-3 w-12 text-right whitespace-nowrap" />
+                <th className="py-3 px-3 w-20 text-right whitespace-nowrap">ZIP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-indigo-100/60 text-xs">
@@ -176,11 +178,21 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3 px-3.5 min-w-[260px] max-w-[440px]">
-                      <div className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover:text-indigo-700 transition-colors">
-                        {ep.title}
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                    <td className="py-3 px-3.5 min-w-[290px] max-w-[460px]">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="w-16 aspect-video rounded-lg overflow-hidden shrink-0 border border-indigo-100/90 bg-slate-50">
+                          <EpisodeCoverImage
+                            masterVideoInfo={ep.masterVideoInfo}
+                            alt={`ปกคลิป ${ep.title}`}
+                            width={240}
+                            emptyLabel=""
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover:text-indigo-700 transition-colors">
+                            {ep.title}
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         {ep.rankings.map((slot) => {
                           const ft = slot.footageId
                             ? computedFootageMap[slot.footageId]
@@ -226,6 +238,8 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                             </div>
                           );
                         })}
+                          </div>
+                        </div>
                       </div>
                     </td>
 
@@ -267,7 +281,10 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                     </td>
 
                     <td className="py-3 px-3 text-right whitespace-nowrap">
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 inline-block transition-colors" />
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <EpisodeZipActionButton episode={ep} variant="table" />
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 inline-block transition-colors" />
+                      </div>
                     </td>
                   </tr>
                 );

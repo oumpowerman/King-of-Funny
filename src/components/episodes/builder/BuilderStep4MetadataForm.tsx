@@ -134,13 +134,25 @@ export const BuilderStep4MetadataForm: React.FC<
       }`}
     >
       {/* Persistent Accordion Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          onClick={!isOpen ? onToggle : undefined}
-          className={`flex flex-wrap items-center gap-2 text-xs min-w-0 ${
-            !isOpen ? 'cursor-pointer' : ''
-          }`}
-        >
+      <div
+        onClick={!isOpen ? onToggle : undefined}
+        role={!isOpen ? 'button' : undefined}
+        tabIndex={!isOpen ? 0 : undefined}
+        onKeyDown={
+          !isOpen
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onToggle();
+                }
+              }
+            : undefined
+        }
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          !isOpen ? 'cursor-pointer' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
           <span
             className={`px-2.5 py-1 rounded-lg font-bold shrink-0 ${
               isOpen
@@ -170,7 +182,9 @@ export const BuilderStep4MetadataForm: React.FC<
               <span className="font-bold text-slate-900 truncate max-w-md">
                 {title || 'ยังไม่ระบุชื่อคลิป'}
               </span>
-              <span className="text-slate-300">·</span>
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
               <span className="font-mono tabular-nums text-slate-500">
                 {publishDate} ({publishSlot === 'MORNING_0600' ? '06:00' : '18:00'})
               </span>
@@ -200,26 +214,10 @@ export const BuilderStep4MetadataForm: React.FC<
             )}
           </motion.button>
         ) : (
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={onToggle}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${
-              selectedCount === 5
-                ? 'ios-primary-btn text-white border-transparent'
-                : 'bg-white/85 hover:bg-indigo-50/80 text-slate-700 border-indigo-100/90'
-            }`}
-          >
-            <span>{selectedCount === 5 ? 'เปิดบันทึก' : 'ตั้งค่าตอน'}</span>
-            <motion.span
-              animate={{ rotate: isOpen ? 180 : 0 }}
-              transition={{ duration: 0.25 }}
-              className="inline-flex"
-            >
-              <ChevronDown className="w-3.5 h-3.5" />
-            </motion.span>
-          </motion.button>
+          <ChevronDown
+            className="w-4 h-4 text-slate-400 shrink-0"
+            aria-hidden="true"
+          />
         )}
       </div>
 

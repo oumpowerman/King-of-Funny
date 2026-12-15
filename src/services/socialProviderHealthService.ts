@@ -431,17 +431,20 @@ export function recordProviderTelemetry(params: {
       updateCloudSyncMeta({
         status: 'SYNCED',
         lastSyncedAt: result.syncedAt || new Date().toISOString(),
+        targetHost: result.targetHost ?? currentCloudSyncMeta.targetHost,
       });
     } else if (result.status !== 'NOT_CONFIGURED') {
       updateCloudSyncMeta({
         status: result.status,
         lastSyncedAt: currentCloudSyncMeta.lastSyncedAt,
+        targetHost: result.targetHost ?? currentCloudSyncMeta.targetHost,
         errorMessage: result.errorMessage,
       });
     } else {
       updateCloudSyncMeta({
         status: 'NOT_CONFIGURED',
         lastSyncedAt: null,
+        targetHost: undefined,
       });
     }
   });
@@ -450,8 +453,8 @@ export function recordProviderTelemetry(params: {
 }
 
 /**
- * Pulls the authoritative team-shared 3-row snapshot from Supabase and refreshes the localStorage warm cache.
- * Safe to call on modal open or manual refresh; degrades gracefully when Supabase is unconfigured or schema is pending.
+ * Pulls the authoritative team-shared 3-row snapshot from Primary CMS Supabase and refreshes the localStorage warm cache.
+ * Safe to call on modal open or manual refresh; degrades gracefully when CMS DB is unconfigured or schema is pending.
  */
 export async function hydrateSocialProviderHealthFromCloud(): Promise<ProviderCloudSyncMeta> {
   if (inFlightHydration) {
@@ -461,6 +464,7 @@ export async function hydrateSocialProviderHealthFromCloud(): Promise<ProviderCl
   updateCloudSyncMeta({
     status: 'SYNCING',
     lastSyncedAt: currentCloudSyncMeta.lastSyncedAt,
+    targetHost: currentCloudSyncMeta.targetHost,
   });
 
   inFlightHydration = fetchTeamProviderHealthFromSupabase()
@@ -470,6 +474,7 @@ export async function hydrateSocialProviderHealthFromCloud(): Promise<ProviderCl
         return updateCloudSyncMeta({
           status: 'SYNCED',
           lastSyncedAt: result.syncedAt || new Date().toISOString(),
+          targetHost: result.targetHost ?? currentCloudSyncMeta.targetHost,
         });
       }
       return updateCloudSyncMeta({
@@ -478,6 +483,10 @@ export async function hydrateSocialProviderHealthFromCloud(): Promise<ProviderCl
           result.status === 'NOT_CONFIGURED'
             ? null
             : currentCloudSyncMeta.lastSyncedAt,
+        targetHost:
+          result.status === 'NOT_CONFIGURED'
+            ? undefined
+            : result.targetHost ?? currentCloudSyncMeta.targetHost,
         errorMessage: result.errorMessage,
       });
     })
@@ -519,11 +528,13 @@ export function resetSocialProviderHealth(): SocialProviderHealthSnapshot {
       updateCloudSyncMeta({
         status: 'SYNCED',
         lastSyncedAt: result.syncedAt || new Date().toISOString(),
+        targetHost: result.targetHost ?? currentCloudSyncMeta.targetHost,
       });
     } else if (result.status !== 'NOT_CONFIGURED') {
       updateCloudSyncMeta({
         status: result.status,
         lastSyncedAt: currentCloudSyncMeta.lastSyncedAt,
+        targetHost: result.targetHost ?? currentCloudSyncMeta.targetHost,
         errorMessage: result.errorMessage,
       });
     }

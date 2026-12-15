@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   Sparkles,
@@ -8,15 +8,26 @@ import {
   Moon,
   Play,
   Film,
+  Loader2,
 } from 'lucide-react';
+import { useAuth } from '../../../../context/AuthContext';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import {
+  DEFAULT_COVER_CHANNEL_ID,
+  getEpisodeCoverPreviewUrls,
+  resolveAvailableCoverChannels,
+  resolveFallbackDriveRootFolder,
+  uploadEpisodeCoverToDrive,
+} from '../../../../services/episodeCoverDriveService';
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
+import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
+import { EpisodeZipActionButton } from './EpisodeZipActionButton';
 import type { Episode } from '../../../../types/episode.types';
 import type { EpisodeFootageMix } from '../hooks/useMasterArchiveMetrics';
 
@@ -43,8 +54,96 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
   getEpisodeFootageMix,
   onSelectEpisode,
 }) => {
-  const { tagMap, computedFootageMap, setPreviewFootageId } = useCMS();
+  const { driveAccessToken, signInWithGoogle } = useAuth();
+  const {
+    tagMap,
+    computedFootageMap,
+    setPreviewFootageId,
+    settings,
+    updateEpisodeMasterInfo,
+  } = useCMS();
   const prefersReducedMotion = useReducedMotion();
+
+  const [dragHoverEpId, setDragHoverEpId] = useState<string | null>(null);
+  const [uploadingCoverEpId, setUploadingCoverEpId] = useState<string | null>(
+    null
+  );
+  const [cardCoverError, setCardCoverError] = useState<{
+    episodeId: string;
+    message: string;
+  } | null>(null);
+
+  const channelOptions = useMemo(
+    () => resolveAvailableCoverChannels(settings),
+    [settings]
+  );
+  const fallbackRootFolder = useMemo(
+    () => resolveFallbackDriveRootFolder(settings),
+    [settings]
+  );
+
+  const handleCardCoverDrop = async (
+    ep: Episode,
+    e: React.DragEvent<HTMLDivElement>
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragHoverEpId(null);
+
+    const file = e.dataTransfer.files?.[0];
+    if (!file || uploadingCoverEpId) return;
+
+    setCardCoverError(null);
+    setUploadingCoverEpId(ep.id);
+
+    try {
+      let token = driveAccessToken;
+      if (!token) {
+        token = await signInWithGoogle();
+      }
+
+      const preferredChannelId =
+        ep.masterVideoInfo?.coverChannelId ||
+        ep.supabaseSyncInfo?.channelId ||
+        channelOptions[0]?.channelId ||
+        DEFAULT_COVER_CHANNEL_ID;
+      const targetChannel =
+        channelOptions.find((c) => c.channelId === preferredChannelId) ||
+        channelOptions[0] || {
+          channelId: DEFAULT_COVER_CHANNEL_ID,
+          channelName: settings.channelName || 'ช่องหลัก',
+        };
+
+      const uploaded = await uploadEpisodeCoverToDrive({
+        accessToken: token,
+        episode: ep,
+        file,
+        channelId: targetChannel.channelId,
+        channelName: targetChannel.channelName,
+        channelFolderConfig: targetChannel.folderConfig,
+        fallbackRootFolderUrlOrId: fallbackRootFolder,
+      });
+
+      updateEpisodeMasterInfo(ep.id, {
+        coverImageUrl: uploaded.webViewLink,
+        coverDriveFileId: uploaded.fileId,
+        coverFileName: uploaded.fileName,
+        coverChannelId: uploaded.channelId,
+        coverChannelName: uploaded.channelName,
+        coverUpdatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setCardCoverError({
+        episodeId: ep.id,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'อัปโหลดปกคลิปไม่สำเร็จ เปิดหน้ารายละเอียดเพื่อตั้งค่าโฟลเดอร์',
+      });
+    } finally {
+      setUploadingCoverEpId(null);
+    }
+  };
 
   if (paginatedEpisodes.length === 0) {
     return (
@@ -66,6 +165,11 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const mix = getEpisodeFootageMix(ep);
           const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
           const completeness = evaluateEpisodeCompleteness(ep);
+          const coverPreview = getEpisodeCoverPreviewUrls(ep.masterVideoInfo, 480);
+          const isDropTarget = dragHoverEpId === ep.id;
+          const isUploadingCover = uploadingCoverEpId === ep.id;
+          const epCoverErr =
+            cardCoverError?.episodeId === ep.id ? cardCoverError.message : null;
 
           return (
             <motion.div
@@ -91,7 +195,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     : 'border-white/90 hover:border-indigo-200/90'
                 }`}
               >
-                <div className="space-y-2 min-w-0">
+                <div className="space-y-2.5 min-w-0">
                   {/* Top Row: Clean unboxed metadata + single status badge */}
                   <div className="flex items-center justify-between gap-2 text-xs min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0 truncate text-[11px] text-slate-500">
@@ -117,70 +221,128 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     <EpisodeCompletenessBadge episode={ep} compact />
                   </div>
 
-                  {/* Episode Title */}
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-indigo-700 transition-colors">
-                    {ep.title}
-                  </h2>
+                  {/* Cover Preview (16:9 Dropzone) + Title Split */}
+                  <div className="flex flex-col sm:flex-row gap-3 items-start min-w-0">
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragHoverEpId(ep.id);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragHoverEpId((prev) =>
+                          prev === ep.id ? null : prev
+                        );
+                      }}
+                      onDrop={(e) => void handleCardCoverDrop(ep, e)}
+                      title={
+                        coverPreview.hasCover
+                          ? 'ลากรูปใหม่มาวางเพื่อเปลี่ยนปก หรือคลิกเพื่อจัดการปก'
+                          : 'ลากไฟล์รูปปกมาวางที่นี่เพื่ออัปโหลดเข้า Drive หรือคลิกเพื่อเพิ่มปก'
+                      }
+                      className={`relative w-full sm:w-36 aspect-video rounded-xl overflow-hidden shrink-0 border transition-colors ${
+                        isDropTarget
+                          ? 'border-indigo-500 bg-indigo-50/90 ring-2 ring-indigo-300/50'
+                          : coverPreview.hasCover
+                          ? 'border-slate-200/90 bg-slate-100'
+                          : 'border-dashed border-indigo-200/90 bg-white/70 hover:border-indigo-400'
+                      }`}
+                    >
+                      <EpisodeCoverImage
+                        masterVideoInfo={ep.masterVideoInfo}
+                        alt={`ปกคลิป ${ep.title}`}
+                        width={480}
+                        emptyLabel="ลาก/เพิ่มปก"
+                        showEmptyAddHint
+                      />
 
-                  {/* 5-Rank Mini Footage Strip */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    {ep.rankings.map((slot) => {
-                      const ft = slot.footageId
-                        ? computedFootageMap[slot.footageId]
-                        : null;
-                      return (
-                        <div
-                          key={slot.rank}
-                          onClick={(e) => {
-                            if (ft) {
-                              e.stopPropagation();
-                              setPreviewFootageId(ft.id);
-                            }
-                          }}
-                          title={
-                            ft
-                              ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
-                              : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
-                          }
-                          className={`group/thumb inline-flex items-center gap-1.5 p-1 rounded-lg border transition-colors ${
-                            ft
-                              ? 'bg-white/75 hover:bg-indigo-50/75 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs'
-                              : 'bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default'
-                          }`}
-                        >
-                          <div className="relative w-9 h-6 rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
-                            {ft ? (
-                              <>
-                                <VideoThumbnailPreview footage={ft} size="xs" />
-                                <div className="absolute inset-0 bg-black/15 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
-                                  <Play className="w-2.5 h-2.5 text-white drop-shadow-xs opacity-75 group-hover/thumb:opacity-100" />
-                                </div>
-                              </>
-                            ) : (
-                              <Film className="w-3 h-3 text-slate-400" />
-                            )}
-                            <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
-                              #{slot.rank}
+                      {coverPreview.hasCover &&
+                        ep.masterVideoInfo?.coverChannelName && (
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-2 py-1 pointer-events-none">
+                            <span className="block text-[10px] font-semibold text-white truncate">
+                              {ep.masterVideoInfo.coverChannelName}
                             </span>
                           </div>
+                        )}
 
-                          <div className="flex flex-col text-left min-w-0">
-                            <span className="text-[10px] font-mono font-bold text-indigo-700 tabular-nums leading-tight">
-                              {slot.footageId || '—'}
-                            </span>
-                            {ft && (
-                              <span className="text-[9px] text-slate-500 max-w-[85px] truncate leading-tight">
-                                {ft.title}
-                              </span>
-                            )}
-                          </div>
+                      {isUploadingCover && (
+                        <div className="absolute inset-0 bg-slate-900/65 flex flex-col items-center justify-center gap-1 text-white">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-[10px] font-bold">
+                            อัปโหลดปก...
+                          </span>
                         </div>
-                      );
-                    })}
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      {/* Episode Title */}
+                      <h2 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-indigo-700 transition-colors">
+                        {ep.title}
+                      </h2>
+
+                      {epCoverErr && (
+                        <p className="text-[11px] font-semibold text-rose-600 line-clamp-2">
+                          {epCoverErr}
+                        </p>
+                      )}
+
+                      {/* 5-Rank Mini Footage Strip */}
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        {ep.rankings.map((slot) => {
+                          const ft = slot.footageId
+                            ? computedFootageMap[slot.footageId]
+                            : null;
+                          return (
+                            <div
+                              key={slot.rank}
+                              onClick={(e) => {
+                                if (ft) {
+                                  e.stopPropagation();
+                                  setPreviewFootageId(ft.id);
+                                }
+                              }}
+                              title={
+                                ft
+                                  ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
+                                  : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
+                              }
+                              className={`group/thumb inline-flex items-center gap-1.5 p-1 rounded-lg border transition-colors ${
+                                ft
+                                  ? 'bg-white/75 hover:bg-indigo-50/75 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs'
+                                  : 'bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default'
+                              }`}
+                            >
+                              <div className="relative w-8 h-5 rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
+                                {ft ? (
+                                  <>
+                                    <VideoThumbnailPreview footage={ft} size="xs" />
+                                    <div className="absolute inset-0 bg-black/15 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
+                                      <Play className="w-2.5 h-2.5 text-white drop-shadow-xs opacity-75 group-hover/thumb:opacity-100" />
+                                    </div>
+                                  </>
+                                ) : (
+                                  <Film className="w-3 h-3 text-slate-400" />
+                                )}
+                                <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
+                                  #{slot.rank}
+                                </span>
+                              </div>
+
+                              <span className="text-[10px] font-mono font-bold text-indigo-700 tabular-nums leading-tight">
+                                {slot.footageId || '—'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Bottom Row: Category Tags + Clean Typographic Footage Mix */}
+                {/* Bottom Row: Category Tags + Footage Mix + Canonical ZIP Action */}
                 <div className="pt-2.5 border-t border-indigo-100/70 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <TagPill tag={tagMap[ep.mainCategoryTagId]} />
@@ -199,6 +361,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                       <span>วนใช้ {mix.recycledCount}</span>
                     </span>
+                    <EpisodeZipActionButton episode={ep} variant="card" />
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors" />
                   </div>
                 </div>
@@ -220,4 +383,5 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
     </div>
   );
 };
+
 

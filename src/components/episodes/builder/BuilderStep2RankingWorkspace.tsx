@@ -99,6 +99,7 @@ interface BuilderStep2RankingWorkspaceProps {
   tagMap: Record<string, CategoryTag>;
   settings: SystemSettings;
   activeRecipe?: MixRecipeId;
+  appliedRecipeHighlight?: MixRecipeId | null;
   onApplyRecipe?: (recipe: MixRecipeId) => void;
   recipeShortfallNotice?: RecipeShortfallNotice | null;
   onDismissRecipeShortfall?: () => void;
@@ -198,6 +199,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
   tagMap,
   settings,
   activeRecipe = 'FORMULA_2_NEW_3_FRESH',
+  appliedRecipeHighlight = null,
   onApplyRecipe,
   recipeShortfallNotice = null,
   onDismissRecipeShortfall,
@@ -241,9 +243,11 @@ export const BuilderStep2RankingWorkspace: React.FC<
   ).length;
 
   const sharedRecipeBarProps = {
+    selectedTotalCount: selectedFootageIds.length,
     selectedNewCount,
     selectedFreshCount,
     activeRecipe,
+    appliedRecipeHighlight,
     onApplyRecipe,
     onOpenManualPool: () => setWorkspaceMode('MANUAL_BROWSE'),
     allowCrossCategory,
@@ -594,7 +598,6 @@ export const BuilderStep2RankingWorkspace: React.FC<
                         >
                           <BuilderStep2QuickRecipeBar
                             {...sharedRecipeBarProps}
-                            showManualPoolButton
                           />
 
                           <div className="space-y-2.5">
@@ -610,9 +613,12 @@ export const BuilderStep2RankingWorkspace: React.FC<
                                 isActivePickerSlot={
                                   activeSlotRank === slot.rank
                                 }
-                                onActivatePicker={() =>
-                                  onActivatePickerSlot(slot.rank)
-                                }
+                                onActivatePicker={() => {
+                                  onActivatePickerSlot(slot.rank);
+                                  if (!slot.footageId) {
+                                    setWorkspaceMode('MANUAL_BROWSE');
+                                  }
+                                }}
                                 onClearSlot={() => onClearSlotByRank(slot.rank)}
                                 onMoveRank={(dir) =>
                                   onMoveSlotByIndex(index, dir)

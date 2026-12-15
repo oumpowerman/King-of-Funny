@@ -60,7 +60,7 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
                 placeholder="https://drive.google.com/file/d/..."
                 className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
               />
-              {masterDriveUrl && (
+              {hasRealMasterDriveLink(masterDriveUrl) && (
                 <a
                   href={masterDriveUrl}
                   target="_blank"
@@ -72,13 +72,11 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
                 </a>
               )}
             </div>
-            {!hasRealMasterDriveLink(masterDriveUrl) && (
-              <p className="mt-1.5 text-[11px] font-medium text-[#8C4A19] flex items-center gap-1">
+            {isPlaceholderMasterDriveLink(masterDriveUrl) && (
+              <p className="mt-1.5 text-[11px] font-medium text-[#7A6F64] flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5 text-[#B56722] shrink-0" />
                 <span>
-                  {isPlaceholderMasterDriveLink(masterDriveUrl)
-                    ? 'ลิงก์นี้เป็นลิงก์จำลองอัตโนมัติ (กรุณาวางลิงก์ไฟล์ Google Drive จริงแล้วกดบันทึก เพื่อให้สถานะเปลี่ยนเป็น "พร้อมสมบูรณ์")'
-                    : 'ยังไม่ได้ระบุลิงก์ Master Drive จริง (กรุณาวางลิงก์แล้วกดบันทึก)'}
+                  ลิงก์จำลองอัตโนมัติ (วางลิงก์คลิปเต็ม Google Drive จริงเพิ่มเติมได้เมื่อตัดต่อเสร็จ)
                 </span>
               </p>
             )}

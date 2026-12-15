@@ -16,12 +16,12 @@ export const DirectModalTopBar: React.FC<DirectModalTopBarProps> = ({
 }) => {
   const steps = [
     { num: 1, label: 'ลิงก์', ready: true },
-    { num: 2, label: 'ชื่อคลิป', ready: canProceedToStep2 },
+    { num: 2, label: 'ชื่อคลิป & คำสร้อย', ready: canProceedToStep2 },
     { num: 3, label: 'หมวดหมู่', ready: canProceedToStep3 },
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#F4EFE6] rounded-lg border border-[#E5DACB]">
+    <div className="grid grid-cols-3 gap-1 p-1 bg-gradient-to-r from-sky-50/85 via-indigo-50/70 to-pink-50/80 rounded-xl border border-indigo-100/90">
       {steps.map((s) => {
         const isActive = currentStep === s.num;
         const isPassed = currentStep > s.num;
@@ -33,28 +33,28 @@ export const DirectModalTopBar: React.FC<DirectModalTopBarProps> = ({
             type="button"
             disabled={!canClick}
             onClick={() => canClick && onSelectStep(s.num)}
-            className={`flex items-center justify-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap min-w-0 ${
               isActive
-                ? 'bg-emerald-700 text-white shadow-2xs'
+                ? 'ios-primary-btn text-white'
                 : isPassed
-                ? 'bg-emerald-100/80 text-emerald-900 hover:bg-emerald-100 cursor-pointer'
+                ? 'bg-sky-50/95 text-indigo-700 hover:bg-sky-100/80 border border-sky-200/70 cursor-pointer'
                 : canClick
-                ? 'bg-white/70 text-stone-700 hover:bg-white cursor-pointer'
-                : 'text-stone-400 cursor-not-allowed'
+                ? 'bg-white/80 text-slate-700 hover:bg-white hover:text-indigo-700 border border-indigo-100/70 cursor-pointer'
+                : 'text-slate-400 cursor-not-allowed'
             }`}
           >
             <span
-              className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-mono tabular-nums font-bold shrink-0 ${
+              className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono tabular-nums font-bold shrink-0 ${
                 isActive
-                  ? 'bg-white text-emerald-800'
+                  ? 'bg-white/95 text-indigo-600'
                   : isPassed
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-stone-200/80 text-stone-600'
+                  ? 'bg-indigo-500 text-white'
+                  : 'bg-indigo-100/80 text-indigo-500'
               }`}
             >
               {isPassed ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : s.num}
             </span>
-            <span>{s.label}</span>
+            <span className="truncate">{s.label}</span>
           </button>
         );
       })}

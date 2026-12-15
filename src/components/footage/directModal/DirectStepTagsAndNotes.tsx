@@ -16,9 +16,9 @@ export const DirectStepTagsAndNotes: React.FC<DirectStepTagsAndNotesProps> = ({
   setMascotNotes,
 }) => {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {/* Tag Selector */}
-      <div className="bg-[#FAF8F5] p-2.5 sm:p-3 rounded-xl border border-stone-200">
+      <div className="bg-gradient-to-br from-sky-50/55 via-white/90 to-pink-50/45 p-3 sm:p-3.5 rounded-2xl border border-indigo-100/90 shadow-2xs">
         <TagSelectorInput
           selectedTagIds={selectedTags}
           onChange={setSelectedTags}
@@ -28,20 +28,20 @@ export const DirectStepTagsAndNotes: React.FC<DirectStepTagsAndNotesProps> = ({
       </div>
 
       {/* Mascot Notes */}
-      <div>
-        <label className="block text-xs font-bold text-stone-800 mb-1 flex items-center justify-between">
+      <div className="p-3 sm:p-3.5 rounded-2xl bg-white/85 border border-indigo-100/90 shadow-2xs">
+        <label className="text-xs font-bold text-slate-800 mb-1.5 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
-            <MessageSquareText className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <MessageSquareText className="w-3.5 h-3.5 text-violet-500 shrink-0" />
             <span>โน้ตมุกมาสคอต</span>
           </span>
-          <span className="text-[11px] text-stone-400 font-normal">ไม่บังคับ</span>
+          <span className="text-[11px] text-slate-400 font-normal">ไม่บังคับ</span>
         </label>
         <textarea
           rows={2}
           value={mascotNotes}
           onChange={(e) => setMascotNotes(e.target.value)}
           placeholder="ระบุจังหวะตบมุก หรือจุดน่าสนใจ..."
-          className="w-full px-3 py-2 text-sm bg-[#FAF8F5] focus:bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition-colors text-stone-900 placeholder:text-stone-400"
+          className="w-full px-3 py-2 text-sm bg-indigo-50/30 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 transition-colors text-slate-900 placeholder:text-slate-400"
         />
       </div>
     </div>

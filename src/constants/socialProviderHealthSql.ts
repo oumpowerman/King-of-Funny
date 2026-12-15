@@ -9,7 +9,7 @@ export const SOCIAL_PROVIDER_RECORD_RPC = 'record_social_provider_telemetry';
 export const SOCIAL_PROVIDER_RESET_RPC = 'reset_social_provider_health';
 
 export const SOCIAL_PROVIDER_HEALTH_MIGRATION_SQL = `-- Team-Shared Social Provider Health & RapidAPI Quota Telemetry
--- Run once in Supabase SQL Editor (safe to re-run / idempotent)
+-- Run once in Primary CMS Supabase SQL Editor (safe to re-run / idempotent)
 
 CREATE TABLE IF NOT EXISTS public.social_provider_health (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -266,4 +266,7 @@ GRANT EXECUTE ON FUNCTION public.record_social_provider_telemetry(
   TEXT, TEXT
 ) TO anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.reset_social_provider_health(TEXT, TEXT) TO anon, authenticated;`;
+GRANT EXECUTE ON FUNCTION public.reset_social_provider_health(TEXT, TEXT) TO anon, authenticated;
+
+-- Immediately refresh PostgREST schema cache so the app detects the table & RPCs without delay
+NOTIFY pgrst, 'reload schema';`;

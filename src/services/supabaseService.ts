@@ -286,21 +286,37 @@ export function extractRowDraftOverride(
   return hasDiff ? override : null;
 }
 
+const supabaseClientCache = new Map<string, SupabaseClient>();
+
 /**
- * Instantiates a typed Supabase client
+ * Instantiates or reuses a cached typed Supabase client per URL + anon key
  */
 export function createSupabaseClient(
   config: SupabaseConnectionConfig
 ): SupabaseClient | null {
-  if (!config.url || !config.anonKey) {
+  const url = (config.url || '').trim().replace(/\/+$/, '');
+  const anonKey = (config.anonKey || '').trim();
+  if (!url || !anonKey) {
     return null;
   }
+
+  const cacheKey = `${url}::${anonKey}`;
+  const existing = supabaseClientCache.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
   try {
-    return createClient(config.url.trim(), config.anonKey.trim(), {
+    const client = createClient(url, anonKey, {
       auth: {
         persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'rrl-kontent-supabase-auth-v1',
       },
     });
+    supabaseClientCache.set(cacheKey, client);
+    return client;
   } catch (err) {
     console.error('Failed to initialize Supabase client:', err);
     return null;

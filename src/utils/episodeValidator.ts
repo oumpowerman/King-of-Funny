@@ -306,10 +306,10 @@ const completenessCache = new WeakMap<
 >();
 
 /**
- * Evaluates full readiness of a Master Episode against all 3 production criteria:
+ * Evaluates readiness of a Master Episode against core production criteria:
  * 1. All 5 ranking slots are filled with valid footage
  * 2. Episode title is real and follows the "5 อันดับ" standard
- * 3. A real Google Drive Master video link is present (non-placeholder)
+ * Note: `hasRealMasterDrive` is still computed separately for optional Drive links & Kontent OS sync.
  */
 export function evaluateEpisodeCompleteness(
   ep: Episode
@@ -336,22 +336,13 @@ export function evaluateEpisodeCompleteness(
   if (std.hasIncompleteSlots) {
     missingItems.push(`ฟุตไม่ครบ (${std.filledSlotCount}/5)`);
   }
-  if (!hasRealMasterDrive) {
-    missingItems.push(
-      isPlaceholderDrive
-        ? 'ยังเป็นลิงก์ Drive จำลอง (รอวางลิงก์จริง)'
-        : 'ขาดลิงก์ Master Drive'
-    );
-  }
 
   const isComplete = missingItems.length === 0;
 
   let shortLabel = 'พร้อมสมบูรณ์';
   if (!isComplete) {
     if (missingItems.length === 1) {
-      if (!hasRealMasterDrive) {
-        shortLabel = 'ขาดลิงก์ Drive';
-      } else if (std.hasIncompleteSlots) {
+      if (std.hasIncompleteSlots) {
         shortLabel = `ฟุตไม่ครบ (${std.filledSlotCount}/5)`;
       } else if (std.hasMissingTitle) {
         shortLabel = 'ยังไม่ตั้งชื่อ';
@@ -364,7 +355,9 @@ export function evaluateEpisodeCompleteness(
   }
 
   const detailText = isComplete
-    ? 'พร้อมสมบูรณ์: ครบ 5 ฟุต, ชื่อมาตรฐาน และมีลิงก์ Master Drive จริง'
+    ? hasRealMasterDrive
+      ? 'พร้อมใช้งาน: ครบ 5 ฟุต, ชื่อมาตรฐาน และมีลิงก์ Google Drive แล้ว'
+      : 'พร้อมใช้งาน: ครบ 5 ฟุต และชื่อมาตรฐาน "5 อันดับ"'
     : `จุดที่ยังไม่ครบ: ${missingItems.join(' · ')}`;
 
   const result: EpisodeCompletenessResult = {

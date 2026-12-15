@@ -207,9 +207,16 @@ export const ProviderHealthMonitorPanel: React.FC<
             ·
           </span>
           {cloudSyncMeta.status === 'SYNCED' ? (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 whitespace-nowrap">
+            <span
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 whitespace-nowrap"
+              title={
+                cloudSyncMeta.targetHost
+                  ? `เชื่อมต่อฐานข้อมูล CMS หลัก: ${cloudSyncMeta.targetHost}`
+                  : 'เชื่อมต่อฐานข้อมูล CMS หลัก'
+              }
+            >
               <Cloud className="w-3 h-3 shrink-0" />
-              <span>ซิงก์ทีม Supabase</span>
+              <span>ซิงก์ทีม CMS DB</span>
               {cloudSyncMeta.lastSyncedAt && (
                 <span className="font-mono tabular-nums text-slate-400 font-normal">
                   {formatShortTime(cloudSyncMeta.lastSyncedAt)}
@@ -224,17 +231,17 @@ export const ProviderHealthMonitorPanel: React.FC<
           ) : cloudSyncMeta.status === 'SCHEMA_MISSING' ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 whitespace-nowrap">
               <Database className="w-3 h-3 shrink-0" />
-              <span>รอสร้างตาราง Supabase</span>
+              <span>รอสร้างตาราง CMS DB</span>
             </span>
           ) : cloudSyncMeta.status === 'ERROR' ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700 whitespace-nowrap">
               <CloudOff className="w-3 h-3 shrink-0" />
-              <span>ซิงก์ไม่สำเร็จ (ใช้แคชเครื่องนี้)</span>
+              <span>ซิงก์ CMS DB ไม่สำเร็จ</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 whitespace-nowrap">
               <CloudOff className="w-3 h-3 shrink-0" />
-              <span>โหมดเครื่องนี้</span>
+              <span>โหมดเครื่องนี้ (ยังไม่ตั้งค่า CMS DB)</span>
             </span>
           )}
         </div>
@@ -245,8 +252,12 @@ export const ProviderHealthMonitorPanel: React.FC<
               type="button"
               onClick={onSyncFromSupabase}
               disabled={isSyncingCloud}
-              aria-label="ดึงข้อมูลโควตาและสถานะล่าสุดจาก Supabase"
-              title="ดึงโควตาและสถิติล่าสุดของทีมจาก Supabase"
+              aria-label="ดึงข้อมูลโควตาและสถานะล่าสุดจากฐานข้อมูล CMS หลัก"
+              title={
+                cloudSyncMeta.targetHost
+                  ? `ดึงโควตาและสถิติล่าสุดของทีมจาก CMS DB (${cloudSyncMeta.targetHost})`
+                  : 'ดึงโควตาและสถิติล่าสุดของทีมจากฐานข้อมูล CMS หลัก'
+              }
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-55 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Cloud
@@ -286,7 +297,7 @@ export const ProviderHealthMonitorPanel: React.FC<
         </div>
       </div>
 
-      {/* Inline Setup Helper when Supabase is connected but table/RPC not created yet */}
+      {/* Inline Setup Helper when Primary CMS Supabase is connected but table/RPC not created yet */}
       {cloudSyncMeta.status === 'SCHEMA_MISSING' && (
         <div className="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/85 text-amber-950 flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex items-start gap-1.5 min-w-0 flex-1">
@@ -297,10 +308,15 @@ export const ProviderHealthMonitorPanel: React.FC<
                 <code className="font-mono text-[10px]">
                   {SOCIAL_PROVIDER_HEALTH_TABLE}
                 </code>{' '}
-                ใน Supabase
+                ในฐานข้อมูล CMS หลัก
               </span>
+              {cloudSyncMeta.targetHost && (
+                <span className="font-mono text-[10px] text-amber-800 ml-1">
+                  ({cloudSyncMeta.targetHost})
+                </span>
+              )}
               <span className="text-amber-800 ml-1">
-                — คัดลอก SQL ไปรันใน Supabase SQL Editor 1 ครั้ง เพื่อแชร์โควตา RapidAPI ร่วมกันทั้งทีม
+                — คัดลอก SQL ไปรันใน SQL Editor ของโปรเจกต์นี้ 1 ครั้ง เพื่อแชร์โควตา RapidAPI ร่วมกันทั้งทีม
               </span>
             </div>
           </div>
@@ -344,7 +360,8 @@ export const ProviderHealthMonitorPanel: React.FC<
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <CloudOff className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             <span className="truncate">
-              ซิงก์ Supabase ไม่สำเร็จ: {cloudSyncMeta.errorMessage}
+              ซิงก์ CMS DB{cloudSyncMeta.targetHost ? ` (${cloudSyncMeta.targetHost})` : ''} ไม่สำเร็จ:{' '}
+              {cloudSyncMeta.errorMessage}
             </span>
           </div>
           <button

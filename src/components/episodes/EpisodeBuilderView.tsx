@@ -55,6 +55,7 @@ export const EpisodeBuilderView: React.FC = () => {
     handleSelectCategory,
 
     activeRecipe,
+    appliedRecipeHighlight,
     applyRecipeForCategory,
 
     seriesLookbackCount,
@@ -317,6 +318,7 @@ export const EpisodeBuilderView: React.FC = () => {
         tagMap={tagMap}
         settings={settings}
         activeRecipe={activeRecipe}
+        appliedRecipeHighlight={appliedRecipeHighlight}
         onApplyRecipe={(recipe) => applyRecipeForCategory(mainCategoryTagId, recipe)}
         recipeShortfallNotice={recipeShortfallNotice}
         onDismissRecipeShortfall={() => setRecipeShortfallNotice(null)}

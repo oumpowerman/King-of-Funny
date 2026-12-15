@@ -87,6 +87,14 @@ export const DEFAULT_ARCHIVE_SERIES_CATEGORIES: ArchiveSeriesCategory[] = [
   },
 ];
 
+export interface ChannelCoverDriveFolderConfig {
+  channelId: string;
+  channelName: string;
+  folderId: string;
+  folderUrl: string;
+  updatedAt: string;
+}
+
 export interface SystemSettings {
   // 🔴 เกณฑ์สีแดง (RECENT_COOLDOWN — ห้ามใช้ซ้ำ)
   cooldownDays: number; // วันพักขั้นต่ำหลังใช้งานล่าสุด (Default: 14 วัน — ถ้าน้อยกว่านี้ = 🔴 สีแดง)
@@ -103,6 +111,7 @@ export interface SystemSettings {
   driveRootFolderUrl: string;
   driveApiKey?: string;
   savedDriveFolders?: SavedDriveFolderPreset[];
+  channelCoverDriveFolders?: Record<string, ChannelCoverDriveFolderConfig>;
   tierSubCategories?: TierSubCategoriesConfig;
   archiveSeriesCategories?: ArchiveSeriesCategory[];
   seriesToArchiveCategoryMap?: Record<string, string>;

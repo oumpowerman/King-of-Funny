@@ -57,11 +57,13 @@ export function useCMSFootageActions({
     tags: string[];
     driveFileUrl: string;
     thumbnailUrl?: string;
+    punchlineNote?: string;
     mascotNotes: string;
     durationSec?: number;
   }): Footage => {
     const nextId = generateNextId('FT', footageRef.current.map((f) => f.id));
     const cleanedTitle = cleanFootageTitle(payload.title);
+    const cleanedPunchline = (payload.punchlineNote || '').trim();
     const standardFileName = generateStandardFileName(nextId, cleanedTitle);
     const newFootage: Footage = {
       id: nextId,
@@ -74,6 +76,7 @@ export function useCMSFootageActions({
       tags: normalizeFootageTags(payload.tags),
       driveFileUrl: payload.driveFileUrl.trim(),
       ...(payload.thumbnailUrl ? { thumbnailUrl: payload.thumbnailUrl.trim() } : {}),
+      ...(cleanedPunchline ? { punchlineNote: cleanedPunchline } : {}),
       standardFileName,
       mascotNotes: payload.mascotNotes.trim(),
       createdAt: getReferenceTodayDate(),

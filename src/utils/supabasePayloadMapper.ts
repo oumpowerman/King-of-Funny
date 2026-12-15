@@ -255,6 +255,26 @@ export function mapEpisodeToSupabasePayload(
     });
   }
 
+  // 1.5 Cover Image / Thumbnail in Google Drive or URL (if present)
+  const coverUrl = resolveRealDriveUrl(ep.masterVideoInfo?.coverImageUrl);
+  if (coverUrl) {
+    const coverName =
+      ep.masterVideoInfo?.coverFileName?.trim() ||
+      `ปกคลิป_${ep.id}${
+        ep.masterVideoInfo?.coverChannelName
+          ? `_${ep.masterVideoInfo.coverChannelName}`
+          : ''
+      }`;
+    assets.push({
+      id: generateUUID(),
+      url: coverUrl,
+      name: coverName,
+      type: 'LINK',
+      category: 'Cover Image',
+      createdAt: ep.masterVideoInfo?.coverUpdatedAt || nowIso,
+    });
+  }
+
   // 2. Ranking footage clips (if includeAssets is true) - only filled slots, resolved with real footage title & drive url
   if (row.includeAssets && Array.isArray(ep.rankings)) {
     ep.rankings.forEach((slot, index) => {

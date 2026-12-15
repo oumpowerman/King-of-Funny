@@ -324,6 +324,7 @@ export function useEpisodeBuilder() {
     handleSelectSubcategory: step1.handleSelectSubcategory,
 
     activeRecipe: step2.activeRecipe,
+    appliedRecipeHighlight: step2.appliedRecipeHighlight,
     selectedFootageObjects: step2.selectedFootageObjects,
     applyRecipeForCategory: step2.applyRecipeForCategory,
 

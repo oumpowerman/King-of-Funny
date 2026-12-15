@@ -329,6 +329,7 @@ export interface CMSContextType {
     tags: string[];
     driveFileUrl: string;
     thumbnailUrl?: string;
+    punchlineNote?: string;
     mascotNotes: string;
     durationSec?: number;
   }) => Footage;

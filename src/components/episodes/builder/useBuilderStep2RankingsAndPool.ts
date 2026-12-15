@@ -91,6 +91,8 @@ export function useBuilderStep2RankingsAndPool({
   const [activeRecipe, setActiveRecipe] = useState<MixRecipeId>(
     'FORMULA_2_NEW_3_FRESH'
   );
+  const [appliedRecipeHighlight, setAppliedRecipeHighlight] =
+    useState<MixRecipeId | null>(null);
   const [activeSlotRank, setActiveSlotRank] = useState<RankNumber>(1);
   const [recipeShortfallNotice, setRecipeShortfallNotice] =
     useState<RecipeShortfallNotice | null>(null);
@@ -194,6 +196,8 @@ export function useBuilderStep2RankingsAndPool({
       });
 
       setRankings(nextRankings);
+      const hasAnySelectedClip = nextRankings.some((s) => Boolean(s.footageId));
+      setAppliedRecipeHighlight(hasAnySelectedClip ? recipeId : null);
       setRecipeShortfallNotice(shortfallNotice);
     },
     [
@@ -276,6 +280,10 @@ export function useBuilderStep2RankingsAndPool({
         existingRankings: rankings,
       });
       setRankings(nextRankings);
+      setAppliedRecipeHighlight(null);
+      if (!overrideRules) {
+        setActiveCustomPresetId(null);
+      }
 
       if (mixResult.matchedCount < 5) {
         setRecipeShortfallNotice({
@@ -519,6 +527,8 @@ export function useBuilderStep2RankingsAndPool({
   const clearAllSlots = () => {
     setRankings(DEFAULT_RANKINGS_1_TO_5);
     setCustomSlotRules((prev) => prev.map((r) => ({ ...r, locked: false })));
+    setAppliedRecipeHighlight(null);
+    setActiveCustomPresetId(null);
     setRecipeShortfallNotice(null);
   };
 
@@ -606,6 +616,8 @@ export function useBuilderStep2RankingsAndPool({
 
   return {
     activeRecipe,
+    appliedRecipeHighlight:
+      selectedFootageIds.length > 0 ? appliedRecipeHighlight : null,
     setActiveRecipe,
     selectedFootageObjects,
     applyRecipeForCategory,
@@ -627,7 +639,8 @@ export function useBuilderStep2RankingsAndPool({
     setIsCustomMixOpen,
     customSlotRules,
     lockedRanksMap,
-    activeCustomPresetId,
+    activeCustomPresetId:
+      selectedFootageIds.length > 0 ? activeCustomPresetId : null,
     savedMixPresets: settings.savedMixPresets || [],
     handleToggleSlotLock,
     handleUpdateSlotRule,

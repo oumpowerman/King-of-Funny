@@ -1,11 +1,16 @@
-import type { PostgrestError } from '@supabase/supabase-js';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import {
   SOCIAL_PROVIDER_HEALTH_SCOPE,
   SOCIAL_PROVIDER_HEALTH_TABLE,
   SOCIAL_PROVIDER_RECORD_RPC,
   SOCIAL_PROVIDER_RESET_RPC,
 } from '../constants/socialProviderHealthSql';
-import { createSupabaseClient, loadSupabaseConfig } from './supabaseService';
+import {
+  bootstrapCmsSupabaseConfigFromCloud,
+  getCmsSupabaseClient,
+  isCmsSupabaseConfigured,
+  loadCmsSupabaseDbConfig,
+} from '../firebase/cmsSupabaseConfig';
 import type {
   ProviderAttemptReport,
   ProviderHealthState,
@@ -28,6 +33,7 @@ export type ProviderCloudSyncStatus =
 export interface ProviderCloudSyncMeta {
   status: ProviderCloudSyncStatus;
   lastSyncedAt: string | null;
+  targetHost?: string;
   errorMessage?: string;
 }
 
@@ -63,6 +69,7 @@ export interface SupabaseHealthSyncResult {
   status: ProviderCloudSyncStatus;
   snapshot?: SocialProviderHealthSnapshot;
   syncedAt?: string;
+  targetHost?: string;
   errorMessage?: string;
 }
 
@@ -236,32 +243,62 @@ function classifyPostgrestFailure(error: PostgrestError | null | undefined): {
   if (isMissingSchema) {
     return {
       status: 'SCHEMA_MISSING',
-      message: `ยังไม่ได้สร้างตาราง ${SOCIAL_PROVIDER_HEALTH_TABLE} หรือฟังก์ชัน RPC ใน Supabase`,
+      message: `ยังไม่ได้สร้างตาราง ${SOCIAL_PROVIDER_HEALTH_TABLE} หรือฟังก์ชัน RPC ในฐานข้อมูล CMS หลัก`,
     };
   }
 
   return {
     status: 'ERROR',
-    message: error.message || 'ซิงก์ข้อมูลกับ Supabase ไม่สำเร็จ',
+    message: error.message || 'ซิงก์ข้อมูลกับฐานข้อมูล CMS หลักไม่สำเร็จ',
   };
 }
 
-function getConfiguredSupabaseClient() {
-  const config = loadSupabaseConfig();
-  if (!config.url.trim() || !config.anonKey.trim()) {
-    return null;
+function extractSafeSupabaseHost(rawUrl: string): string | undefined {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return undefined;
+  try {
+    return new URL(trimmed).hostname || undefined;
+  } catch {
+    return undefined;
   }
-  return createSupabaseClient(config);
 }
 
 /**
- * Fetches the 3 team-shared provider summary rows from Supabase (`scope_key = 'global'`).
+ * Resolves the Primary CMS Supabase client exclusively (no fallback to Kontent OS).
+ * Attempts a single cached Cloud bootstrap lookup if this browser has no local CMS DB config yet.
+ */
+async function resolvePrimaryCmsSupabaseClient(): Promise<{
+  client: SupabaseClient | null;
+  targetHost?: string;
+}> {
+  let config = loadCmsSupabaseDbConfig();
+  if (!isCmsSupabaseConfigured(config)) {
+    const bootstrapped = await bootstrapCmsSupabaseConfigFromCloud();
+    if (bootstrapped) {
+      config = bootstrapped;
+    } else {
+      config = loadCmsSupabaseDbConfig();
+    }
+  }
+
+  if (!isCmsSupabaseConfigured(config)) {
+    return { client: null, targetHost: undefined };
+  }
+
+  return {
+    client: getCmsSupabaseClient(config),
+    targetHost: extractSafeSupabaseHost(config.url),
+  };
+}
+
+/**
+ * Fetches the 3 team-shared provider summary rows from Primary CMS Supabase (`scope_key = 'global'`).
  * Always bounded with `.limit(10)`.
  */
 export async function fetchTeamProviderHealthFromSupabase(): Promise<SupabaseHealthSyncResult> {
-  const client = getConfiguredSupabaseClient();
+  const { client, targetHost } = await resolvePrimaryCmsSupabaseClient();
   if (!client) {
-    return { ok: false, status: 'NOT_CONFIGURED' };
+    return { ok: false, status: 'NOT_CONFIGURED', targetHost };
   }
 
   try {
@@ -279,6 +316,7 @@ export async function fetchTeamProviderHealthFromSupabase(): Promise<SupabaseHea
       return {
         ok: false,
         status: classified.status,
+        targetHost,
         errorMessage: classified.message,
       };
     }
@@ -292,13 +330,15 @@ export async function fetchTeamProviderHealthFromSupabase(): Promise<SupabaseHea
       status: 'SYNCED',
       snapshot: mapSupabaseRowsToHealthSnapshot(rows),
       syncedAt: new Date().toISOString(),
+      targetHost,
     };
   } catch (err) {
     return {
       ok: false,
       status: 'ERROR',
+      targetHost,
       errorMessage:
-        err instanceof Error ? err.message : 'เชื่อมต่อ Supabase ไม่สำเร็จ',
+        err instanceof Error ? err.message : 'เชื่อมต่อฐานข้อมูล CMS หลักไม่สำเร็จ',
     };
   }
 }
@@ -318,9 +358,9 @@ export async function pushTelemetryToSupabaseAtomic(params: {
   attempts?: ProviderAttemptReport[];
   rapidApiQuota?: RapidApiQuotaSnapshot | null;
 }): Promise<SupabaseHealthSyncResult> {
-  const client = getConfiguredSupabaseClient();
+  const { client, targetHost } = await resolvePrimaryCmsSupabaseClient();
   if (!client) {
-    return { ok: false, status: 'NOT_CONFIGURED' };
+    return { ok: false, status: 'NOT_CONFIGURED', targetHost };
   }
 
   const attempts = Array.isArray(params.attempts) ? params.attempts : [];
@@ -363,6 +403,7 @@ export async function pushTelemetryToSupabaseAtomic(params: {
         return {
           ok: false,
           status: classified.status,
+          targetHost,
           errorMessage: classified.message,
         };
       }
@@ -393,6 +434,7 @@ export async function pushTelemetryToSupabaseAtomic(params: {
         return {
           ok: false,
           status: classified.status,
+          targetHost,
           errorMessage: classified.message,
         };
       }
@@ -404,19 +446,20 @@ export async function pushTelemetryToSupabaseAtomic(params: {
     return {
       ok: false,
       status: 'ERROR',
+      targetHost,
       errorMessage:
-        err instanceof Error ? err.message : 'บันทึกสถิติขึ้น Supabase ไม่สำเร็จ',
+        err instanceof Error ? err.message : 'บันทึกสถิติขึ้นฐานข้อมูล CMS หลักไม่สำเร็จ',
     };
   }
 }
 
 /**
- * Atomically resets all 3 team-shared provider summary rows in Supabase.
+ * Atomically resets all 3 team-shared provider summary rows in Primary CMS Supabase.
  */
 export async function resetTeamProviderHealthInSupabase(): Promise<SupabaseHealthSyncResult> {
-  const client = getConfiguredSupabaseClient();
+  const { client, targetHost } = await resolvePrimaryCmsSupabaseClient();
   if (!client) {
-    return { ok: false, status: 'NOT_CONFIGURED' };
+    return { ok: false, status: 'NOT_CONFIGURED', targetHost };
   }
 
   try {
@@ -430,6 +473,7 @@ export async function resetTeamProviderHealthInSupabase(): Promise<SupabaseHealt
       return {
         ok: false,
         status: classified.status,
+        targetHost,
         errorMessage: classified.message,
       };
     }
@@ -443,13 +487,15 @@ export async function resetTeamProviderHealthInSupabase(): Promise<SupabaseHealt
       status: 'SYNCED',
       snapshot: mapSupabaseRowsToHealthSnapshot(rows),
       syncedAt: new Date().toISOString(),
+      targetHost,
     };
   } catch (err) {
     return {
       ok: false,
       status: 'ERROR',
+      targetHost,
       errorMessage:
-        err instanceof Error ? err.message : 'รีเซ็ตสถิติบน Supabase ไม่สำเร็จ',
+        err instanceof Error ? err.message : 'รีเซ็ตสถิติบนฐานข้อมูล CMS หลักไม่สำเร็จ',
     };
   }
 }

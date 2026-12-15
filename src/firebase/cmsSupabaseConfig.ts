@@ -19,8 +19,7 @@ export const DEFAULT_CMS_SUPABASE_DB_CONFIG: CmsSupabaseDbConfig = {
   enabled: true,
 };
 
-let cachedClient: SupabaseClient | null = null;
-let cachedClientKey = '';
+const cmsClientCache = new Map<string, SupabaseClient>();
 let bootstrapAttempted = false;
 
 const configListeners = new Set<(config: CmsSupabaseDbConfig) => void>();
@@ -54,8 +53,6 @@ export function saveCmsSupabaseDbConfig(
     updatedAt: new Date().toISOString(),
   };
   safeLocalStorageSet(CMS_SUPABASE_DB_STORAGE_KEY, JSON.stringify(normalized));
-  cachedClient = null;
-  cachedClientKey = '';
   configListeners.forEach((fn) => {
     try {
       fn(normalized);
@@ -139,22 +136,24 @@ export function getCmsSupabaseClient(
   const cfg = overrideConfig || loadCmsSupabaseDbConfig();
   if (!isCmsSupabaseConfigured(cfg)) return null;
 
-  const key = `${cfg.url}::${cfg.anonKey}`;
-  if (cachedClient && cachedClientKey === key && !overrideConfig) {
-    return cachedClient;
+  const url = cfg.url.trim().replace(/\/+$/, '');
+  const anonKey = cfg.anonKey.trim();
+  const key = `${url}::${anonKey}`;
+  const cached = cmsClientCache.get(key);
+  if (cached) {
+    return cached;
   }
 
-  const client = createClient(cfg.url, cfg.anonKey, {
+  const client = createClient(url, anonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'rrl-cms-supabase-auth-v1',
     },
   });
 
-  if (!overrideConfig) {
-    cachedClient = client;
-    cachedClientKey = key;
-  }
+  cmsClientCache.set(key, client);
   return client;
 }
 
