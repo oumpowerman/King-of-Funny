@@ -14,6 +14,11 @@ import {
   computeSeriesRelatedFootagePool,
 } from '../../../../utils/seriesExtractor';
 import { THAI_COLLATOR } from '../../../../utils/episodeValidator';
+import {
+  computeSeriesSequenceAudit,
+  EMPTY_SERIES_SEQUENCE_AUDIT,
+  SeriesSequenceAudit,
+} from '../../../../utils/seriesSequenceAudit';
 
 export interface CategoryRankingItem {
   seriesKey: string; // Canonical series key (e.g. "SERIES::คนเมายาสุดฮา")
@@ -34,6 +39,7 @@ export interface CategoryRankingItem {
   untouchedFootageInCat: number;
   usableFootageInCat: number;
   utilizationPercent: number;
+  sequenceAudit: SeriesSequenceAudit;
 }
 
 export interface ArchiveCategorySummary {
@@ -273,6 +279,8 @@ export function useMasterArchiveMetrics() {
       }
       latestBySeries[bucket.seriesKey] = latestEp;
 
+      const sequenceAudit = computeSeriesSequenceAudit(bucket.episodes, tagMap);
+
       // Smart suffix-stripped tag matching + manual custom binding override
       const tagMatch = findMatchedTagsForSeries(
         bucket.seriesKey,
@@ -371,6 +379,7 @@ export function useMasterArchiveMetrics() {
         untouchedFootageInCat,
         usableFootageInCat,
         utilizationPercent,
+        sequenceAudit,
       });
     }
 
@@ -453,6 +462,7 @@ export function useMasterArchiveMetrics() {
           untouchedFootageInCat: newCount,
           usableFootageInCat: usableCount,
           utilizationPercent: 0,
+          sequenceAudit: EMPTY_SERIES_SEQUENCE_AUDIT,
         };
       })
       .filter((r) => r.totalFootageInCat > 0)

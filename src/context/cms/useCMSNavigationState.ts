@@ -81,6 +81,7 @@ export function useCMSNavigationState() {
       seriesKey: seriesOptions?.seriesKey,
       seriesName: seriesOptions?.seriesName,
       matchedTagIds: seriesOptions?.matchedTagIds,
+      targetEpisodeNo: seriesOptions?.targetEpisodeNo,
       timestamp: Date.now(),
     });
     setActiveTab('EPISODE_BUILDER');

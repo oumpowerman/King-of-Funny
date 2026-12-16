@@ -29,6 +29,7 @@ import {
 
 export type ArchiveTab = 'EPISODES' | 'SERIES_SHELF';
 export type ViewMode = 'CARDS' | 'TABLE';
+export type ShelfSequenceFilter = 'ALL' | 'ISSUES_ONLY' | 'CLEAN_ONLY';
 export type SortOption =
   | 'DATE_DESC'
   | 'DATE_ASC'
@@ -79,8 +80,10 @@ export function useMasterArchiveFilter({
     'AND'
   );
 
-  // Series Shelf 0-EP Toggle (Default: false -> only show produced series)
+  // Series Shelf 0-EP Toggle & Sequence Filter
   const [showUnproducedSeries, setShowUnproducedSeries] = useState(false);
+  const [shelfSequenceFilter, setShelfSequenceFilter] =
+    useState<ShelfSequenceFilter>('ALL');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
@@ -135,20 +138,58 @@ export function useMasterArchiveFilter({
     [debouncedSearchQuery]
   );
 
-  // Series displayed in Series Shelf tab (Search-only across Active + optional 0-EP Series)
-  const shelfSeriesItems = useMemo(() => {
+  // Series displayed in Series Shelf tab (Search + optional 0-EP Series + Sequence Issue Filter)
+  const { shelfSeriesItems, shelfSequenceCounts } = useMemo(() => {
     const baseList = showUnproducedSeries
       ? [...categoryRanking, ...unproducedSeriesRanking]
       : categoryRanking;
 
-    if (queryTokens.length === 0) return baseList;
-    return baseList.filter((item) => {
-      const compactSeriesText = normalizeCompactSearchText(
-        `${item.seriesName} ${item.fullSeriesTitle} ${item.matchedTagNames.join(' ')}`
-      );
-      return matchesSmartSearchTokens(compactSeriesText, queryTokens);
-    });
-  }, [showUnproducedSeries, categoryRanking, unproducedSeriesRanking, queryTokens]);
+    const searchedList =
+      queryTokens.length === 0
+        ? baseList
+        : baseList.filter((item) => {
+            const compactSeriesText = normalizeCompactSearchText(
+              `${item.seriesName} ${item.fullSeriesTitle} ${item.matchedTagNames.join(' ')}`
+            );
+            return matchesSmartSearchTokens(compactSeriesText, queryTokens);
+          });
+
+    let issuesCount = 0;
+    let cleanCount = 0;
+    let totalMissingEps = 0;
+    for (let i = 0; i < searchedList.length; i++) {
+      const audit = searchedList[i].sequenceAudit;
+      if (audit?.hasIssue) {
+        issuesCount++;
+        totalMissingEps += audit.missingEpisodeNos.length;
+      } else {
+        cleanCount++;
+      }
+    }
+
+    const filteredList =
+      shelfSequenceFilter === 'ISSUES_ONLY'
+        ? searchedList.filter((item) => item.sequenceAudit?.hasIssue)
+        : shelfSequenceFilter === 'CLEAN_ONLY'
+        ? searchedList.filter((item) => !item.sequenceAudit?.hasIssue)
+        : searchedList;
+
+    return {
+      shelfSeriesItems: filteredList,
+      shelfSequenceCounts: {
+        all: searchedList.length,
+        issues: issuesCount,
+        clean: cleanCount,
+        totalMissingEps,
+      },
+    };
+  }, [
+    showUnproducedSeries,
+    categoryRanking,
+    unproducedSeriesRanking,
+    queryTokens,
+    shelfSequenceFilter,
+  ]);
 
   const availableSubcategories = useMemo(() => {
     const allowedMainIds = new Set(
@@ -425,6 +466,9 @@ export function useMasterArchiveFilter({
     setFootageTagMatchMode,
     showUnproducedSeries,
     setShowUnproducedSeries,
+    shelfSequenceFilter,
+    setShelfSequenceFilter,
+    shelfSequenceCounts,
     shelfSeriesItems,
     sortBy,
     setSortBy,

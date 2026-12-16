@@ -178,19 +178,23 @@ export function useBuilderSeriesTarget({
   }, [isTitleManuallyEdited, standardizedTitlePreview]);
 
   const selectExistingSeries = useCallback(
-    (seriesKey: string) => {
+    (seriesKey: string, overrideEpisodeNo?: number) => {
       const target = seriesCatalogMap[seriesKey];
       if (!target) return null;
       pendingLockSeriesKeyRef.current = null;
       setSeriesMode('EXISTING');
       setSelectedSeriesKey(target.seriesKey);
-      setManualEpisodeNo(null);
+      const hasOverride =
+        typeof overrideEpisodeNo === 'number' &&
+        Number.isFinite(overrideEpisodeNo) &&
+        overrideEpisodeNo >= 1;
+      const chosenEpNo = hasOverride
+        ? Math.floor(overrideEpisodeNo)
+        : target.nextEpisodeNo;
+      setManualEpisodeNo(chosenEpNo === target.nextEpisodeNo ? null : chosenEpNo);
       setIsTitleManuallyEdited(false);
       setTitle(
-        buildStandardizedSeriesEpisodeTitle(
-          target.seriesName,
-          target.nextEpisodeNo
-        )
+        buildStandardizedSeriesEpisodeTitle(target.seriesName, chosenEpNo)
       );
       return target;
     },
@@ -198,21 +202,29 @@ export function useBuilderSeriesTarget({
   );
 
   const switchToNewSeries = useCallback(
-    (initialName?: string) => {
+    (initialName?: string, overrideEpisodeNo?: number) => {
       pendingLockSeriesKeyRef.current = null;
       const fallbackName = cleanSeriesDisplayName(
         initialName !== undefined
           ? initialName
           : tagMap[mainCategoryTagId]?.name || ''
       );
+      const hasOverride =
+        typeof overrideEpisodeNo === 'number' &&
+        Number.isFinite(overrideEpisodeNo) &&
+        overrideEpisodeNo >= 1;
+      const chosenEpNo = hasOverride ? Math.floor(overrideEpisodeNo) : 1;
       setSeriesMode('NEW');
       setSelectedSeriesKey(null);
       setCustomSeriesName(fallbackName);
       setIsCustomSeriesNameEdited(Boolean(initialName && initialName.trim()));
-      setManualEpisodeNo(null);
+      setManualEpisodeNo(chosenEpNo === 1 ? null : chosenEpNo);
       setIsTitleManuallyEdited(false);
       setTitle(
-        buildStandardizedSeriesEpisodeTitle(fallbackName || 'คลิปเด็ด', 1)
+        buildStandardizedSeriesEpisodeTitle(
+          fallbackName || 'คลิปเด็ด',
+          chosenEpNo
+        )
       );
     },
     [tagMap, mainCategoryTagId]

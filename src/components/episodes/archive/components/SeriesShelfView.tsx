@@ -1,16 +1,24 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowRight,
-  Plus,
+  CheckCircle2,
+  ChevronRight,
+  Copy,
   Eye,
   EyeOff,
+  Plus,
   Search,
   Tag,
   X,
 } from 'lucide-react';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
+import {
+  formatSequenceIssueShortLabel,
+  formatSequenceIssueTooltip,
+} from '../../../../utils/seriesSequenceAudit';
 import type { MixRecipeId } from '../../../../utils/collisionDetector';
 import type {
   Episode,
@@ -19,6 +27,14 @@ import type {
 import type { ArchiveSeriesCategory } from '../../../../types/tag.types';
 import type { BuilderSeriesLaunchOptions } from '../../../../context/cms/cms.types';
 import type { CategoryRankingItem } from '../hooks/useMasterArchiveMetrics';
+import type { ShelfSequenceFilter } from '../hooks/useMasterArchiveFilter';
+
+interface ShelfSequenceCounts {
+  all: number;
+  issues: number;
+  clean: number;
+  totalMissingEps: number;
+}
 
 interface SeriesShelfViewProps {
   shelfSeriesItems: CategoryRankingItem[];
@@ -26,6 +42,9 @@ interface SeriesShelfViewProps {
   unproducedSeriesCount: number;
   showUnproducedSeries: boolean;
   onToggleShowUnproducedSeries: () => void;
+  shelfSequenceFilter: ShelfSequenceFilter;
+  onShelfSequenceFilterChange: (filter: ShelfSequenceFilter) => void;
+  shelfSequenceCounts: ShelfSequenceCounts;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   archiveCategories: ArchiveSeriesCategory[];
@@ -48,6 +67,9 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
   unproducedSeriesCount,
   showUnproducedSeries,
   onToggleShowUnproducedSeries,
+  shelfSequenceFilter,
+  onShelfSequenceFilterChange,
+  shelfSequenceCounts,
   searchQuery,
   onSearchChange,
   archiveCategories,
@@ -89,6 +111,55 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
             )}
           </div>
 
+          <div
+            role="group"
+            aria-label="กรองสถานะความต่อเนื่องของเลข EP"
+            className="inline-flex items-center p-0.5 rounded-xl bg-[#FAF7F2] border border-[#E2D8C9] font-mono tabular-nums text-xs shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => onShelfSequenceFilterChange('ALL')}
+              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                shelfSequenceFilter === 'ALL'
+                  ? 'bg-white text-[#2D2926] shadow-2xs'
+                  : 'text-[#6E665E] hover:text-[#2D2926]'
+              }`}
+            >
+              ทั้งหมด ({shelfSequenceCounts.all})
+            </button>
+            <button
+              type="button"
+              onClick={() => onShelfSequenceFilterChange('ISSUES_ONLY')}
+              title={
+                shelfSequenceCounts.totalMissingEps > 0
+                  ? `พบทั้งหมด ${shelfSequenceCounts.issues} รายการ (ขาดรวม ${shelfSequenceCounts.totalMissingEps} ตอน)`
+                  : 'กรองเฉพาะรายการที่เลข EP ข้ามหรือซ้ำ'
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                shelfSequenceFilter === 'ISSUES_ONLY'
+                  ? 'bg-amber-100 text-amber-900 shadow-2xs'
+                  : shelfSequenceCounts.issues > 0
+                  ? 'text-amber-700 hover:bg-amber-50'
+                  : 'text-[#8C8277] hover:text-[#2D2926]'
+              }`}
+            >
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span>EP ข้าม/ซ้ำ ({shelfSequenceCounts.issues})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onShelfSequenceFilterChange('CLEAN_ONLY')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                shelfSequenceFilter === 'CLEAN_ONLY'
+                  ? 'bg-emerald-50 text-emerald-800 shadow-2xs'
+                  : 'text-[#6E665E] hover:text-[#2D2926]'
+              }`}
+            >
+              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+              <span>ครบปกติ ({shelfSequenceCounts.clean})</span>
+            </button>
+          </div>
+
           <span className="text-xs text-[#6E665E] font-mono tabular-nums whitespace-nowrap">
             {shelfSeriesItems.length} รายการ ·{' '}
             <strong className="text-[#224A2D]">
@@ -127,10 +198,21 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
 
       {/* Series Cards Grid (Single Authoritative Series Overview + Tag Binding + Stock Utilization) */}
       {shelfSeriesItems.length === 0 ? (
-        <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-10 text-center space-y-2 shadow-2xs">
+        <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-10 text-center space-y-2.5 shadow-2xs">
           <p className="text-sm font-bold text-[#2D2926]">
-            ไม่พบรายการที่ตรงกับเงื่อนไข
+            {shelfSequenceFilter === 'ISSUES_ONLY'
+              ? 'ไม่พบรายการที่เลข EP ข้ามหรือซ้ำ'
+              : 'ไม่พบรายการที่ตรงกับเงื่อนไข'}
           </p>
+          {shelfSequenceFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => onShelfSequenceFilterChange('ALL')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF2E1] hover:bg-[#F2E3C2] text-[#6B4616] border border-[#DFC69E] cursor-pointer"
+            >
+              <span>ดูรายการทั้งหมด ({shelfSequenceCounts.all})</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -139,10 +221,15 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
             const latestParsedEpNo = latestEp
               ? extractEpisodeSeriesInfo(latestEp).parsedEpisodeNo
               : 0;
-            const nextEpNumber =
+            const sequentialNextEp =
               latestParsedEpNo > 0
                 ? latestParsedEpNo + 1
                 : item.episodeCount + 1;
+            const seqAudit = item.sequenceAudit;
+            const isFillingMissing = seqAudit?.isFillingMissing ?? false;
+            const targetNextEpNumber = isFillingMissing
+              ? seqAudit.recommendedNextEpisodeNo
+              : sequentialNextEp;
             const estProducible = Math.floor(item.usableFootageInCat / 5);
             const isUnproduced = item.episodeCount === 0;
 
@@ -243,6 +330,33 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
                     </div>
                   </div>
 
+                  {/* EP Sequence Gap / Duplicate Alert Strip (Clickable -> view series episodes) */}
+                  {seqAudit?.hasIssue && (
+                    <button
+                      type="button"
+                      onClick={() => onViewCategoryEpisodes(item.seriesKey)}
+                      title={formatSequenceIssueTooltip(seqAudit)}
+                      aria-label={`แจ้งเตือนลำดับตอน ${item.seriesName}: ${formatSequenceIssueShortLabel(seqAudit)}`}
+                      className={`w-full px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer text-left min-w-0 ${
+                        seqAudit.hasMissing
+                          ? 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-200/90 text-amber-900'
+                          : 'bg-rose-50/90 hover:bg-rose-100/80 border-rose-200/90 text-rose-900'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        {seqAudit.hasMissing ? (
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        )}
+                        <span className="font-mono tabular-nums truncate">
+                          {formatSequenceIssueShortLabel(seqAudit)}
+                        </span>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                    </button>
+                  )}
+
                   {/* Consolidated Stats & Footage Utilization Strip */}
                   <div className="p-2.5 bg-[#FAF6F0] rounded-xl border border-[#EDE5D8] space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
@@ -315,13 +429,28 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
                             item.episodeCount > 0 ? item.seriesKey : undefined,
                           seriesName: item.seriesName,
                           matchedTagIds: item.matchedTagIds,
+                          targetEpisodeNo: isFillingMissing
+                            ? targetNextEpNumber
+                            : undefined,
                         }
                       );
                     }}
-                    className="py-1.5 px-3 text-xs font-bold text-[#224A2D] bg-[#E6F2E6] hover:bg-[#D5E8D5] border border-[#A5C9A3] rounded-xl transition-colors shadow-2xs cursor-pointer flex items-center gap-1 shrink-0 tabular-nums"
+                    title={
+                      isFillingMissing
+                        ? `สร้าง EP.${targetNextEpNumber} เพื่อเติมตอนที่ขาดของรายการนี้`
+                        : `สร้างตอนถัดไป EP.${targetNextEpNumber}`
+                    }
+                    className={`py-1.5 px-3 text-xs font-bold border rounded-xl transition-colors shadow-2xs cursor-pointer flex items-center gap-1 shrink-0 tabular-nums ${
+                      isFillingMissing
+                        ? 'text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300'
+                        : 'text-[#224A2D] bg-[#E6F2E6] hover:bg-[#D5E8D5] border-[#A5C9A3]'
+                    }`}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>EP.{nextEpNumber}</span>
+                    <span>
+                      EP.{targetNextEpNumber}
+                      {isFillingMissing ? ' (ขาด)' : ''}
+                    </span>
                   </button>
                 </div>
                 </div>

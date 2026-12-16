@@ -79,8 +79,14 @@ interface UseBuilderStep1CategoryAndPreselectParams {
   >;
   setPickerPage: React.Dispatch<React.SetStateAction<number>>;
   setPreselectNotice: React.Dispatch<React.SetStateAction<string | null>>;
-  selectExistingSeries: (seriesKey: string) => BuilderSeriesCatalogItem | null;
-  switchToNewSeries: (initialCustomName?: string) => void;
+  selectExistingSeries: (
+    seriesKey: string,
+    overrideEpisodeNo?: number
+  ) => BuilderSeriesCatalogItem | null;
+  switchToNewSeries: (
+    initialCustomName?: string,
+    overrideEpisodeNo?: number
+  ) => void;
   syncDefaultForPrimaryTag: (primaryTagId: string) => void;
   applyCustomPreselectTitle: (customTitle: string) => void;
   builderPreselectRequest: BuilderPreselectRequest | null;
@@ -362,6 +368,7 @@ export function useBuilderStep1CategoryAndPreselect({
       seriesKey: reqSeriesKey,
       seriesName: reqSeriesName,
       matchedTagIds: reqMatchedTagIds,
+      targetEpisodeNo: reqTargetEpisodeNo,
     } = builderPreselectRequest;
 
     const validSeriesTags = (reqMatchedTagIds || []).filter((id) =>
@@ -396,19 +403,29 @@ export function useBuilderStep1CategoryAndPreselect({
     // Lock Series target when launched from Master Archive Series Shelf/Drawer
     let resolvedSeriesKey = reqSeriesKey || '';
     let preselectLabel = `#${targetTag?.name || resolvedPrimaryId}`;
+    const hasTargetEpOverride =
+      typeof reqTargetEpisodeNo === 'number' &&
+      Number.isFinite(reqTargetEpisodeNo) &&
+      reqTargetEpisodeNo >= 1;
+
     if (reqSeriesKey) {
-      const matched = selectExistingSeries(reqSeriesKey);
+      const matched = selectExistingSeries(reqSeriesKey, reqTargetEpisodeNo);
       if (matched) {
         resolvedSeriesKey = matched.seriesKey;
-        preselectLabel = `${matched.fullSeriesTitle} (EP.${matched.nextEpisodeNo})`;
+        const activeEpNo = hasTargetEpOverride
+          ? Math.floor(reqTargetEpisodeNo)
+          : matched.nextEpisodeNo;
+        preselectLabel = hasTargetEpOverride
+          ? `${matched.fullSeriesTitle} (เติมตอนที่ขาด EP.${activeEpNo})`
+          : `${matched.fullSeriesTitle} (EP.${activeEpNo})`;
       } else if (reqSeriesName) {
         resolvedSeriesKey = buildCanonicalSeriesKeyFromName(reqSeriesName);
-        switchToNewSeries(reqSeriesName);
+        switchToNewSeries(reqSeriesName, reqTargetEpisodeNo);
         preselectLabel = `5 อันดับ ${reqSeriesName}`;
       }
     } else if (reqSeriesName) {
       resolvedSeriesKey = buildCanonicalSeriesKeyFromName(reqSeriesName);
-      switchToNewSeries(reqSeriesName);
+      switchToNewSeries(reqSeriesName, reqTargetEpisodeNo);
       preselectLabel = `5 อันดับ ${reqSeriesName}`;
     } else {
       resolvedSeriesKey = buildCanonicalSeriesKeyFromName(

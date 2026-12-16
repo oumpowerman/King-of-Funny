@@ -120,6 +120,7 @@ export interface BuilderSeriesLaunchOptions {
   seriesKey?: string;
   seriesName?: string;
   matchedTagIds?: string[];
+  targetEpisodeNo?: number;
 }
 
 export interface BuilderPreselectRequest {
@@ -132,6 +133,7 @@ export interface BuilderPreselectRequest {
   seriesKey?: string;
   seriesName?: string;
   matchedTagIds?: string[];
+  targetEpisodeNo?: number;
   timestamp: number;
 }
 

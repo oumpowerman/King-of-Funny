@@ -173,6 +173,9 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     setFootageTagMatchMode,
     showUnproducedSeries,
     setShowUnproducedSeries,
+    shelfSequenceFilter,
+    setShelfSequenceFilter,
+    shelfSequenceCounts,
     shelfSeriesItems,
     sortBy,
     setSortBy,
@@ -250,6 +253,9 @@ export const MasterEpisodeArchiveView: React.FC = () => {
               onToggleShowUnproducedSeries={() =>
                 setShowUnproducedSeries((prev) => !prev)
               }
+              shelfSequenceFilter={shelfSequenceFilter}
+              onShelfSequenceFilterChange={setShelfSequenceFilter}
+              shelfSequenceCounts={shelfSequenceCounts}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               archiveCategories={archiveCategories}
