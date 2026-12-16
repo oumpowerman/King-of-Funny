@@ -3,6 +3,7 @@ import { EpisodeProductionTarget } from '../../types/episode.types';
 import { RawSource } from '../../types/source.types';
 import { MixRecipeId } from '../../utils/collisionDetector';
 import { SupabaseSyncFilterPreset } from '../../types/supabaseSync.types';
+import { readEpisodeIdFromLocation } from '../../utils/episodeShareUrl';
 import {
   ActiveNavTab,
   BuilderPreselectRequest,
@@ -11,7 +12,9 @@ import {
 } from './cms.types';
 
 export function useCMSNavigationState() {
-  const [activeTab, setActiveTab] = useState<ActiveNavTab>('DASHBOARD');
+  const [activeTab, setActiveTab] = useState<ActiveNavTab>(() =>
+    readEpisodeIdFromLocation() ? 'MASTER_ARCHIVE' : 'DASHBOARD'
+  );
   const [selectedTagFilter, setSelectedTagFilter] = useState<string[]>([]);
   // Unified Tag Studio & Cooldown Rules Modal state
   const [isThreeTierManagerOpen, setIsThreeTierManagerOpen] = useState(false);
@@ -50,7 +53,9 @@ export function useCMSNavigationState() {
   const [activeSourceForSplitting, setActiveSourceForSplitting] = useState<RawSource | null>(null);
   const [traceabilityFootageId, setTraceabilityFootageId] = useState<string | null>(null);
   const [previewFootageId, setPreviewFootageId] = useState<string | null>(null);
-  const [selectedEpisodeDetailId, setSelectedEpisodeDetailId] = useState<string | null>(null);
+  const [selectedEpisodeDetailId, setSelectedEpisodeDetailId] = useState<
+    string | null
+  >(() => readEpisodeIdFromLocation());
   const [builderPreselectRequest, setBuilderPreselectRequest] =
     useState<BuilderPreselectRequest | null>(null);
   const [footageVaultFilterRequest, setFootageVaultFilterRequest] =

@@ -40,6 +40,10 @@ import {
   readPendingShareTarget,
   savePendingShareTarget,
 } from './utils/platformDetector';
+import {
+  readEpisodeIdFromLocation,
+  syncEpisodeIdToUrl,
+} from './utils/episodeShareUrl';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider } from './context/AuthContext';
 import { EpisodeZipExportProvider } from './context/EpisodeZipExportContext';
@@ -49,6 +53,8 @@ const MainWorkspace: React.FC = () => {
   const {
     activeTab,
     setActiveTab,
+    selectedEpisodeDetailId,
+    setSelectedEpisodeDetailId,
     setIsDirectFootageModalOpen,
     isSupabaseSyncModalOpen,
     setIsSupabaseSyncModalOpen,
@@ -60,9 +66,9 @@ const MainWorkspace: React.FC = () => {
     useState<SharedFootageInitialData | null>(null);
 
   // Intercept Web Share Target launches (?share-target=1&title=...&text=...&url=...)
-  // and open the unified DirectFootageModal directly, with reload-safe session backup.
+  // and Episode Deep-Links (?ep=EP-0217) on mount and browser back/forward navigation.
   useEffect(() => {
-    const consumeShareTargetFromLocation = () => {
+    const consumeLocationIntent = () => {
       const params = new URLSearchParams(window.location.search);
       const isShareTarget = params.get('share-target') === '1';
       const rawUrl = params.get('url');
@@ -77,6 +83,7 @@ const MainWorkspace: React.FC = () => {
           suggestedTitle: parsed.suggestedTitle,
           fallbackNote: parsed.fallbackNote,
         });
+        setSelectedEpisodeDetailId(null);
         setActiveTab('FOOTAGE_LIBRARY');
         setIsDirectFootageModalOpen(true);
 
@@ -85,10 +92,18 @@ const MainWorkspace: React.FC = () => {
         window.history.replaceState({}, document.title, cleanUrl);
         return true;
       }
+
+      const deepLinkedEpisodeId = readEpisodeIdFromLocation(window.location.search);
+      if (deepLinkedEpisodeId) {
+        setActiveTab('MASTER_ARCHIVE');
+        setSelectedEpisodeDetailId(deepLinkedEpisodeId);
+        return true;
+      }
+
       return false;
     };
 
-    const handledFromUrl = consumeShareTargetFromLocation();
+    const handledFromUrl = consumeLocationIntent();
     if (!handledFromUrl) {
       const pending = readPendingShareTarget();
       if (pending && (pending.url || pending.suggestedTitle || pending.fallbackNote)) {
@@ -102,11 +117,24 @@ const MainWorkspace: React.FC = () => {
       }
     }
 
-    window.addEventListener('popstate', consumeShareTargetFromLocation);
-    return () => {
-      window.removeEventListener('popstate', consumeShareTargetFromLocation);
+    const handlePopState = () => {
+      const handled = consumeLocationIntent();
+      if (!handled) {
+        setSelectedEpisodeDetailId(null);
+      }
     };
-  }, [setActiveTab, setIsDirectFootageModalOpen]);
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [setActiveTab, setIsDirectFootageModalOpen, setSelectedEpisodeDetailId]);
+
+  // Keep browser address bar synced with the open episode (?ep=EP-xxxx)
+  // so copying directly from the URL bar also works for sharing with editors.
+  useEffect(() => {
+    syncEpisodeIdToUrl(selectedEpisodeDetailId);
+  }, [selectedEpisodeDetailId]);
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900">

@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Lock,
   Trash2,
+  ExternalLink,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
@@ -27,7 +28,10 @@ import { EpisodeMasterLinksForm } from './detail/EpisodeMasterLinksForm';
 import { EpisodeDeleteConfirmModal } from './detail/EpisodeDeleteConfirmModal';
 import { FootagePickerSubModal } from './detail/FootagePickerSubModal';
 import { EpisodeCoverManagerPanel } from './cover/EpisodeCoverManagerPanel';
+import { EpisodeDeepLinkFallbackModal } from './detail/EpisodeDeepLinkFallbackModal';
 import { EpisodeZipActionButton } from './archive/components/EpisodeZipActionButton';
+import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkButton';
+import { findEpisodeByIdCaseInsensitive } from '../../utils/episodeShareUrl';
 import type { EpisodeRankingSlot, PublishSlot } from '../../types/episode.types';
 import type { RankNumber } from './builder/builder.types';
 
@@ -46,9 +50,11 @@ export const EpisodeDetailModal: React.FC = () => {
     setTraceabilityFootageId,
     previewFootageId,
     setPreviewFootageId,
+    isCloudSynced,
+    manualDeltaRefresh,
   } = useCMS();
 
-  const episode = episodes.find((e) => e.id === selectedEpisodeDetailId) || null;
+  const episode = findEpisodeByIdCaseInsensitive(episodes, selectedEpisodeDetailId);
 
   // Edit Mode Toggle
   const [isEditMode, setIsEditMode] = useState(false);
@@ -99,10 +105,23 @@ export const EpisodeDetailModal: React.FC = () => {
       setIsDeleteConfirmOpen(false);
       setIsDeletingEpisode(false);
       setDeleteEpisodeError(null);
+      if (selectedEpisodeDetailId && selectedEpisodeDetailId !== episode.id) {
+        setSelectedEpisodeDetailId(episode.id);
+      }
     }
-  }, [episode]);
+  }, [episode, selectedEpisodeDetailId, setSelectedEpisodeDetailId]);
 
-  if (!episode) return null;
+  if (!episode) {
+    if (!selectedEpisodeDetailId) return null;
+    return (
+      <EpisodeDeepLinkFallbackModal
+        episodeId={selectedEpisodeDetailId}
+        isCloudSynced={isCloudSynced}
+        onRefreshFromCloud={manualDeltaRefresh}
+        onClose={() => setSelectedEpisodeDetailId(null)}
+      />
+    );
+  }
 
   const rankingFootages = episode.rankings.map((slot) => ({
     slot,
@@ -356,6 +375,7 @@ export const EpisodeDetailModal: React.FC = () => {
                     <span>แก้ไขรายละเอียด & ส่วนผสม</span>
                   </button>
                   <EpisodeZipActionButton episode={episode} variant="detail" />
+                  <EpisodeShareLinkButton episode={episode} variant="detail" />
                 </>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -568,7 +588,26 @@ export const EpisodeDetailModal: React.FC = () => {
                                 )}
                               </td>
                               <td className="py-3.5 px-4 font-mono font-bold text-[#6B4616] whitespace-nowrap align-top">
-                                {slot.footageId || '—'}
+                                <div className="inline-flex items-center gap-1.5">
+                                  <span>{slot.footageId || '—'}</span>
+                                  {footage && (footage.driveFileUrl || footage.originalUrl) && (
+                                    <a
+                                      href={footage.driveFileUrl || footage.originalUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      aria-label={`เปิดไฟล์ ${footage.id} เพื่อดาวน์โหลด`}
+                                      title={
+                                        footage.driveFileUrl
+                                          ? 'เปิดไฟล์วิดีโอใน Google Drive'
+                                          : 'เปิดลิงก์ต้นฉบับ'
+                                      }
+                                      className="inline-flex items-center justify-center p-1 rounded-md text-[#6B4616] hover:bg-[#FAF2E1] border border-transparent hover:border-[#E6D4B3] transition-colors"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-3.5 px-4 align-top">
                                 <div className="flex flex-wrap items-center gap-2">

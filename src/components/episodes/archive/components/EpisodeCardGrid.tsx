@@ -28,6 +28,7 @@ import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
 import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
 import { EpisodeZipActionButton } from './EpisodeZipActionButton';
+import { EpisodeShareLinkButton } from './EpisodeShareLinkButton';
 import type { Episode } from '../../../../types/episode.types';
 import type { EpisodeFootageMix } from '../hooks/useMasterArchiveMetrics';
 
@@ -361,6 +362,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                       <span>วนใช้ {mix.recycledCount}</span>
                     </span>
+                    <EpisodeShareLinkButton episode={ep} variant="card" />
                     <EpisodeZipActionButton episode={ep} variant="card" />
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors" />
                   </div>

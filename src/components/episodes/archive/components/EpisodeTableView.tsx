@@ -22,6 +22,7 @@ import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
 import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
 import { EpisodeZipActionButton } from './EpisodeZipActionButton';
+import { EpisodeShareLinkButton } from './EpisodeShareLinkButton';
 import type { Episode } from '../../../../types/episode.types';
 import type { EpisodeFootageMix } from '../hooks/useMasterArchiveMetrics';
 import type { SortOption } from '../hooks/useMasterArchiveFilter';
@@ -150,7 +151,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 </th>
 
                 {/* 7. Action */}
-                <th className="py-3 px-3 w-20 text-right whitespace-nowrap">ZIP</th>
+                <th className="py-3 px-3 w-28 text-right whitespace-nowrap">ส่งงาน</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-indigo-100/60 text-xs">
@@ -282,6 +283,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
 
                     <td className="py-3 px-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <EpisodeShareLinkButton episode={ep} variant="table" />
                         <EpisodeZipActionButton episode={ep} variant="table" />
                         <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 inline-block transition-colors" />
                       </div>
