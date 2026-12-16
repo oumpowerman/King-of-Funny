@@ -16,8 +16,25 @@ import {
   loadSocialProviderHealth,
 } from '../../../services/socialProviderHealthService';
 import type { Footage } from '../../../types/footage.types';
-import { generateStandardFileName } from '../../../utils/fileNameGenerator';
+import {
+  generateStandardFileName,
+  hasRealDriveLink,
+} from '../../../utils/fileNameGenerator';
+import type { BatchLocalVideoDraft } from '../../../utils/batchLocalMp4Matcher';
 import type { BatchQueueStatus } from './DriveAutoUploadControlPanel';
+
+export interface LocalBatchUploadStatus {
+  isRunning: boolean;
+  total: number;
+  processed: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  currentDraftId?: string;
+  currentFootageId?: string;
+  currentFileName?: string;
+  authError?: boolean;
+}
 
 const EMPTY_BATCH_STATUS: BatchQueueStatus = {
   isRunning: false,
@@ -28,6 +45,16 @@ const EMPTY_BATCH_STATUS: BatchQueueStatus = {
   failed: 0,
   completedDurationsMs: [],
   haltAlert: null,
+};
+
+const EMPTY_LOCAL_BATCH_STATUS: LocalBatchUploadStatus = {
+  isRunning: false,
+  total: 0,
+  processed: 0,
+  succeeded: 0,
+  failed: 0,
+  skipped: 0,
+  authError: false,
 };
 
 interface UseQuickDriveBatchUploadParams {
@@ -60,16 +87,22 @@ export function useQuickDriveBatchUpload({
   >({});
   const [batchStatus, setBatchStatus] =
     useState<BatchQueueStatus>(EMPTY_BATCH_STATUS);
+  const [localBatchUploadStatus, setLocalBatchUploadStatus] =
+    useState<LocalBatchUploadStatus>(EMPTY_LOCAL_BATCH_STATUS);
   const batchAbortRef = useRef<boolean>(false);
+  const localBatchAbortRef = useRef<boolean>(false);
 
   const resetBatchState = useCallback(() => {
     setItemUploadProgressMap({});
     setBatchStatus(EMPTY_BATCH_STATUS);
+    setLocalBatchUploadStatus(EMPTY_LOCAL_BATCH_STATUS);
     batchAbortRef.current = false;
+    localBatchAbortRef.current = false;
   }, []);
 
   const abortBatch = useCallback(() => {
     batchAbortRef.current = true;
+    localBatchAbortRef.current = true;
   }, []);
 
   const updateItemProgress = useCallback(
@@ -354,13 +387,204 @@ export function useQuickDriveBatchUpload({
     }));
   }, []);
 
+  const handleStartLocalFilesBatchUpload = useCallback(
+    async (params: {
+      drafts: BatchLocalVideoDraft[];
+      queueFootages: Footage[];
+      skipAlreadyLinked: boolean;
+      onUpdateDraftStatus: (
+        draftId: string,
+        patch: Partial<Pick<BatchLocalVideoDraft, 'status' | 'errorMessage'>>
+      ) => void;
+    }) => {
+      const { drafts, queueFootages, skipAlreadyLinked, onUpdateDraftStatus } =
+        params;
+
+      const footageById = new Map<string, Footage>();
+      for (const ft of queueFootages) {
+        footageById.set(ft.id, ft);
+      }
+
+      const candidates = drafts.filter(
+        (d) =>
+          Boolean(d.matchedFootageId) &&
+          (d.status === 'PENDING' || d.status === 'ERROR')
+      );
+      if (candidates.length === 0) return;
+
+      if (!driveAccessToken) {
+        await onConnectGoogleDrive();
+        return;
+      }
+
+      localBatchAbortRef.current = false;
+
+      let preSkipped = 0;
+      let preFailed = 0;
+      const runnable: Array<{ draft: BatchLocalVideoDraft; footage: Footage }> =
+        [];
+
+      for (const draft of candidates) {
+        const target = draft.matchedFootageId
+          ? footageById.get(draft.matchedFootageId)
+          : undefined;
+        if (!target) {
+          onUpdateDraftStatus(draft.draftId, {
+            status: 'ERROR',
+            errorMessage: 'ไม่พบรายการ FT นี้ในคิวปัจจุบัน',
+          });
+          preFailed += 1;
+          continue;
+        }
+
+        const liveDrive = getFieldValue(
+          target.id,
+          'driveFileUrl',
+          target.driveFileUrl || ''
+        );
+        if (skipAlreadyLinked && hasRealDriveLink(liveDrive)) {
+          onUpdateDraftStatus(draft.draftId, {
+            status: 'SKIPPED',
+            errorMessage: 'ข้ามเนื่องจากมีลิงก์ Google Drive อยู่แล้ว',
+          });
+          preSkipped += 1;
+          continue;
+        }
+
+        runnable.push({ draft, footage: target });
+      }
+
+      const totalCount = runnable.length + preSkipped + preFailed;
+      if (runnable.length === 0) {
+        setLocalBatchUploadStatus({
+          isRunning: false,
+          total: totalCount,
+          processed: totalCount,
+          succeeded: 0,
+          failed: preFailed,
+          skipped: preSkipped,
+          authError: false,
+        });
+        return;
+      }
+
+      let processed = preSkipped + preFailed;
+      let succeeded = 0;
+      let failed = preFailed;
+      const skipped = preSkipped;
+
+      setLocalBatchUploadStatus({
+        isRunning: true,
+        total: totalCount,
+        processed,
+        succeeded,
+        failed,
+        skipped,
+        currentDraftId: runnable[0].draft.draftId,
+        currentFootageId: runnable[0].footage.id,
+        currentFileName: runnable[0].draft.file.name,
+        authError: false,
+      });
+
+      let authExpired = false;
+
+      for (const { draft, footage } of runnable) {
+        if (localBatchAbortRef.current) break;
+
+        setLocalBatchUploadStatus((prev) => ({
+          ...prev,
+          currentDraftId: draft.draftId,
+          currentFootageId: footage.id,
+          currentFileName: draft.file.name,
+        }));
+
+        onUpdateDraftStatus(draft.draftId, {
+          status: 'UPLOADING',
+          errorMessage: undefined,
+        });
+
+        const outcome = await handleSingleItemAutoUpload(footage, draft.file);
+        processed += 1;
+
+        if (outcome.ok) {
+          succeeded += 1;
+          onUpdateDraftStatus(draft.draftId, {
+            status: 'DONE',
+            errorMessage: undefined,
+          });
+        } else {
+          failed += 1;
+          onUpdateDraftStatus(draft.draftId, {
+            status: 'ERROR',
+            errorMessage:
+              outcome.errorMessage || 'อัปโหลดขึ้น Google Drive ไม่สำเร็จ',
+          });
+
+          if (outcome.errorCode === 'DRIVE_AUTH_EXPIRED') {
+            authExpired = true;
+            setLocalBatchUploadStatus({
+              isRunning: false,
+              total: totalCount,
+              processed,
+              succeeded,
+              failed,
+              skipped,
+              authError: true,
+            });
+            break;
+          }
+        }
+
+        setLocalBatchUploadStatus((prev) => ({
+          ...prev,
+          processed,
+          succeeded,
+          failed,
+          skipped,
+        }));
+      }
+
+      if (!authExpired) {
+        setLocalBatchUploadStatus({
+          isRunning: false,
+          total: totalCount,
+          processed,
+          succeeded,
+          failed,
+          skipped,
+          authError: false,
+        });
+      }
+    },
+    [
+      driveAccessToken,
+      getFieldValue,
+      handleSingleItemAutoUpload,
+      onConnectGoogleDrive,
+    ]
+  );
+
+  const handleStopLocalFilesBatchUpload = useCallback(() => {
+    localBatchAbortRef.current = true;
+    setLocalBatchUploadStatus((prev) => ({
+      ...prev,
+      isRunning: false,
+      currentDraftId: undefined,
+      currentFootageId: undefined,
+      currentFileName: undefined,
+    }));
+  }, []);
+
   return {
     itemUploadProgressMap,
     batchStatus,
+    localBatchUploadStatus,
     resetBatchState,
     abortBatch,
     handleSingleItemAutoUpload,
     handleStartBatchQueue,
     handleStopBatchQueue,
+    handleStartLocalFilesBatchUpload,
+    handleStopLocalFilesBatchUpload,
   };
 }

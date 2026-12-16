@@ -41,6 +41,7 @@ export function useCMSEpisodeActions({
     );
 
     const fullMasterInfo: MasterVideoInfo = {
+      ...(episodePayload.masterVideoInfo || {}),
       masterFileName: episodePayload.masterVideoInfo?.masterFileName || autoMasterFileName,
       masterDriveUrl:
         episodePayload.masterVideoInfo?.masterDriveUrl ||
@@ -53,24 +54,6 @@ export function useCMSEpisodeActions({
       performanceNote:
         episodePayload.masterVideoInfo?.performanceNote ||
         'รออัปเดตสถิติยอดวิวหลังเผยแพร่',
-      ...(episodePayload.masterVideoInfo?.coverImageUrl !== undefined
-        ? { coverImageUrl: episodePayload.masterVideoInfo.coverImageUrl }
-        : {}),
-      ...(episodePayload.masterVideoInfo?.coverDriveFileId !== undefined
-        ? { coverDriveFileId: episodePayload.masterVideoInfo.coverDriveFileId }
-        : {}),
-      ...(episodePayload.masterVideoInfo?.coverFileName !== undefined
-        ? { coverFileName: episodePayload.masterVideoInfo.coverFileName }
-        : {}),
-      ...(episodePayload.masterVideoInfo?.coverChannelId !== undefined
-        ? { coverChannelId: episodePayload.masterVideoInfo.coverChannelId }
-        : {}),
-      ...(episodePayload.masterVideoInfo?.coverChannelName !== undefined
-        ? { coverChannelName: episodePayload.masterVideoInfo.coverChannelName }
-        : {}),
-      ...(episodePayload.masterVideoInfo?.coverUpdatedAt !== undefined
-        ? { coverUpdatedAt: episodePayload.masterVideoInfo.coverUpdatedAt }
-        : {}),
     };
 
     if (episodePayload.id) {

@@ -19,6 +19,7 @@ import type {
   CategoryRankingItem,
   EpisodeFootageMix,
 } from './useMasterArchiveMetrics';
+import type { EpisodeSequenceIssueInfo } from '../../../../utils/seriesSequenceAudit';
 
 import {
   getEpisodeSmartSearchIndex,
@@ -44,6 +45,7 @@ interface UseMasterArchiveFilterProps {
   categoryRanking: CategoryRankingItem[];
   unproducedSeriesRanking: CategoryRankingItem[];
   episodeSeriesKeyMap: Record<string, string>;
+  episodeSequenceIssueMap: Record<string, EpisodeSequenceIssueInfo>;
   episodeFootageTagsMap: Record<string, Set<string>>;
   getEpisodeFootageMix: (ep: Episode) => EpisodeFootageMix;
 }
@@ -52,6 +54,7 @@ export function useMasterArchiveFilter({
   categoryRanking,
   unproducedSeriesRanking,
   episodeSeriesKeyMap,
+  episodeSequenceIssueMap,
   episodeFootageTagsMap,
   getEpisodeFootageMix,
 }: UseMasterArchiveFilterProps) {
@@ -84,6 +87,7 @@ export function useMasterArchiveFilter({
   const [showUnproducedSeries, setShowUnproducedSeries] = useState(false);
   const [shelfSequenceFilter, setShelfSequenceFilter] =
     useState<ShelfSequenceFilter>('ALL');
+  const [onlySequenceIssues, setOnlySequenceIssues] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
@@ -101,6 +105,7 @@ export function useMasterArchiveFilter({
     productionTargetFilter,
     selectedGroupId,
     completenessFilter,
+    onlySequenceIssues,
     selectedFootageTagIds,
     footageTagMatchMode,
     sortBy,
@@ -346,9 +351,19 @@ export function useMasterArchiveFilter({
     archiveSummaryStats,
   ]);
 
-  // Step 3: Apply completenessFilter and sortBy using shared THAI_COLLATOR & NUMERIC_ID_COLLATOR
+  const sequenceIssueEpisodeCount = useMemo(() => {
+    let count = 0;
+    for (let i = 0; i < baseFilteredEpisodes.length; i++) {
+      if (episodeSequenceIssueMap[baseFilteredEpisodes[i].id]?.hasIssue) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [baseFilteredEpisodes, episodeSequenceIssueMap]);
+
+  // Step 3: Apply completenessFilter, onlySequenceIssues, and sortBy using shared THAI_COLLATOR & NUMERIC_ID_COLLATOR
   const sortedEpisodes = useMemo(() => {
-    const filtered =
+    const completenessFiltered =
       completenessFilter === 'ALL'
         ? [...baseFilteredEpisodes]
         : baseFilteredEpisodes.filter((ep) => {
@@ -362,6 +377,12 @@ export function useMasterArchiveFilter({
             }
             return !comp.isComplete;
           });
+
+    const filtered = onlySequenceIssues
+      ? completenessFiltered.filter(
+          (ep) => episodeSequenceIssueMap[ep.id]?.hasIssue
+        )
+      : completenessFiltered;
 
     return filtered.sort((a, b) => {
       if (sortBy === 'TITLE_ASC') {
@@ -418,6 +439,7 @@ export function useMasterArchiveFilter({
     productionTargetFilter !== 'ALL' ||
     selectedGroupId !== 'ALL' ||
     completenessFilter !== 'ALL' ||
+    onlySequenceIssues ||
     selectedFootageTagIds.length > 0;
 
   const resetFilters = () => {
@@ -427,6 +449,7 @@ export function useMasterArchiveFilter({
     setProductionTargetFilter('ALL');
     setSelectedGroupId('ALL');
     setCompletenessFilter('ALL');
+    setOnlySequenceIssues(false);
     setSelectedFootageTagIds([]);
   };
 
@@ -458,6 +481,9 @@ export function useMasterArchiveFilter({
     completenessFilter,
     setCompletenessFilter,
     completenessCounts,
+    onlySequenceIssues,
+    setOnlySequenceIssues,
+    sequenceIssueEpisodeCount,
     auditSummary,
     selectedFootageTagIds,
     handleToggleFootageTag,

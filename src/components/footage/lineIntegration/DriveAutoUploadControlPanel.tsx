@@ -8,6 +8,7 @@ import {
   Cloud,
   CloudUpload,
   ExternalLink,
+  FileVideo,
   FolderOpen,
   Link2,
   Loader2,
@@ -92,6 +93,10 @@ interface DriveAutoUploadControlPanelProps {
   onToggleAutoFollow: () => void;
   onStartBatchQueue: () => void;
   onStopBatchQueue: () => void;
+  isMultiMp4Open: boolean;
+  multiMp4Count: number;
+  isLocalBatchUploading: boolean;
+  onToggleMultiMp4: () => void;
 }
 
 export const DriveAutoUploadControlPanel: React.FC<
@@ -117,6 +122,10 @@ export const DriveAutoUploadControlPanel: React.FC<
   onToggleAutoFollow,
   onStartBatchQueue,
   onStopBatchQueue,
+  isMultiMp4Open,
+  multiMp4Count,
+  isLocalBatchUploading,
+  onToggleMultiMp4,
 }) => {
   const resolvedRootFolderId = extractGoogleDriveFolderId(
     config.rootParentFolderUrlOrId
@@ -299,7 +308,9 @@ export const DriveAutoUploadControlPanel: React.FC<
           <button
             type="button"
             onClick={() => void onConnectGoogleDrive()}
-            disabled={isSigningInDrive || batchStatus.isRunning}
+            disabled={
+              isSigningInDrive || batchStatus.isRunning || isLocalBatchUploading
+            }
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
               isDriveConnected
                 ? 'bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-200 text-emerald-800'
@@ -323,6 +334,27 @@ export const DriveAutoUploadControlPanel: React.FC<
             <span>{isDriveConnected ? 'Drive พร้อม' : 'เชื่อม Drive'}</span>
           </button>
 
+          <button
+            type="button"
+            onClick={onToggleMultiMp4}
+            aria-expanded={isMultiMp4Open}
+            title="เปิดกล่องลากวางไฟล์ .mp4 หลายไฟล์เพื่อจับคู่รหัส FT-xxxx และอัปโหลดขึ้น Drive รวดเดียว"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isMultiMp4Open || isLocalBatchUploading
+                ? 'bg-emerald-100/90 border-emerald-300 text-emerald-900'
+                : 'bg-white/95 hover:bg-emerald-50/80 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            {isLocalBatchUploading ? (
+              <Loader2 className="w-3 h-3 animate-spin text-emerald-700 shrink-0" />
+            ) : (
+              <FileVideo className="w-3 h-3 text-emerald-600 shrink-0" />
+            )}
+            <span className="tabular-nums">
+              อัปโหลดหลาย MP4{multiMp4Count > 0 ? ` (${multiMp4Count})` : ''}
+            </span>
+          </button>
+
           {batchStatus.isRunning ? (
             <button
               type="button"
@@ -337,7 +369,11 @@ export const DriveAutoUploadControlPanel: React.FC<
           ) : (
             <button
               type="button"
-              disabled={eligibleSocialQueueCount === 0 || !resolvedRootFolderId}
+              disabled={
+                eligibleSocialQueueCount === 0 ||
+                !resolvedRootFolderId ||
+                isLocalBatchUploading
+              }
               onClick={onStartBatchQueue}
               className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-45 text-white text-[11px] font-extrabold transition-opacity cursor-pointer whitespace-nowrap shadow-2xs"
               title="รันคิวดึงคลิปจากลิงก์ Social ขึ้นโฟลเดอร์รายวัน Google Drive อัตโนมัติทั้งหมด"

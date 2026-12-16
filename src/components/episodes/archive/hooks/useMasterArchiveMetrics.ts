@@ -15,8 +15,9 @@ import {
 } from '../../../../utils/seriesExtractor';
 import { THAI_COLLATOR } from '../../../../utils/episodeValidator';
 import {
-  computeSeriesSequenceAudit,
+  computeSeriesSequenceAuditWithEpisodes,
   EMPTY_SERIES_SEQUENCE_AUDIT,
+  EpisodeSequenceIssueInfo,
   SeriesSequenceAudit,
 } from '../../../../utils/seriesSequenceAudit';
 
@@ -188,6 +189,7 @@ export function useMasterArchiveMetrics() {
   // Smart Series Extraction & Grouping across all Episodes
   const {
     episodeSeriesKeyMap,
+    episodeSequenceIssueMap,
     activeSeriesRanking,
     unproducedSeriesRanking,
     latestEpisodeBySeriesMap,
@@ -246,6 +248,7 @@ export function useMasterArchiveMetrics() {
 
     const totalEps = Math.max(1, episodes.length);
     const latestBySeries: Record<string, Episode> = {};
+    const epSequenceIssueMap: Record<string, EpisodeSequenceIssueInfo> = {};
     const activeRows: CategoryRankingItem[] = [];
 
     for (const bucket of seriesBuckets.values()) {
@@ -279,7 +282,14 @@ export function useMasterArchiveMetrics() {
       }
       latestBySeries[bucket.seriesKey] = latestEp;
 
-      const sequenceAudit = computeSeriesSequenceAudit(bucket.episodes, tagMap);
+      const { audit: sequenceAudit, episodeIssues } =
+        computeSeriesSequenceAuditWithEpisodes(
+          bucket.seriesKey,
+          bucket.seriesName,
+          bucket.episodes,
+          tagMap
+        );
+      Object.assign(epSequenceIssueMap, episodeIssues);
 
       // Smart suffix-stripped tag matching + manual custom binding override
       const tagMatch = findMatchedTagsForSeries(
@@ -485,6 +495,7 @@ export function useMasterArchiveMetrics() {
 
     return {
       episodeSeriesKeyMap: epToSeriesKey,
+      episodeSequenceIssueMap: epSequenceIssueMap,
       activeSeriesRanking: activeRows,
       unproducedSeriesRanking: unproducedRows,
       latestEpisodeBySeriesMap: latestBySeries,
@@ -671,6 +682,7 @@ export function useMasterArchiveMetrics() {
     categoryRanking: activeSeriesRanking,
     unproducedSeriesRanking,
     episodeSeriesKeyMap,
+    episodeSequenceIssueMap,
     episodeFootageTagsMap,
     tagEpisodeCounts,
     archiveCategories,

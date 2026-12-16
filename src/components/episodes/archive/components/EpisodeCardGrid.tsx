@@ -12,12 +12,19 @@ import {
   Mic,
   Clapperboard,
   Video,
+  AlertTriangle,
+  Copy,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import {
+  formatEpisodeSequenceIssueTooltip,
+  formatEpisodeSkippedBeforeLabel,
+  type EpisodeSequenceIssueInfo,
+} from '../../../../utils/seriesSequenceAudit';
 import {
   DEFAULT_COVER_CHANNEL_ID,
   getEpisodeCoverPreviewUrls,
@@ -47,6 +54,7 @@ interface EpisodeCardGridProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   getEpisodeFootageMix: (ep: Episode) => EpisodeFootageMix;
+  episodeSequenceIssueMap?: Record<string, EpisodeSequenceIssueInfo>;
   onSelectEpisode: (episodeId: string) => void;
 }
 
@@ -60,6 +68,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
   onPageChange,
   onPageSizeChange,
   getEpisodeFootageMix,
+  episodeSequenceIssueMap,
   onSelectEpisode,
 }) => {
   const { driveAccessToken, signInWithGoogle } = useAuth();
@@ -175,10 +184,19 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const completeness = evaluateEpisodeCompleteness(ep);
           const coverPreview = getEpisodeCoverPreviewUrls(ep.masterVideoInfo, 480);
           const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
+          const seqIssue = episodeSequenceIssueMap?.[ep.id];
           const isDropTarget = dragHoverEpId === ep.id;
           const isUploadingCover = uploadingCoverEpId === ep.id;
           const epCoverErr =
             cardCoverError?.episodeId === ep.id ? cardCoverError.message : null;
+
+          const cardToneClass = seqIssue?.isDuplicate
+            ? 'border-rose-300 hover:border-rose-400 ring-2 ring-rose-200/80 bg-gradient-to-br from-rose-50/60 via-white/95 to-pink-50/40 shadow-[0_0_22px_-4px_rgba(244,63,94,0.38)]'
+            : seqIssue && seqIssue.skippedBeforeNos.length > 0
+            ? 'border-amber-300 hover:border-amber-400 ring-2 ring-amber-200/80 bg-gradient-to-br from-amber-50/60 via-white/95 to-orange-50/35 shadow-[0_0_22px_-4px_rgba(245,158,11,0.36)]'
+            : !completeness.isComplete
+            ? 'border-amber-200/90 hover:border-amber-300'
+            : 'border-white/90 hover:border-indigo-200/90';
 
           return (
             <motion.div
@@ -198,11 +216,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
             >
               <div
                 onClick={() => onSelectEpisode(ep.id)}
-                className={`group ios-glass-card rounded-2xl p-4 cursor-pointer flex flex-col justify-between gap-3 h-full ${
-                  !completeness.isComplete
-                    ? 'border-amber-200/90 hover:border-amber-300'
-                    : 'border-white/90 hover:border-indigo-200/90'
-                }`}
+                className={`group ios-glass-card rounded-2xl p-4 cursor-pointer flex flex-col justify-between gap-3 h-full ${cardToneClass}`}
               >
                 <div className="space-y-2.5 min-w-0">
                   {/* Top Row: Clean unboxed metadata + single status badge */}
@@ -229,6 +243,45 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     {/* Single Visual Completeness Status */}
                     <EpisodeCompletenessBadge episode={ep} compact />
                   </div>
+
+                  {/* Sequence Duplicate / Preceding Gap Indicator */}
+                  {seqIssue?.hasIssue && (
+                    <div
+                      title={formatEpisodeSequenceIssueTooltip(seqIssue)}
+                      className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums"
+                    >
+                      {seqIssue.isDuplicate && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-100/90 text-rose-800 border border-rose-200/90 font-bold">
+                          <Copy className="w-3 h-3 text-rose-600 shrink-0" />
+                          <span>
+                            ซ้ำ EP.{seqIssue.episodeNo} (×
+                            {seqIssue.duplicateCount})
+                          </span>
+                          {seqIssue.duplicatePeerIds.length > 0 && (
+                            <span className="text-rose-600/90 font-normal">
+                              · ชนกับ{' '}
+                              {seqIssue.duplicatePeerIds
+                                .slice(0, 2)
+                                .join(', ')}
+                              {seqIssue.duplicatePeerIds.length > 2
+                                ? ` +${seqIssue.duplicatePeerIds.length - 2}`
+                                : ''}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {seqIssue.skippedBeforeNos.length > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100/90 text-amber-900 border border-amber-200/90 font-bold">
+                          <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                          <span>
+                            {formatEpisodeSkippedBeforeLabel(
+                              seqIssue.skippedBeforeNos
+                            )}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Cover Preview (16:9 Dropzone) + Title Split */}
                   <div className="flex flex-col sm:flex-row gap-3 items-start min-w-0">

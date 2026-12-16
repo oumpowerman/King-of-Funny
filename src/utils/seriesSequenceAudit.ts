@@ -21,6 +21,17 @@ export interface SeriesSequenceAudit {
   isFillingMissing: boolean;
 }
 
+export interface EpisodeSequenceIssueInfo {
+  seriesKey: string;
+  seriesName: string;
+  episodeNo: number;
+  isDuplicate: boolean;
+  duplicateCount: number;
+  duplicatePeerIds: string[];
+  skippedBeforeNos: number[];
+  hasIssue: boolean;
+}
+
 const MAX_SEQUENCE_AUDIT_CEILING = 5000;
 
 export const EMPTY_SERIES_SEQUENCE_AUDIT: SeriesSequenceAudit = {
@@ -40,16 +51,25 @@ export const EMPTY_SERIES_SEQUENCE_AUDIT: SeriesSequenceAudit = {
  * Audits all episodes of a series from EP.1 through the highest EP number found:
  * - Detects skipped/missing EP numbers in 1..maxEpisodeNo
  * - Detects duplicate EP numbers (count >= 2)
+ * - Maps per-episode duplicate peers and preceding skipped EP gaps in O(N)
  */
-export function computeSeriesSequenceAudit(
+export function computeSeriesSequenceAuditWithEpisodes(
+  seriesKey: string,
+  seriesName: string,
   seriesEpisodes: Episode[],
   tagMap?: Record<string, CategoryTag>
-): SeriesSequenceAudit {
+): {
+  audit: SeriesSequenceAudit;
+  episodeIssues: Record<string, EpisodeSequenceIssueInfo>;
+} {
   if (!seriesEpisodes || seriesEpisodes.length === 0) {
-    return EMPTY_SERIES_SEQUENCE_AUDIT;
+    return {
+      audit: EMPTY_SERIES_SEQUENCE_AUDIT,
+      episodeIssues: {},
+    };
   }
 
-  const epNoToIds = new Map<number, string[]>();
+  const epNoToEpisodes = new Map<number, Episode[]>();
   let maxEpisodeNo = 0;
 
   for (let i = 0; i < seriesEpisodes.length; i++) {
@@ -66,36 +86,71 @@ export function computeSeriesSequenceAudit(
       maxEpisodeNo = epNo;
     }
 
-    const bucket = epNoToIds.get(epNo);
+    const bucket = epNoToEpisodes.get(epNo);
     if (bucket) {
-      bucket.push(ep.id);
+      bucket.push(ep);
     } else {
-      epNoToIds.set(epNo, [ep.id]);
+      epNoToEpisodes.set(epNo, [ep]);
     }
   }
 
-  const distinctEpisodeNos = Array.from(epNoToIds.keys()).sort((a, b) => a - b);
+  const distinctEpisodeNos = Array.from(epNoToEpisodes.keys()).sort(
+    (a, b) => a - b
+  );
 
   // Guard against extreme typo numbers like EP.999999 so loop stays bounded
   const auditCeiling = Math.min(maxEpisodeNo, MAX_SEQUENCE_AUDIT_CEILING);
   const missingEpisodeNos: number[] = [];
   for (let n = 1; n <= auditCeiling; n++) {
-    if (!epNoToIds.has(n)) {
+    if (!epNoToEpisodes.has(n)) {
       missingEpisodeNos.push(n);
     }
   }
 
   const duplicateEpisodes: DuplicateEpisodeEntry[] = [];
-  for (const [episodeNo, episodeIds] of epNoToIds.entries()) {
-    if (episodeIds.length > 1) {
+  for (const [episodeNo, group] of epNoToEpisodes.entries()) {
+    if (group.length > 1) {
       duplicateEpisodes.push({
         episodeNo,
-        count: episodeIds.length,
-        episodeIds,
+        count: group.length,
+        episodeIds: group.map((e) => e.id),
       });
     }
   }
   duplicateEpisodes.sort((a, b) => a.episodeNo - b.episodeNo);
+
+  // Build O(1) lookup info per episode: preceding skipped gaps + duplicate peer IDs
+  const episodeIssues: Record<string, EpisodeSequenceIssueInfo> = {};
+  let prevExistingEpNo = 0;
+  for (let i = 0; i < distinctEpisodeNos.length; i++) {
+    const epNo = distinctEpisodeNos[i];
+    const skippedBeforeNos: number[] = [];
+    const gapEnd = Math.min(epNo - 1, MAX_SEQUENCE_AUDIT_CEILING);
+    for (let gap = prevExistingEpNo + 1; gap <= gapEnd; gap++) {
+      skippedBeforeNos.push(gap);
+    }
+
+    const group = epNoToEpisodes.get(epNo) || [];
+    const isDuplicate = group.length > 1;
+    for (let j = 0; j < group.length; j++) {
+      const ep = group[j];
+      const duplicatePeerIds = isDuplicate
+        ? group.filter((other) => other.id !== ep.id).map((other) => other.id)
+        : [];
+      episodeIssues[ep.id] = {
+        seriesKey,
+        seriesName,
+        episodeNo: epNo,
+        isDuplicate,
+        duplicateCount: group.length,
+        duplicatePeerIds,
+        skippedBeforeNos,
+        hasIssue: isDuplicate || skippedBeforeNos.length > 0,
+      };
+    }
+
+    prevExistingEpNo = epNo;
+  }
 
   const hasMissing = missingEpisodeNos.length > 0;
   const hasDuplicate = duplicateEpisodes.length > 0;
@@ -106,17 +161,32 @@ export function computeSeriesSequenceAudit(
     : nextSequentialEpisodeNo;
 
   return {
-    maxEpisodeNo,
-    distinctEpisodeNos,
-    missingEpisodeNos,
-    duplicateEpisodes,
-    hasMissing,
-    hasDuplicate,
-    hasIssue,
-    nextSequentialEpisodeNo,
-    recommendedNextEpisodeNo,
-    isFillingMissing: hasMissing,
+    audit: {
+      maxEpisodeNo,
+      distinctEpisodeNos,
+      missingEpisodeNos,
+      duplicateEpisodes,
+      hasMissing,
+      hasDuplicate,
+      hasIssue,
+      nextSequentialEpisodeNo,
+      recommendedNextEpisodeNo,
+      isFillingMissing: hasMissing,
+    },
+    episodeIssues,
   };
+}
+
+export function computeSeriesSequenceAudit(
+  seriesEpisodes: Episode[],
+  tagMap?: Record<string, CategoryTag>
+): SeriesSequenceAudit {
+  return computeSeriesSequenceAuditWithEpisodes(
+    '',
+    '',
+    seriesEpisodes,
+    tagMap
+  ).audit;
 }
 
 function formatEpisodeNumberPreview(nums: number[], maxPreview = 3): string {
@@ -174,5 +244,46 @@ export function formatSequenceIssueTooltip(
     lines.push(`เลข EP ซ้ำ: ${allDup}`);
   }
   lines.push('คลิกเพื่อดูตอนทั้งหมดของรายการนี้และแก้ไข');
+  return lines.join('\n');
+}
+
+export function formatEpisodeSkippedBeforeLabel(
+  skippedBeforeNos: number[]
+): string {
+  if (skippedBeforeNos.length === 0) return '';
+  if (skippedBeforeNos.length <= 2) {
+    return `ข้าม ${skippedBeforeNos.map((n) => `EP.${n}`).join(', ')} ก่อนหน้า`;
+  }
+  return `ข้าม ${skippedBeforeNos.length} EP ก่อนหน้า (${skippedBeforeNos
+    .slice(0, 2)
+    .map((n) => `EP.${n}`)
+    .join(', ')} +${skippedBeforeNos.length - 2})`;
+}
+
+export function formatEpisodeSequenceIssueTooltip(
+  issue: EpisodeSequenceIssueInfo
+): string {
+  const lines: string[] = [];
+  if (issue.isDuplicate) {
+    const peers =
+      issue.duplicatePeerIds.length > 0
+        ? ` · ชนกับ ${issue.duplicatePeerIds.join(', ')}`
+        : '';
+    lines.push(
+      `ใช้เลข EP.${issue.episodeNo} ซ้ำ (${issue.duplicateCount} คลิปในรายการ "${issue.seriesName}"${peers})`
+    );
+  }
+  if (issue.skippedBeforeNos.length > 0) {
+    const missingText = issue.skippedBeforeNos
+      .slice(0, 12)
+      .map((n) => `EP.${n}`)
+      .join(', ');
+    const extra =
+      issue.skippedBeforeNos.length > 12
+        ? ` และอีก ${issue.skippedBeforeNos.length - 12} ตอน`
+        : '';
+    lines.push(`ต่อจากช่วงที่ข้ามไป: ขาด ${missingText}${extra}`);
+  }
+  lines.push('คลิกการ์ดเพื่อเปิดแก้ไขชื่อหรือเลข EP');
   return lines.join('\n');
 }

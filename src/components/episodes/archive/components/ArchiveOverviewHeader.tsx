@@ -8,6 +8,7 @@ import {
   TrendingUp,
   TrendingDown,
   FolderKanban,
+  FolderPlus,
   Wand2,
   ChevronDown,
   Share2,
@@ -29,6 +30,7 @@ interface ArchiveOverviewHeaderProps {
   onOpenSupabaseSync?: () => void;
   onOpenManageCategories?: () => void;
   onOpenTemplateStandardizer?: () => void;
+  onOpenDriveEpisodeImporter?: () => void;
   templateNeedsUpdateCount?: number;
 }
 
@@ -43,6 +45,7 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
   onOpenSupabaseSync,
   onOpenManageCategories,
   onOpenTemplateStandardizer,
+  onOpenDriveEpisodeImporter,
   templateNeedsUpdateCount = 0,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -131,8 +134,21 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
           </button>
         </div>
 
-        {/* Right: Manage Dropdown Trigger + Menu Container */}
-        <div ref={menuContainerRef} className="relative shrink-0">
+        {/* Right: Create from Drive CTA + Manage Dropdown Trigger */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onOpenDriveEpisodeImporter && (
+            <button
+              type="button"
+              onClick={onOpenDriveEpisodeImporter}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="ดึง 5 ฟุตจากโฟลเดอร์ Google Drive เพื่อสร้างตอนใหม่"
+            >
+              <FolderPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>สร้างจาก Drive</span>
+            </button>
+          )}
+
+          <div ref={menuContainerRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
@@ -235,6 +251,7 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
               </motion.div>
             )}
           </AnimatePresence>
+          </div>
         </div>
       </div>
 

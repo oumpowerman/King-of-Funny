@@ -10,6 +10,11 @@ import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
 import { useDebouncedCloudSync } from '../../../hooks/useDebouncedCloudSync';
 import type { Footage } from '../../../types/footage.types';
+import { extractGoogleDriveFolderId } from '../../../services/driveScannerService';
+import {
+  BatchLocalVideoDraft,
+  matchLocalVideoFilesToQueue,
+} from '../../../utils/batchLocalMp4Matcher';
 import {
   buildFootageCatchphraseUpdate,
   extractDefaultRankFields,
@@ -25,6 +30,7 @@ import { BaseModal } from '../../ui/BaseModal';
 import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
 import { DateHierarchyFilterBar } from '../DateHierarchyFilterBar';
 import { DriveAutoUploadControlPanel } from './DriveAutoUploadControlPanel';
+import { MultiLocalMp4BatchPanel } from './MultiLocalMp4BatchPanel';
 import { QuickDriveLinkerRowCard } from './QuickDriveLinkerRowCard';
 import { useCloudDriveAutoUploadConfig } from './useCloudDriveAutoUploadConfig';
 import { useQuickDriveBatchUpload } from './useQuickDriveBatchUpload';
@@ -97,6 +103,12 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   );
   const [isSigningInDrive, setIsSigningInDrive] = useState<boolean>(false);
   const [autoFollowActive, setAutoFollowActive] = useState<boolean>(true);
+  const [isMultiMp4Open, setIsMultiMp4Open] = useState<boolean>(false);
+  const [localVideoDrafts, setLocalVideoDrafts] = useState<
+    BatchLocalVideoDraft[]
+  >([]);
+  const [skipAlreadyLinkedLocalTargets, setSkipAlreadyLinkedLocalTargets] =
+    useState<boolean>(true);
   const cardRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const {
@@ -220,11 +232,14 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const {
     itemUploadProgressMap,
     batchStatus,
+    localBatchUploadStatus,
     resetBatchState,
     abortBatch,
     handleSingleItemAutoUpload,
     handleStartBatchQueue,
     handleStopBatchQueue,
+    handleStartLocalFilesBatchUpload,
+    handleStopLocalFilesBatchUpload,
   } = useQuickDriveBatchUpload({
     driveAccessToken,
     autoUploadConfig,
@@ -242,24 +257,29 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         .map((ft) => ft.id);
       setSessionTargetIds(missingIds);
       resetBatchState();
+      setIsMultiMp4Open(false);
+      setLocalVideoDrafts([]);
+      setSkipAlreadyLinkedLocalTargets(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
+  const activeBatchFootageId = batchStatus.isRunning
+    ? batchStatus.currentFootageId
+    : localBatchUploadStatus.isRunning
+    ? localBatchUploadStatus.currentFootageId
+    : undefined;
+
   // Smoothly auto-scroll to the active card during batch execution when Auto-Follow is enabled
   useEffect(() => {
-    if (
-      !batchStatus.isRunning ||
-      !autoFollowActive ||
-      !batchStatus.currentFootageId
-    ) {
+    if (!autoFollowActive || !activeBatchFootageId) {
       return;
     }
-    const el = cardRefsMap.current.get(batchStatus.currentFootageId);
+    const el = cardRefsMap.current.get(activeBatchFootageId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [batchStatus.isRunning, batchStatus.currentFootageId, autoFollowActive]);
+  }, [autoFollowActive, activeBatchFootageId]);
 
   const handleCloseModal = useCallback(() => {
     abortBatch();
@@ -300,6 +320,91 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     if (!droppedFile) return;
     void handleSingleItemAutoUpload(ft, droppedFile);
   };
+
+  const handleAddLocalVideoFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      setLocalVideoDrafts((prev) => {
+        const added = matchLocalVideoFilesToQueue({
+          files,
+          queueFootages,
+          getLiveTitle: (ft) => getFieldValue(ft.id, 'title', ft.title),
+          existingDrafts: prev,
+        });
+        return added.length > 0 ? [...prev, ...added] : prev;
+      });
+    },
+    [queueFootages, getFieldValue]
+  );
+
+  const handleChangeLocalDraftTarget = useCallback(
+    (draftId: string, nextFootageId: string | null) => {
+      setLocalVideoDrafts((prev) =>
+        prev.map((d) =>
+          d.draftId === draftId
+            ? {
+                ...d,
+                matchedFootageId: nextFootageId,
+                matchSource: nextFootageId ? 'MANUAL' : 'UNMATCHED',
+                status:
+                  d.status === 'SKIPPED' || d.status === 'ERROR'
+                    ? 'PENDING'
+                    : d.status,
+                errorMessage: undefined,
+              }
+            : d
+        )
+      );
+    },
+    []
+  );
+
+  const handleUpdateLocalDraftStatus = useCallback(
+    (
+      draftId: string,
+      patch: Partial<Pick<BatchLocalVideoDraft, 'status' | 'errorMessage'>>
+    ) => {
+      setLocalVideoDrafts((prev) =>
+        prev.map((d) => (d.draftId === draftId ? { ...d, ...patch } : d))
+      );
+    },
+    []
+  );
+
+  const handleRemoveLocalDraft = useCallback((draftId: string) => {
+    setLocalVideoDrafts((prev) => prev.filter((d) => d.draftId !== draftId));
+  }, []);
+
+  const handleClearLocalDrafts = useCallback(() => {
+    setLocalVideoDrafts([]);
+  }, []);
+
+  const handleToggleSkipAlreadyLinked = useCallback((nextSkip: boolean) => {
+    setSkipAlreadyLinkedLocalTargets(nextSkip);
+    if (!nextSkip) {
+      setLocalVideoDrafts((prev) =>
+        prev.map((d) =>
+          d.status === 'SKIPPED'
+            ? { ...d, status: 'PENDING', errorMessage: undefined }
+            : d
+        )
+      );
+    }
+  }, []);
+
+  const getLiveFootageTitle = useCallback(
+    (ft: Footage) => getFieldValue(ft.id, 'title', ft.title),
+    [getFieldValue]
+  );
+
+  const getLiveFootageDriveUrl = useCallback(
+    (ft: Footage) => getFieldValue(ft.id, 'driveFileUrl', ft.driveFileUrl || ''),
+    [getFieldValue]
+  );
+
+  const hasResolvedRootFolder = Boolean(
+    extractGoogleDriveFolderId(autoUploadConfig.rootParentFolderUrlOrId)
+  );
 
   const headerRight = (
     <div className="flex items-center gap-2 text-xs font-mono tabular-nums shrink-0 pr-1">
@@ -428,6 +533,38 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         onToggleAutoFollow={() => setAutoFollowActive((prev) => !prev)}
         onStartBatchQueue={() => void handleStartBatchQueue()}
         onStopBatchQueue={handleStopBatchQueue}
+        isMultiMp4Open={isMultiMp4Open}
+        multiMp4Count={localVideoDrafts.length}
+        isLocalBatchUploading={localBatchUploadStatus.isRunning}
+        onToggleMultiMp4={() => setIsMultiMp4Open((prev) => !prev)}
+      />
+
+      {/* Collapsible Multi-File .mp4 Dropzone & Preview Panel */}
+      <MultiLocalMp4BatchPanel
+        isOpen={isMultiMp4Open}
+        drafts={localVideoDrafts}
+        queueFootages={queueFootages}
+        getLiveTitle={getLiveFootageTitle}
+        getLiveDriveUrl={getLiveFootageDriveUrl}
+        hasRootFolder={hasResolvedRootFolder}
+        isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
+        skipAlreadyLinked={skipAlreadyLinkedLocalTargets}
+        uploadStatus={localBatchUploadStatus}
+        onToggleSkipAlreadyLinked={handleToggleSkipAlreadyLinked}
+        onAddFiles={handleAddLocalVideoFiles}
+        onChangeTarget={handleChangeLocalDraftTarget}
+        onRemoveDraft={handleRemoveLocalDraft}
+        onClearDrafts={handleClearLocalDrafts}
+        onStartUpload={() =>
+          void handleStartLocalFilesBatchUpload({
+            drafts: localVideoDrafts,
+            queueFootages,
+            skipAlreadyLinked: skipAlreadyLinkedLocalTargets,
+            onUpdateDraftStatus: handleUpdateLocalDraftStatus,
+          })
+        }
+        onStopUpload={handleStopLocalFilesBatchUpload}
+        onReconnectDrive={() => void handleConnectGoogleDrive()}
       />
 
       {/* 4-Tier Hierarchy Filter Strip (Year -> Month -> Day -> 2 Workflow Subfolders) */}
@@ -490,7 +627,10 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
               rowSyncStatus={getItemStatus(ft.id)}
               uploadProgress={itemUploadProgressMap[ft.id]}
               isBatchActive={
-                batchStatus.isRunning && batchStatus.currentFootageId === ft.id
+                (batchStatus.isRunning &&
+                  batchStatus.currentFootageId === ft.id) ||
+                (localBatchUploadStatus.isRunning &&
+                  localBatchUploadStatus.currentFootageId === ft.id)
               }
               cardRef={(el) => {
                 if (el) {

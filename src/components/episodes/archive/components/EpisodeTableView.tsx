@@ -14,11 +14,18 @@ import {
   Mic,
   Clapperboard,
   Video,
+  AlertTriangle,
+  Copy,
 } from 'lucide-react';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import {
+  formatEpisodeSequenceIssueTooltip,
+  formatEpisodeSkippedBeforeLabel,
+  type EpisodeSequenceIssueInfo,
+} from '../../../../utils/seriesSequenceAudit';
 import {
   formatMediaBytes,
   getEpisodeMediaAssetsInfo,
@@ -42,6 +49,7 @@ interface EpisodeTableViewProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   getEpisodeFootageMix: (ep: Episode) => EpisodeFootageMix;
+  episodeSequenceIssueMap?: Record<string, EpisodeSequenceIssueInfo>;
   onSelectEpisode: (episodeId: string) => void;
   sortBy?: SortOption;
   onToggleSortColumn?: (column: 'TITLE' | 'ID' | 'DATE') => void;
@@ -57,6 +65,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
   onPageChange,
   onPageSizeChange,
   getEpisodeFootageMix,
+  episodeSequenceIssueMap,
   onSelectEpisode,
   sortBy = 'DATE_DESC',
   onToggleSortColumn,
@@ -167,24 +176,55 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
                 const completeness = evaluateEpisodeCompleteness(ep);
                 const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
+                const seqIssue = episodeSequenceIssueMap?.[ep.id];
+
+                const rowClass = seqIssue?.isDuplicate
+                  ? 'bg-rose-50/70 hover:bg-rose-100/65 ring-1 ring-inset ring-rose-200/70'
+                  : seqIssue && seqIssue.skippedBeforeNos.length > 0
+                  ? 'bg-amber-50/70 hover:bg-amber-100/65 ring-1 ring-inset ring-amber-200/70'
+                  : !completeness.isComplete
+                  ? 'bg-amber-50/35 hover:bg-amber-50/75'
+                  : 'bg-white/45 hover:bg-indigo-50/60';
 
                 return (
                   <tr
                     key={ep.id}
                     onClick={() => onSelectEpisode(ep.id)}
-                    className={`cursor-pointer transition-colors group ${
-                      !completeness.isComplete
-                        ? 'bg-amber-50/35 hover:bg-amber-50/75'
-                        : 'bg-white/45 hover:bg-indigo-50/60'
-                    }`}
+                    className={`cursor-pointer transition-colors group ${rowClass}`}
                   >
-                    <td className="py-3 px-3.5 whitespace-nowrap max-w-[190px]">
+                    <td className="py-3 px-3.5 whitespace-nowrap max-w-[215px]">
                       <div className="font-mono font-bold text-indigo-700 tabular-nums">
                         {ep.id}
                       </div>
                       <div className="text-[11px] font-semibold text-emerald-700 truncate mt-0.5">
                         {seriesInfo.seriesName} · EP.{seriesInfo.parsedEpisodeNo}
                       </div>
+                      {seqIssue?.hasIssue && (
+                        <div
+                          title={formatEpisodeSequenceIssueTooltip(seqIssue)}
+                          className="flex flex-wrap items-center gap-1 mt-1 font-mono tabular-nums text-[10px]"
+                        >
+                          {seqIssue.isDuplicate && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-100/90 text-rose-800 border border-rose-200 font-bold">
+                              <Copy className="w-2.5 h-2.5 text-rose-600 shrink-0" />
+                              <span>
+                                ซ้ำ EP.{seqIssue.episodeNo} ×
+                                {seqIssue.duplicateCount}
+                              </span>
+                            </span>
+                          )}
+                          {seqIssue.skippedBeforeNos.length > 0 && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100/90 text-amber-900 border border-amber-200 font-bold">
+                              <AlertTriangle className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                              <span>
+                                {formatEpisodeSkippedBeforeLabel(
+                                  seqIssue.skippedBeforeNos
+                                )}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3 px-3.5 min-w-[290px] max-w-[460px]">

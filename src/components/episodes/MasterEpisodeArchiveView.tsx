@@ -22,8 +22,10 @@ import { TemplateStandardizerModal } from './archive/components/TemplateStandard
 import { SeriesTagBindingModal } from './archive/components/SeriesTagBindingModal';
 import { SeriesShelfView } from './archive/components/SeriesShelfView';
 import { EpisodeFilterControls } from './archive/components/EpisodeFilterControls';
+import { EpisodeSequenceSummaryBanner } from './archive/components/EpisodeSequenceSummaryBanner';
 import { EpisodeCardGrid } from './archive/components/EpisodeCardGrid';
 import { EpisodeTableView } from './archive/components/EpisodeTableView';
+import { DriveEpisodeImporterModal } from './archive/components/driveImporter/DriveEpisodeImporterModal';
 import type { Episode } from '../../types/episode.types';
 
 /**
@@ -47,6 +49,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [isDriveImporterOpen, setIsDriveImporterOpen] = useState(false);
   const [bindingTargetSeriesKey, setBindingTargetSeriesKey] = useState<string | null>(
     null
   );
@@ -126,6 +129,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     getEpisodeFootageMix,
     latestEpisodeByCategoryMap,
     episodeSeriesKeyMap,
+    episodeSequenceIssueMap,
     episodeFootageTagsMap,
     tagEpisodeCounts,
     archiveCategories,
@@ -166,6 +170,9 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     completenessFilter,
     setCompletenessFilter,
     completenessCounts,
+    onlySequenceIssues,
+    setOnlySequenceIssues,
+    sequenceIssueEpisodeCount,
     selectedFootageTagIds,
     handleToggleFootageTag,
     handleClearFootageTags,
@@ -196,9 +203,23 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     categoryRanking,
     unproducedSeriesRanking,
     episodeSeriesKeyMap,
+    episodeSequenceIssueMap,
     episodeFootageTagsMap,
     getEpisodeFootageMix,
   });
+
+  const selectedSeriesItemForBanner = useMemo(
+    () =>
+      categoryFilter !== 'ALL' && categoryFilter.startsWith('SERIES::')
+        ? categoryRanking.find((c) => c.seriesKey === categoryFilter) || null
+        : null,
+    [categoryFilter, categoryRanking]
+  );
+
+  const archiveIssuesSeriesCount = useMemo(
+    () => categoryRanking.filter((c) => c.sequenceAudit?.hasIssue).length,
+    [categoryRanking]
+  );
 
   return (
     <div className="space-y-4">
@@ -221,6 +242,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
         }
         onOpenManageCategories={() => setIsCategoryModalOpen(true)}
         onOpenTemplateStandardizer={() => setIsTemplateModalOpen(true)}
+        onOpenDriveEpisodeImporter={() => setIsDriveImporterOpen(true)}
         templateNeedsUpdateCount={templateNeedsUpdateCount}
       />
 
@@ -263,6 +285,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
               latestEpisodeByCategoryMap={latestEpisodeByCategoryMap}
               onViewCategoryEpisodes={(seriesKey) => {
                 setCategoryFilter(seriesKey);
+                setOnlySequenceIssues(false);
                 setArchiveTab('EPISODES');
               }}
               launchEpisodeBuilderForCategory={launchEpisodeBuilderForCategory}
@@ -329,6 +352,37 @@ export const MasterEpisodeArchiveView: React.FC = () => {
               matchedEpisodesCount={sortedEpisodes.length}
             />
 
+            <EpisodeSequenceSummaryBanner
+              selectedSeriesItem={selectedSeriesItemForBanner}
+              archiveIssuesSeriesCount={archiveIssuesSeriesCount}
+              sequenceIssueEpisodeCount={sequenceIssueEpisodeCount}
+              onlySequenceIssues={onlySequenceIssues}
+              onToggleOnlySequenceIssues={() =>
+                setOnlySequenceIssues((prev) => !prev)
+              }
+              onJumpToShelfIssues={() => {
+                setShelfSequenceFilter('ISSUES_ONLY');
+                setArchiveTab('SERIES_SHELF');
+              }}
+              onFillMissingEpisode={(seriesItem) => {
+                launchEpisodeBuilderForCategory(
+                  seriesItem.builderTargetTagId,
+                  seriesItem.untouchedFootageInCat >= 5
+                    ? 'FORMULA_ALL_NEW'
+                    : 'FORMULA_2_NEW_3_FRESH',
+                  undefined,
+                  null,
+                  {
+                    seriesKey: seriesItem.seriesKey,
+                    seriesName: seriesItem.seriesName,
+                    matchedTagIds: seriesItem.matchedTagIds,
+                    targetEpisodeNo:
+                      seriesItem.sequenceAudit.recommendedNextEpisodeNo,
+                  }
+                );
+              }}
+            />
+
             {/* Cards or Table View with Jump-to-Page Pagination */}
             {viewMode === 'CARDS' ? (
               <EpisodeCardGrid
@@ -339,6 +393,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
                 getEpisodeFootageMix={getEpisodeFootageMix}
+                episodeSequenceIssueMap={episodeSequenceIssueMap}
                 onSelectEpisode={setSelectedEpisodeDetailId}
               />
             ) : (
@@ -350,6 +405,7 @@ export const MasterEpisodeArchiveView: React.FC = () => {
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
                 getEpisodeFootageMix={getEpisodeFootageMix}
+                episodeSequenceIssueMap={episodeSequenceIssueMap}
                 onSelectEpisode={setSelectedEpisodeDetailId}
                 sortBy={sortBy}
                 onToggleSortColumn={onToggleSortColumn}
@@ -395,6 +451,14 @@ export const MasterEpisodeArchiveView: React.FC = () => {
             : []
         }
         onSaveBinding={handleBindSeriesToTags}
+      />
+
+      {/* 9. Create Episode directly from a Google Drive Folder (via BaseModal Portal) */}
+      <DriveEpisodeImporterModal
+        isOpen={isDriveImporterOpen}
+        onClose={() => setIsDriveImporterOpen(false)}
+        initialSeriesKey={selectedSeriesItemForBanner?.seriesKey || null}
+        categoryRanking={categoryRanking}
       />
     </div>
   );
