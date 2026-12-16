@@ -51,23 +51,23 @@ export const EpisodeShareLinkButton: React.FC<EpisodeShareLinkButtonProps> = ({
         title={
           copied
             ? 'คัดลอกลิงก์แล้ว — ส่งให้ทีมตัดต่อเปิดโหลดไฟล์ต่อได้ทันที'
-            : 'คัดลอกลิงก์เปิดตอนนี้โดยตรง เพื่อส่งให้ทีมตัดต่อโหลดไฟล์'
+            : 'คัดลอกลิงก์เปิดตอนนี้โดยตรงเพื่อส่งให้ทีมตัดต่อ'
         }
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-colors cursor-pointer whitespace-nowrap ${
           copied
-            ? 'bg-[#EEF5EE] text-[#1C4824] border-[#BAD8BF]'
-            : 'bg-white hover:bg-[#FAF7F2] text-[#2D2926] border-[#DFD5C5]'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-white/90 hover:bg-indigo-50 text-indigo-700 border-indigo-200/80 hover:border-indigo-300'
         }`}
       >
         {copied ? (
           <>
-            <Check className="w-3.5 h-3.5 text-[#2E7D32] shrink-0" />
-            <span>คัดลอกลิงก์แล้ว</span>
+            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>คัดลอกแล้ว</span>
           </>
         ) : (
           <>
-            <Link2 className="w-3.5 h-3.5 text-[#6B4616] shrink-0" />
-            <span>ส่งลิงก์ให้ตัดต่อ</span>
+            <Link2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>ส่งลิงก์</span>
           </>
         )}
       </button>

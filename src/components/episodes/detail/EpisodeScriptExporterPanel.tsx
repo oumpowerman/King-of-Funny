@@ -3,22 +3,20 @@ import {
   Check,
   Copy,
   Download,
-  FileText,
   Mic,
-  Scissors,
-  Sparkles,
   RotateCcw,
+  Scissors,
 } from 'lucide-react';
 import { Episode } from '../../../types/episode.types';
 import { ComputedFootage } from '../../../types/footage.types';
 import { CategoryTag } from '../../../types/tag.types';
 import {
-  buildEpisodeSeriesHeader,
   downloadScriptTextFile,
   formatThaiShortDateDDMMYY,
   generateEditorTemplateScript,
   generateVoiceoverTemplateScript,
 } from '../../../utils/episodeScriptGenerator';
+import { copyTextToClipboard } from '../../../utils/episodeShareUrl';
 
 export type ScriptTemplateMode = 'EDITOR_SCRIPT' | 'VOICEOVER_TTS';
 
@@ -40,11 +38,6 @@ export const EpisodeScriptExporterPanel: React.FC<
   const shortDate = useMemo(
     () => formatThaiShortDateDDMMYY(episode.publishDate),
     [episode.publishDate]
-  );
-
-  const seriesHeader = useMemo(
-    () => buildEpisodeSeriesHeader(episode, tagMap),
-    [episode, tagMap]
   );
 
   const autoEditorScript = useMemo(
@@ -84,19 +77,16 @@ export const EpisodeScriptExporterPanel: React.FC<
   const currentFileName =
     activeMode === 'EDITOR_SCRIPT' ? editorFileName : voiceoverFileName;
 
-  const handleCopyCurrent = () => {
-    navigator.clipboard?.writeText(currentScriptText);
+  const handleCopyCurrent = async () => {
+    const ok = await copyTextToClipboard(currentScriptText);
+    if (!ok) return;
     setCopiedMode(activeMode);
     setTimeout(() => setCopiedMode(null), 1800);
   };
 
   const handleDownloadCurrent = () => {
     downloadScriptTextFile(currentFileName, currentScriptText);
-    setDownloadedNotice(
-      activeMode === 'EDITOR_SCRIPT'
-        ? 'ดาวน์โหลดไฟล์สคริปต์ตัดต่อ (.txt) แล้ว'
-        : 'ดาวน์โหลดไฟล์สคริปต์เจนเสียง (.txt) แล้ว'
-    );
+    setDownloadedNotice(`ดาวน์โหลด ${currentFileName} แล้ว`);
     setTimeout(() => setDownloadedNotice(null), 2200);
   };
 
@@ -105,8 +95,8 @@ export const EpisodeScriptExporterPanel: React.FC<
     setTimeout(() => {
       downloadScriptTextFile(voiceoverFileName, customVoiceoverScript);
     }, 180);
-    setDownloadedNotice('ดาวน์โหลดสคริปต์ครบทั้ง 2 รูปแบบ (.txt) เรียบร้อยแล้ว');
-    setTimeout(() => setDownloadedNotice(null), 2500);
+    setDownloadedNotice('ดาวน์โหลดครบทั้ง 2 ไฟล์แล้ว');
+    setTimeout(() => setDownloadedNotice(null), 2400);
   };
 
   const handleResetToAuto = () => {
@@ -118,139 +108,70 @@ export const EpisodeScriptExporterPanel: React.FC<
   };
 
   return (
-    <div className="bg-[#FAF8F5] border border-[#E2D8C9] rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-2xs">
-      {/* Header & Both Download Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EAE0D2]">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-xl bg-[#EDF4ED] border border-[#C6DEC5] text-[#2B5435] flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="text-xs sm:text-sm font-extrabold text-[#2D2926] flex items-center gap-1.5">
-              <span>ส่งออกสคริปต์ 5 อันดับ (เลือกใช้งาน 2 รูปแบบ)</span>
-              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#E2D8C9] text-[10px] font-mono text-[#5E554B]">
-                <Sparkles className="w-2.5 h-2.5 text-[#8A5A22]" />
-                <span>{seriesHeader}</span>
-              </span>
-            </h4>
-            <p className="text-[11px] text-[#787066] truncate">
-              ระบบดึงชื่อซีรีส์ ชื่อฟุต และคำสร้อยเรียงจากอันดับ 5 ➔ 1 ให้อัตโนมัติ (แก้ไขข้อความในกล่องก่อนโหลดได้)
-            </p>
-          </div>
+    <div className="bg-white/95 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-2xs">
+      {/* Top Toolbar: Segmented Mode Switch + Download Both */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-indigo-100/80">
+          <button
+            type="button"
+            onClick={() => setActiveMode('EDITOR_SCRIPT')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              activeMode === 'EDITOR_SCRIPT'
+                ? 'bg-white text-indigo-700 shadow-2xs border border-indigo-100/90'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Scissors className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <span>สคริปต์ตัดต่อ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveMode('VOICEOVER_TTS')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              activeMode === 'VOICEOVER_TTS'
+                ? 'bg-white text-pink-700 shadow-2xs border border-pink-100/90'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Mic className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+            <span>สคริปต์เจนเสียง</span>
+          </button>
         </div>
 
         <button
           type="button"
           onClick={handleDownloadBoth}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F3EDE2] text-[#3D332A] border border-[#D8C9B8] text-xs font-bold transition-colors cursor-pointer shadow-2xs shrink-0"
-          title="ดาวน์โหลดไฟล์ .txt ทั้งสำหรับตัดต่อและสำหรับเจนเสียงพร้อมกัน"
+          title="ดาวน์โหลดไฟล์ .txt ทั้งสคริปต์ตัดต่อและเจนเสียงพร้อมกัน"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50/70 text-slate-700 hover:text-indigo-700 border border-indigo-200/80 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
         >
-          <Download className="w-3.5 h-3.5 text-[#3B6845]" />
-          <span>โหลดทั้ง 2 ไฟล์ (.txt)</span>
+          <Download className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+          <span>โหลดทั้ง 2 ไฟล์</span>
         </button>
       </div>
 
-      {/* Mode Selector Tabs (2 Templates) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveMode('EDITOR_SCRIPT')}
-          className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-            activeMode === 'EDITOR_SCRIPT'
-              ? 'bg-white border-[#3B6845] ring-2 ring-[#3B6845]/15 text-[#244B2F] shadow-2xs'
-              : 'bg-[#F4EFE6]/70 hover:bg-white border-[#E2D8C9] text-[#5C5349]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                activeMode === 'EDITOR_SCRIPT'
-                  ? 'bg-[#EDF4ED] text-[#2B5435]'
-                  : 'bg-[#EAE2D6] text-[#6E6459]'
-              }`}
-            >
-              <Scissors className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold truncate">
-                1. สคริปต์สำหรับทีมตัดต่อ
-              </div>
-              <div className="text-[11px] opacity-80 truncate font-mono">
-                Template Script.txt (มีหัวข้อ = ชื่อฟุต & คำสร้อย)
-              </div>
-            </div>
-          </div>
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
-              activeMode === 'EDITOR_SCRIPT'
-                ? 'bg-[#3B6845] text-white'
-                : 'bg-white/80 text-[#787066]'
-            }`}
-          >
-            ทีมตัดต่อ
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveMode('VOICEOVER_TTS')}
-          className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-            activeMode === 'VOICEOVER_TTS'
-              ? 'bg-white border-[#8A5A22] ring-2 ring-[#8A5A22]/15 text-[#6B4415] shadow-2xs'
-              : 'bg-[#F4EFE6]/70 hover:bg-white border-[#E2D8C9] text-[#5C5349]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                activeMode === 'VOICEOVER_TTS'
-                  ? 'bg-[#FEF6E8] text-[#8A5A22]'
-                  : 'bg-[#EAE2D6] text-[#6E6459]'
-              }`}
-            >
-              <Mic className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold truncate">
-                2. สคริปต์สำหรับเจนเสียง
-              </div>
-              <div className="text-[11px] opacity-80 truncate font-mono">
-                สคริปต์ {shortDate} .txt (เรียงบรรทัดพร้อมอ่าน)
-              </div>
-            </div>
-          </div>
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
-              activeMode === 'VOICEOVER_TTS'
-                ? 'bg-[#8A5A22] text-white'
-                : 'bg-white/80 text-[#787066]'
-            }`}
-          >
-            เจนเสียง
-          </span>
-        </button>
-      </div>
-
-      {/* Editable Script Preview Box */}
+      {/* File Name Row + Optional Reset */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#6E6459]">
-          <span className="font-mono font-semibold truncate">
-            ชื่อไฟล์ที่จะบันทึก: <strong className="text-[#2D2926]">{currentFileName}</strong>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span className="font-mono font-semibold truncate text-slate-600">
+            {currentFileName}
           </span>
           {isEdited && (
             <button
               type="button"
               onClick={handleResetToAuto}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8A5A22] hover:underline cursor-pointer"
+              aria-label="รีเซ็ตสคริปต์กลับเป็นค่าอัตโนมัติ"
+              title="รีเซ็ตกลับเป็นข้อความอัตโนมัติ"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>รีเซ็ตกลับเป็นคำอัตโนมัติ</span>
+              <span>รีเซ็ต</span>
             </button>
           )}
         </div>
 
         <textarea
-          rows={compact ? 8 : 11}
+          rows={compact ? 8 : 12}
           value={currentScriptText}
           onChange={(e) => {
             if (activeMode === 'EDITOR_SCRIPT') {
@@ -259,22 +180,18 @@ export const EpisodeScriptExporterPanel: React.FC<
               setCustomVoiceoverScript(e.target.value);
             }
           }}
-          className="w-full p-3 rounded-xl bg-white border border-[#DED3C5] text-xs font-mono text-[#2D2926] leading-relaxed focus:outline-none focus:border-[#3B6845] resize-y"
+          className="w-full p-3.5 rounded-xl bg-slate-50/70 focus:bg-white border border-indigo-100/90 text-xs font-mono text-slate-800 leading-relaxed focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50 resize-y"
           spellCheck={false}
         />
       </div>
 
-      {/* Action Footer: Copy & Download .txt */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="text-[11px] text-[#6E6459]">
-          {downloadedNotice ? (
-            <span className="inline-flex items-center gap-1 font-bold text-[#2B5435]">
-              <Check className="w-3.5 h-3.5 text-[#3B6845]" />
+      {/* Action Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div className="text-[11px] min-h-4">
+          {downloadedNotice && (
+            <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
               <span>{downloadedNotice}</span>
-            </span>
-          ) : (
-            <span>
-              * บรรทัดแรกเว้นท้ายหลังวันที่ ({shortDate}) ไว้ให้เติมชื่อคนตัดต่อได้ทันที
             </span>
           )}
         </div>
@@ -282,20 +199,22 @@ export const EpisodeScriptExporterPanel: React.FC<
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <button
             type="button"
-            onClick={handleCopyCurrent}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EDE2] text-[#3D332A] border border-[#D8C9B8] text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+            onClick={() => void handleCopyCurrent()}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              copiedMode === activeMode
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-white hover:bg-indigo-50/70 text-slate-700 border-indigo-200/80'
+            }`}
           >
             {copiedMode === activeMode ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-emerald-800">คัดลอกสคริปต์แล้ว!</span>
+                <span>คัดลอกแล้ว</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-[#6E6459]" />
-                <span>
-                  คัดลอก{activeMode === 'EDITOR_SCRIPT' ? 'สคริปต์ตัดต่อ' : 'สคริปต์เจนเสียง'}
-                </span>
+                <Copy className="w-3.5 h-3.5 text-slate-500" />
+                <span>คัดลอก</span>
               </>
             )}
           </button>
@@ -303,16 +222,14 @@ export const EpisodeScriptExporterPanel: React.FC<
           <button
             type="button"
             onClick={handleDownloadCurrent}
-            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold transition-colors cursor-pointer shadow-xs ${
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shadow-2xs ${
               activeMode === 'EDITOR_SCRIPT'
-                ? 'bg-[#3B6845] hover:bg-[#2C5234]'
-                : 'bg-[#8A5A22] hover:bg-[#6E4518]'
+                ? 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700'
+                : 'bg-gradient-to-r from-pink-500 to-indigo-600 hover:from-pink-600 hover:to-indigo-700'
             }`}
           >
             <Download className="w-3.5 h-3.5" />
-            <span>
-              ดาวน์โหลดไฟล์ .txt ({activeMode === 'EDITOR_SCRIPT' ? 'สำหรับตัดต่อ' : 'สำหรับเจนเสียง'})
-            </span>
+            <span>ดาวน์โหลด .txt</span>
           </button>
         </div>
       </div>

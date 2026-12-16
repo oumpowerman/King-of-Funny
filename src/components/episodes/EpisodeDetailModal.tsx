@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Check,
-  Film,
   Edit3,
-  X,
+  FileText,
+  Film,
+  ImagePlus,
   Save,
-  RefreshCw,
-  Lock,
   Trash2,
-  ExternalLink,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
@@ -17,25 +16,27 @@ import {
   extractDefaultRankFields,
   resolveSlotScriptValues,
 } from '../../utils/episodeScriptGenerator';
+import { findEpisodeByIdCaseInsensitive } from '../../utils/episodeShareUrl';
 import { Modal } from '../ui/Modal';
-import { StatusBadge } from '../ui/StatusBadge';
-import { VideoThumbnailPreview } from '../footage/VideoThumbnailPreview';
 import { EpisodeHeaderEditor } from './detail/EpisodeHeaderEditor';
 import { EpisodeReadOnlyHeaderCard } from './detail/EpisodeReadOnlyHeaderCard';
+import { EpisodeRankingsReadOnlyTable } from './detail/EpisodeRankingsReadOnlyTable';
 import { EpisodeRankingsEditor } from './detail/EpisodeRankingsEditor';
 import { EpisodeScriptExporterPanel } from './detail/EpisodeScriptExporterPanel';
 import { EpisodeMasterLinksForm } from './detail/EpisodeMasterLinksForm';
 import { EpisodeDeleteConfirmModal } from './detail/EpisodeDeleteConfirmModal';
 import { FootagePickerSubModal } from './detail/FootagePickerSubModal';
-import { EpisodeCoverManagerPanel } from './cover/EpisodeCoverManagerPanel';
 import { EpisodeDeepLinkFallbackModal } from './detail/EpisodeDeepLinkFallbackModal';
+import { EpisodeCoverManagerPanel } from './cover/EpisodeCoverManagerPanel';
 import { EpisodeZipActionButton } from './archive/components/EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkButton';
-import { findEpisodeByIdCaseInsensitive } from '../../utils/episodeShareUrl';
 import type { EpisodeRankingSlot, PublishSlot } from '../../types/episode.types';
 import type { RankNumber } from './builder/builder.types';
 
+type EpisodeDetailTab = 'FOOTAGES' | 'SCRIPTS' | 'COVER_LINKS';
+
 export const EpisodeDetailModal: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
   const {
     selectedEpisodeDetailId,
     setSelectedEpisodeDetailId,
@@ -56,26 +57,23 @@ export const EpisodeDetailModal: React.FC = () => {
 
   const episode = findEpisodeByIdCaseInsensitive(episodes, selectedEpisodeDetailId);
 
-  // Edit Mode Toggle
+  const [activeTab, setActiveTab] = useState<EpisodeDetailTab>('FOOTAGES');
   const [isEditMode, setIsEditMode] = useState(false);
 
-  // Delete Episode Confirmation State
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isDeletingEpisode, setIsDeletingEpisode] = useState(false);
   const [deleteEpisodeError, setDeleteEpisodeError] = useState<string | null>(null);
 
-  // Editable fields draft state
+  // Edit mode drafts
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSeriesTitle, setDraftSeriesTitle] = useState('');
   const [draftPublishDate, setDraftPublishDate] = useState('');
   const [draftPublishSlot, setDraftPublishSlot] =
     useState<PublishSlot>('MORNING_0600');
   const [draftRankings, setDraftRankings] = useState<EpisodeRankingSlot[]>([]);
-
-  // Sub-modal for picking footage
   const [pickerTargetRank, setPickerTargetRank] = useState<RankNumber | null>(null);
 
-  // External Links state
+  // Links form state
   const [masterDriveUrl, setMasterDriveUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
@@ -84,7 +82,6 @@ export const EpisodeDetailModal: React.FC = () => {
   const [performanceNote, setPerformanceNote] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
 
-  // Initialize draft states whenever episode changes or modal opens
   useEffect(() => {
     if (episode) {
       setDraftTitle(episode.title || '');
@@ -111,6 +108,10 @@ export const EpisodeDetailModal: React.FC = () => {
     }
   }, [episode, selectedEpisodeDetailId, setSelectedEpisodeDetailId]);
 
+  useEffect(() => {
+    setActiveTab('FOOTAGES');
+  }, [episode?.id]);
+
   if (!episode) {
     if (!selectedEpisodeDetailId) return null;
     return (
@@ -132,7 +133,6 @@ export const EpisodeDetailModal: React.FC = () => {
     (item) => item.slot.footageId !== null
   );
 
-  // Calculate how many filled footages in this episode were brand new vs recycled
   const newCountInEp = filledRankingFootages.filter(
     (item) =>
       (item.slot.snapshotNote || '').includes('ใหม่') ||
@@ -142,8 +142,6 @@ export const EpisodeDetailModal: React.FC = () => {
     0,
     filledRankingFootages.length - newCountInEp
   );
-
-  // Calculate how many filled footages in this episode have been reused in multiple episodes
   const multiUsedCount = filledRankingFootages.filter(
     (item) => item.footage && item.footage.totalUsageCount >= 2
   ).length;
@@ -160,7 +158,7 @@ export const EpisodeDetailModal: React.FC = () => {
       performanceNote: performanceNote.trim(),
     });
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
+    setTimeout(() => setSavedNotice(false), 2400);
   };
 
   const handleSlotChange = (
@@ -224,18 +222,11 @@ export const EpisodeDetailModal: React.FC = () => {
       const idxB = copy.findIndex((s) => s.rank === rankB);
       if (idxA === -1 || idxB === -1) return prev;
 
-      // Swap contents except keep the rank identifier
       const slotA = { ...copy[idxA] };
       const slotB = { ...copy[idxB] };
 
-      copy[idxA] = {
-        ...slotB,
-        rank: rankA,
-      };
-      copy[idxB] = {
-        ...slotA,
-        rank: rankB,
-      };
+      copy[idxA] = { ...slotB, rank: rankA };
+      copy[idxB] = { ...slotA, rank: rankB };
       return copy;
     });
   };
@@ -315,7 +306,7 @@ export const EpisodeDetailModal: React.FC = () => {
     });
     setIsEditMode(false);
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
+    setTimeout(() => setSavedNotice(false), 2400);
   };
 
   const handleCancelEdits = () => {
@@ -330,6 +321,31 @@ export const EpisodeDetailModal: React.FC = () => {
   const currentPickingSlot = draftRankings.find(
     (s) => s.rank === pickerTargetRank
   );
+
+  const detailTabs: Array<{
+    id: EpisodeDetailTab;
+    label: string;
+    countLabel?: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'FOOTAGES',
+      label: 'ฟุตเทจ 5 อันดับ',
+      countLabel: `${filledRankingFootages.length}/5`,
+      icon: <Film className="w-3.5 h-3.5 shrink-0" />,
+    },
+    {
+      id: 'SCRIPTS',
+      label: 'สคริปต์',
+      countLabel: '2',
+      icon: <FileText className="w-3.5 h-3.5 shrink-0" />,
+    },
+    {
+      id: 'COVER_LINKS',
+      label: 'ปกและลิงก์',
+      icon: <ImagePlus className="w-3.5 h-3.5 shrink-0" />,
+    },
+  ];
 
   return (
     <>
@@ -350,52 +366,30 @@ export const EpisodeDetailModal: React.FC = () => {
           !previewFootageId &&
           !traceabilityFootageId
         }
-        title={
-          isEditMode
-            ? `แก้ไขส่วนผสมและรายชื่อคลิป 5 อันดับ — ${episode.id}`
-            : `รายละเอียดส่วนผสมฟุตเทจ 5 อันดับ — ${episode.id}`
-        }
-        subtitle={
-          isEditMode
-            ? 'แก้ไขชื่อคลิปหลัก, ชื่อซีรีส์, รายชื่ออันดับ, คำสร้อย, บทพากย์ และคลิปฟุตเทจในแต่ละอันดับ'
-            : 'ตรวจสอบฟุตเทจย่อยทั้ง 5 อันดับที่นำมาประกอบในตอนนี้ สถานะความสด และลิงก์ไฟล์อ้างอิง'
-        }
-        maxWidthClass="max-w-6xl"
+        title={isEditMode ? `แก้ไข ${episode.id}` : `${episode.id} · ${episode.title}`}
+        maxWidthClass="max-w-5xl"
+        bodyClassName="p-3.5 sm:p-4 bg-gradient-to-b from-white/75 via-sky-50/25 to-pink-50/25"
         headerContent={
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {!isEditMode ? (
                 <>
+                  <EpisodeZipActionButton episode={episode} variant="detail" />
+                  <EpisodeShareLinkButton episode={episode} variant="detail" />
                   <button
                     type="button"
                     onClick={() => setIsEditMode(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF2E1] hover:bg-[#F3E5C8] text-[#6E4919] border border-[#DEC190] shadow-2xs transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-indigo-200/80 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Edit3 className="w-3.5 h-3.5 text-[#8A5A22]" />
-                    <span>แก้ไขรายละเอียด & ส่วนผสม</span>
+                    <Edit3 className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>แก้ไข</span>
                   </button>
-                  <EpisodeZipActionButton episode={episode} variant="detail" />
-                  <EpisodeShareLinkButton episode={episode} variant="detail" />
                 </>
               ) : (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleCancelEdits}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-[#FAF7F2] text-[#5C5349] border border-[#E2D8C9] transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>ยกเลิก</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveAllEdits}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#224A2D] hover:bg-[#1A3A23] text-white shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>บันทึกการแก้ไข</span>
-                  </button>
-                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700">
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>โหมดแก้ไขข้อมูลและส่วนผสม 5 อันดับ</span>
+                </span>
               )}
             </div>
 
@@ -405,52 +399,46 @@ export const EpisodeDetailModal: React.FC = () => {
                 setDeleteEpisodeError(null);
                 setIsDeleteConfirmOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFF5F5] hover:bg-[#FCE8E8] text-[#9E2A2B] border border-[#F3C7C7] shadow-2xs transition-colors cursor-pointer"
+              aria-label={`ลบคลิปหลัก ${episode.id}`}
+              title="ลบคลิปหลัก (EP)"
+              className="p-1.5 rounded-xl bg-white/90 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer shrink-0"
             >
-              <Trash2 className="w-3.5 h-3.5 text-[#B43C3E]" />
-              <span>ลบคลิปหลัก (EP)</span>
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         }
         footer={
           isEditMode ? (
-            <div className="flex items-center justify-between w-full text-xs">
-              <span className="text-[#6E665E]">
-                กด &ldquo;บันทึกการแก้ไข&rdquo; เพื่ออัปเดตข้อมูลคลิปหลักและส่วนผสมฟุตเทจทั้งระบบ
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCancelEdits}
-                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#FAF7F2] border border-[#E2D8C9] text-[#5C5349] font-bold transition-colors cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveAllEdits}
-                  className="px-4 py-2 rounded-xl bg-[#224A2D] hover:bg-[#1A3A23] text-white font-bold transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>บันทึกการแก้ไข</span>
-                </button>
-              </div>
+            <div className="flex items-center justify-end gap-2 w-full text-xs">
+              <button
+                type="button"
+                onClick={handleCancelEdits}
+                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 font-bold transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAllEdits}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-bold transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>บันทึกการแก้ไข</span>
+              </button>
             </div>
           ) : undefined
         }
       >
-        <div className="space-y-6">
+        <div className="space-y-4">
           {savedNotice && (
-            <div className="p-3 bg-[#EEF5EE] border border-[#BAD8BF] rounded-xl text-xs font-bold text-[#1C4824] flex items-center justify-between">
-              <span>บันทึกข้อมูลและส่วนผสมของคลิปหลักสำเร็จเรียบร้อยแล้ว!</span>
-              <Check className="w-4 h-4 text-[#2E7D32]" />
+            <div className="px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center justify-between">
+              <span>บันทึกข้อมูลเรียบร้อยแล้ว</span>
+              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
             </div>
           )}
 
-          {/* EDIT MODE VIEW */}
           {isEditMode ? (
-            <div className="space-y-5">
-              {/* 1. Header Editor: Title and Series Title */}
+            <div className="space-y-4">
               <EpisodeHeaderEditor
                 title={draftTitle}
                 onChangeTitle={setDraftTitle}
@@ -464,7 +452,6 @@ export const EpisodeDetailModal: React.FC = () => {
                 mainTag={tagMap[episode.mainCategoryTagId]}
               />
 
-              {/* 2. Rankings Editor: Rank 5 -> 1 Slots */}
               <EpisodeRankingsEditor
                 rankings={draftRankings}
                 onChangeSlot={handleSlotChange}
@@ -474,9 +461,8 @@ export const EpisodeDetailModal: React.FC = () => {
               />
             </div>
           ) : (
-            /* NORMAL READ-ONLY VIEW */
-            <>
-              {/* Episode Header & Footage Utilization Summary */}
+            <div className="space-y-3.5">
+              {/* Compact Pinned Summary Strip */}
               <EpisodeReadOnlyHeaderCard
                 episode={episode}
                 mainTag={tagMap[episode.mainCategoryTagId]}
@@ -484,236 +470,109 @@ export const EpisodeDetailModal: React.FC = () => {
                 recycledCountInEp={recycledCountInEp}
                 multiUsedCount={multiUsedCount}
                 filledCount={filledRankingFootages.length}
+                onClickCover={() => setActiveTab('COVER_LINKS')}
               />
 
-              {/* Episode Cover / Thumbnail Manager (Paste / Drop -> Google Drive by Channel) */}
-              <EpisodeCoverManagerPanel episode={episode} />
+              {/* 3-Tab Segmented Navigation */}
+              <div
+                role="tablist"
+                aria-label="ส่วนเนื้อหาคลิปหลัก"
+                className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/85 border border-indigo-100/80"
+              >
+                {detailTabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                        isActive
+                          ? 'bg-white text-indigo-700 shadow-2xs border border-indigo-100/90'
+                          : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                      }`}
+                    >
+                      <span
+                        className={isActive ? 'text-indigo-600' : 'text-slate-400'}
+                      >
+                        {tab.icon}
+                      </span>
+                      <span className="truncate">{tab.label}</span>
+                      {tab.countLabel && (
+                        <span
+                          className={`font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded-md shrink-0 ${
+                            isActive
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : 'bg-white/75 text-slate-500'
+                          }`}
+                        >
+                          {tab.countLabel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-              {/* 2-Template Script Exporter Panel (Editor Script & Voiceover TTS Script) */}
-              <EpisodeScriptExporterPanel
-                episode={episode}
-                computedFootageMap={computedFootageMap}
-                tagMap={tagMap}
-              />
+              {/* Active Tab Panel */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {activeTab === 'FOOTAGES' && (
+                    <EpisodeRankingsReadOnlyTable
+                      rankingFootages={rankingFootages}
+                      cooldownDays={settings.cooldownDays}
+                      onPreviewFootage={setPreviewFootageId}
+                      onInspectFootage={(footageId) => {
+                        setSelectedEpisodeDetailId(null);
+                        setTraceabilityFootageId(footageId);
+                      }}
+                    />
+                  )}
 
-              {/* Section 1: Component 5 Footages Breakdown (Rank 5 -> 1) */}
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-bold text-[#2D2926] flex items-center gap-2">
-                    <Film className="w-4 h-4 text-[#8A5A22]" />
-                    <span>
-                      01. ส่วนผสมฟุตเทจย่อยทั้ง 5 อันดับในคลิปนี้
-                    </span>
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditMode(true)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#785324] hover:underline cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>แก้ไขรายชื่อ/ส่วนผสม</span>
-                  </button>
-                </div>
+                  {activeTab === 'SCRIPTS' && (
+                    <EpisodeScriptExporterPanel
+                      episode={episode}
+                      computedFootageMap={computedFootageMap}
+                      tagMap={tagMap}
+                    />
+                  )}
 
-                <div className="border border-[#E8DFD3] rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <div className="overflow-x-auto scrollbar-earth">
-                    <table className="w-full text-left border-collapse min-w-[850px]">
-                      <thead>
-                        <tr className="bg-[#FAF7F2] border-b border-[#E8DFD3] text-xs font-semibold text-[#5C5349]">
-                          <th className="py-3 px-4 w-24 text-center align-middle">
-                            อันดับ
-                          </th>
-                          <th className="py-3 px-4 w-32 text-center align-middle">
-                            ภาพพรีวิว
-                          </th>
-                          <th className="py-3 px-4 w-32 align-middle">
-                            รหัสฟุต
-                          </th>
-                          <th className="py-3 px-4 min-w-[340px] align-middle">
-                            รายละเอียดช็อตฮา & บทพากย์มาสคอต
-                          </th>
-                          <th className="py-3 px-4 w-48 align-middle">
-                            บันทึกตอนผสม
-                          </th>
-                          <th className="py-3 px-4 w-40 text-center align-middle">
-                            สถานะปัจจุบันของฟุต
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDE5D8] text-xs">
-                        {rankingFootages.map(({ slot, footage }) => {
-                          const resolvedSlot = resolveSlotScriptValues(
-                            slot,
-                            footage
-                          );
-                          return (
-                            <tr
-                              key={slot.rank}
-                              onClick={() => {
-                                if (footage) {
-                                  setSelectedEpisodeDetailId(null);
-                                  setTraceabilityFootageId(footage.id);
-                                }
-                              }}
-                              className={
-                                footage
-                                  ? 'hover:bg-[#FAF3E6]/50 cursor-pointer transition-colors align-top'
-                                  : 'bg-[#FDFBF7]/60 transition-colors align-top'
-                              }
-                            >
-                              <td className="py-3.5 px-4 font-mono font-bold text-[#2D2926] whitespace-nowrap text-center align-top">
-                                <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#FAF2E1] text-[#6E4919] border border-[#E6D4B3] text-xs font-mono font-black">
-                                  #{slot.rank}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-4 whitespace-nowrap text-center align-top">
-                                {footage ? (
-                                  <div
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setPreviewFootageId(footage.id);
-                                    }}
-                                    className="group/thumb cursor-pointer relative rounded-xl overflow-hidden border border-[#E8DFD3] shadow-2xs hover:border-[#D6BD94] transition-all inline-block"
-                                    title="คลิกเพื่อเปิดเล่นวิดีโอตัวเต็ม"
-                                  >
-                                    <VideoThumbnailPreview
-                                      footage={footage}
-                                      size="sm"
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="w-20 h-12 bg-[#F5EFE6] rounded-xl border border-dashed border-[#D5C7B4] flex items-center justify-center text-[10px] text-[#8C8277] font-mono mx-auto">
-                                    {slot.footageId ? 'ไม่มีข้อมูล' : 'ช่องว่าง'}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4 font-mono font-bold text-[#6B4616] whitespace-nowrap align-top">
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span>{slot.footageId || '—'}</span>
-                                  {footage && (footage.driveFileUrl || footage.originalUrl) && (
-                                    <a
-                                      href={footage.driveFileUrl || footage.originalUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      aria-label={`เปิดไฟล์ ${footage.id} เพื่อดาวน์โหลด`}
-                                      title={
-                                        footage.driveFileUrl
-                                          ? 'เปิดไฟล์วิดีโอใน Google Drive'
-                                          : 'เปิดลิงก์ต้นฉบับ'
-                                      }
-                                      className="inline-flex items-center justify-center p-1 rounded-md text-[#6B4616] hover:bg-[#FAF2E1] border border-transparent hover:border-[#E6D4B3] transition-colors"
-                                    >
-                                      <ExternalLink className="w-3.5 h-3.5" />
-                                    </a>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-4 align-top">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className={`font-bold text-[13px] ${
-                                      slot.footageId
-                                        ? 'text-[#2D2926]'
-                                        : 'text-[#8C8277] font-medium'
-                                    }`}
-                                  >
-                                    {footage
-                                      ? footage.title
-                                      : slot.footageId
-                                      ? 'ไม่พบข้อมูลฟุตเทจ'
-                                      : 'ว่าง (ยังไม่ได้เลือกฟุตเทจ)'}
-                                  </span>
-                                  {slot.footageId &&
-                                    (resolvedSlot.isCustomOverride ? (
-                                      <span
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FEF6E8] text-[#7D5622] border border-[#F0DFC8] text-[10px] font-bold"
-                                        title="ล็อกคำสร้อย/ชื่อฟุตเฉพาะ EP นี้"
-                                      >
-                                        <Lock className="w-2.5 h-2.5" />
-                                        <span>เฉพาะ EP นี้</span>
-                                      </span>
-                                    ) : (
-                                      <span
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#EDF4ED] text-[#244B2F] border border-[#BBD6B9] text-[10px] font-bold"
-                                        title="ซิงก์คำสร้อยและชื่อฟุตแบบ Realtime จากตัวฟุตเทจหลัก"
-                                      >
-                                        <RefreshCw className="w-2.5 h-2.5" />
-                                        <span>Realtime</span>
-                                      </span>
-                                    ))}
-                                </div>
-                                {(resolvedSlot.rankTitle ||
-                                  resolvedSlot.punchlineNote) && (
-                                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                    {resolvedSlot.rankTitle && (
-                                      <span className="px-2 py-0.5 rounded-md bg-[#FAF2E1] text-[#6E4919] border border-[#E6D4B3] font-semibold text-[11px]">
-                                        ชื่ออันดับ: {resolvedSlot.rankTitle}
-                                      </span>
-                                    )}
-                                    {resolvedSlot.punchlineNote && (
-                                      <span className="px-2 py-0.5 rounded-md bg-[#EBF3EB] text-[#244B2F] border border-[#BBD6B9] font-semibold text-[11px]">
-                                        คำสร้อย: &ldquo;{resolvedSlot.punchlineNote}&rdquo;
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                                {slot.mascotScript && (
-                                  <div className="text-[#5C5349] mt-1.5 bg-[#FAF7F2] border border-[#EFE8DC] p-2.5 rounded-xl">
-                                    <span className="font-semibold text-[#2D2926]">
-                                      บทมาสคอต:
-                                    </span>{' '}
-                                    &ldquo;{slot.mascotScript}&rdquo;
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4 text-[#6E665E] align-top leading-relaxed">
-                                {slot.snapshotNote || '-'}
-                              </td>
-                              <td className="py-3.5 px-4 text-center align-middle">
-                                {footage && (
-                                  <div className="inline-block">
-                                    <StatusBadge
-                                      status={footage.cooldownStatus}
-                                      daysSinceLastUse={footage.daysSinceLastUsed}
-                                      cooldownDays={settings.cooldownDays}
-                                      usageLast90Days={footage.usageLast90Days}
-                                      compact
-                                    />
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </section>
+                  {activeTab === 'COVER_LINKS' && (
+                    <div className="space-y-4">
+                      <EpisodeCoverManagerPanel episode={episode} />
 
-              {/* Section 2: Master Video Links Editor */}
-              <EpisodeMasterLinksForm
-                masterDriveUrl={masterDriveUrl}
-                onChangeMasterDriveUrl={setMasterDriveUrl}
-                youtubeUrl={youtubeUrl}
-                onChangeYoutubeUrl={setYoutubeUrl}
-                facebookUrl={facebookUrl}
-                onChangeFacebookUrl={setFacebookUrl}
-                tiktokUrl={tiktokUrl}
-                onChangeTiktokUrl={setTiktokUrl}
-                instagramUrl={instagramUrl}
-                onChangeInstagramUrl={setInstagramUrl}
-                performanceNote={performanceNote}
-                onChangePerformanceNote={setPerformanceNote}
-                onSubmit={handleSaveMasterLinks}
-              />
-            </>
+                      <EpisodeMasterLinksForm
+                        masterDriveUrl={masterDriveUrl}
+                        onChangeMasterDriveUrl={setMasterDriveUrl}
+                        youtubeUrl={youtubeUrl}
+                        onChangeYoutubeUrl={setYoutubeUrl}
+                        facebookUrl={facebookUrl}
+                        onChangeFacebookUrl={setFacebookUrl}
+                        tiktokUrl={tiktokUrl}
+                        onChangeTiktokUrl={setTiktokUrl}
+                        instagramUrl={instagramUrl}
+                        onChangeInstagramUrl={setInstagramUrl}
+                        performanceNote={performanceNote}
+                        onChangePerformanceNote={setPerformanceNote}
+                        onSubmit={handleSaveMasterLinks}
+                      />
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
           )}
         </div>
       </Modal>
 
-      {/* Sub-modal: Pick or Change Footage for a Rank */}
       {pickerTargetRank !== null && (
         <FootagePickerSubModal
           isOpen={pickerTargetRank !== null}
@@ -724,7 +583,6 @@ export const EpisodeDetailModal: React.FC = () => {
         />
       )}
 
-      {/* Sub-modal: Confirm Permanent Delete Master Episode */}
       <EpisodeDeleteConfirmModal
         isOpen={isDeleteConfirmOpen}
         onClose={() => setIsDeleteConfirmOpen(false)}

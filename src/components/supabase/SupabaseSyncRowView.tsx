@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Check,
+  CheckCircle2,
+  AlertTriangle,
+  Sparkles,
   RotateCcw,
   FileText,
   Code,
   Package,
   ChevronDown,
+  Link2,
 } from 'lucide-react';
 import {
   SupabaseConnectionConfig,
@@ -46,7 +50,7 @@ interface SupabaseSyncRowViewProps {
   onUnmarkSent?: (episodeId: string) => void;
 }
 
-export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
+const SupabaseSyncRowViewComponent: React.FC<SupabaseSyncRowViewProps> = ({
   row,
   config,
   tagMap,
@@ -60,6 +64,7 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
   onUnmarkSent,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   const ep = row.episode;
   const isSent = row.matchStatus === 'SENT';
@@ -84,7 +89,7 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
 
   const compactPlatformLabel = activePlatforms
     .map((id) => PLATFORM_SHORT_CODES[id] || id)
-    .join(' · ');
+    .join('/');
 
   const currentChannelName =
     config.channels.find((ch) => ch.id === row.channelId)?.name ||
@@ -103,12 +108,12 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
   const isManuallyMarked = Boolean(ep.supabaseSyncInfo?.isManuallyMarked);
 
   const statusTooltip = isSent
-    ? `ส่งเข้า Kontent OS แล้ว${isManuallyMarked ? ' (มาร์กด้วยมือ)' : ''}${
-        row.existingRecordId ? ` (รหัส: ${row.existingRecordId})` : ''
+    ? `ส่งแล้ว${isManuallyMarked ? ' (มาร์กเอง)' : ''}${
+        row.existingRecordId ? ` · ${row.existingRecordId}` : ''
       }${sentTimeText ? ` · ${sentTimeText}` : ''}`
     : isDuplicate
-    ? `พบข้อมูลตรงกันใน Kontent OS${
-        row.existingRecordId ? ` (รหัส: ${row.existingRecordId})` : ''
+    ? `ซ้ำใน Kontent OS${
+        row.existingRecordId ? ` · ${row.existingRecordId}` : ''
       }`
     : 'คลิปใหม่ ยังไม่มีใน Kontent OS';
 
@@ -126,17 +131,17 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
     <>
       <tr
         onClick={() => setIsExpanded((prev) => !prev)}
-        className={`border-b border-[#EBE4D8] transition-colors cursor-pointer ${
+        className={`border-b border-slate-100 transition-colors cursor-pointer ${
           row.isSelected
-            ? 'bg-[#EDF7EE] hover:bg-[#E2F2E4]'
+            ? 'bg-indigo-50/55 hover:bg-indigo-50/85'
             : isExpanded
-            ? 'bg-[#FAF6F0]'
-            : 'bg-white hover:bg-[#FAF8F5]'
+            ? 'bg-sky-50/40'
+            : 'bg-white hover:bg-slate-50/75'
         }`}
       >
-        {/* 1. Selection Checkbox */}
+        {/* 1. Checkbox */}
         <td
-          className="px-3 py-3 text-center align-middle w-10"
+          className="px-3 py-2.5 text-center align-middle w-10"
           onClick={(e) => e.stopPropagation()}
         >
           <input
@@ -144,91 +149,81 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
             checked={row.isSelected}
             onChange={() => onToggleSelect(ep.id)}
             aria-label={`เลือก ${ep.title}`}
-            className="w-4 h-4 rounded text-[#3B6845] focus:ring-[#8FA892] border-[#C5B49E] cursor-pointer"
+            className="w-4 h-4 rounded accent-indigo-600 border-indigo-200 focus:ring-indigo-300 cursor-pointer"
           />
         </td>
 
-        {/* 2. Episode Title, Status Badge & Readiness Metadata */}
-        <td className="px-3 py-3 align-middle min-w-[260px]">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Compact Status Badge */}
+        {/* 2. Episode Title, Semantic Icon Status & Clean Metadata */}
+        <td className="px-3 py-2.5 align-middle min-w-[240px]">
+          <div className="flex items-center gap-2 min-w-0">
             <span
               title={statusTooltip}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
                 isSent
-                  ? 'bg-[#E0F2FE] text-[#0369A1]'
+                  ? 'bg-sky-50 text-sky-700 border-sky-200/80'
                   : isDuplicate
-                  ? 'bg-[#FEF3C7] text-[#9A3412]'
-                  : 'bg-[#E6F4EA] text-[#1C4824]'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200/80'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
               }`}
             >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isSent
-                    ? 'bg-[#0284C7]'
-                    : isDuplicate
-                    ? 'bg-[#D97706]'
-                    : 'bg-[#2E7D32]'
-                }`}
-              />
+              {isSent ? (
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+              ) : isDuplicate ? (
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+              ) : (
+                <Sparkles className="w-3 h-3 shrink-0" />
+              )}
               <span>
                 {isSent ? 'ส่งแล้ว' : isDuplicate ? 'ซ้ำในระบบ' : 'คลิปใหม่'}
               </span>
             </span>
 
-            <span className="font-bold text-[13px] text-[#2D241E] leading-snug">
+            <span className="font-semibold text-[13px] text-slate-800 truncate min-w-0">
               {ep.title}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[11px] text-[#6E5F52]">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[11px] text-slate-500">
             {subtitleLabel && (
               <>
-                <span className="font-medium text-[#524538] truncate max-w-[200px]">
+                <span className="text-slate-600 truncate max-w-[190px]">
                   {subtitleLabel}
                 </span>
-                <span className="text-[#C5B49E]" aria-hidden="true">
+                <span className="text-slate-300" aria-hidden="true">
                   ·
                 </span>
               </>
             )}
 
             <span
-              className={`font-mono tabular-nums font-semibold ${
-                filledClipCount >= 5 ? 'text-[#2E7D32]' : 'text-[#B45309]'
+              className={`font-mono tabular-nums font-medium ${
+                filledClipCount >= 5 ? 'text-emerald-600' : 'text-amber-600'
               }`}
             >
               {filledClipCount}/5 ฟุต
             </span>
 
-            {completeness && (
+            {completeness?.hasRealMasterDrive && (
               <>
-                <span className="text-[#C5B49E]" aria-hidden="true">
+                <span className="text-slate-300" aria-hidden="true">
                   ·
                 </span>
                 <span
-                  className={`font-medium ${
-                    completeness.hasRealMasterDrive
-                      ? 'text-[#1C4824]'
-                      : 'text-[#9A3412]'
-                  }`}
+                  className="inline-flex items-center gap-0.5 text-emerald-600 font-medium"
                   title={completeness.detailText}
                 >
-                  {completeness.hasRealMasterDrive
-                    ? 'Drive จริง'
-                    : completeness.isPlaceholderDrive
-                    ? 'Drive จำลอง'
-                    : 'รอ Drive จริง'}
+                  <Link2 className="w-3 h-3 shrink-0" />
+                  <span>Drive จริง</span>
                 </span>
               </>
             )}
 
             {hasRowCustomizations && (
               <>
-                <span className="text-[#C5B49E]" aria-hidden="true">
+                <span className="text-slate-300" aria-hidden="true">
                   ·
                 </span>
-                <span className="text-[#784A22] font-semibold">
+                <span className="text-indigo-600 font-medium">
                   มีคำบรรยาย/หมวดเสริม
                 </span>
               </>
@@ -236,57 +231,56 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
           </div>
         </td>
 
-        {/* 3. Single-Line iOS Summary Pills (Click to Expand & Edit) */}
-        <td className="px-3 py-3 align-middle text-right">
-          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-            {canUpsert && (
-              <span
-                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border whitespace-nowrap ${
-                  row.upsertMode === 'UPDATE'
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-[#FAF8F5] border-[#E3D8CB] text-[#6E5F52]'
-                }`}
-              >
-                {row.upsertMode === 'UPDATE' ? 'อัปเดตทับ' : 'ข้ามซ้ำ'}
+        {/* 3. Unboxed Dot-Separated Export Summary (Click Row to Expand) */}
+        <td className="px-3 py-2.5 align-middle text-right">
+          <div className="inline-flex items-center justify-end gap-2 max-w-full">
+            {/* Highlight ONLY non-default overrides */}
+            {canUpsert && row.upsertMode === 'UPDATE' && (
+              <span className="px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/90 text-amber-700 text-[10.5px] font-semibold whitespace-nowrap shrink-0">
+                อัปเดตทับ
               </span>
             )}
 
+            {row.includeAssets && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10.5px] font-semibold whitespace-nowrap shrink-0">
+                <Package className="w-3 h-3 shrink-0" />
+                <span className="font-mono tabular-nums">{filledClipCount}</span>
+              </span>
+            )}
+
+            {/* Clean inline metadata separated by · */}
+            <div className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-600 whitespace-nowrap">
+              <span
+                title={
+                  row.channelId
+                    ? `Channel UUID: ${row.channelId}`
+                    : 'ช่องเริ่มต้น'
+                }
+                className="font-medium text-slate-700 max-w-[130px] truncate"
+              >
+                {currentChannelName}
+              </span>
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-slate-500 max-w-[140px] truncate">
+                {row.status}
+              </span>
+              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-mono text-[11px] text-slate-500 hidden sm:inline">
+                {compactPlatformLabel}
+              </span>
+            </div>
+
             <span
-              title={
-                row.channelId
-                  ? `รหัสช่อง (UUID): ${row.channelId}`
-                  : 'ไม่ได้ระบุรหัสช่อง'
-              }
-              className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#E3D8CB] text-[11px] font-semibold text-[#3D332A] whitespace-nowrap max-w-[150px] truncate"
-            >
-              {currentChannelName}
-            </span>
-
-            <span className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#E3D8CB] text-[11px] font-semibold text-[#3D332A] whitespace-nowrap max-w-[155px] truncate">
-              {row.status}
-            </span>
-
-            <span className="px-2 py-1 rounded-lg bg-[#FAF8F5] border border-[#E3D8CB] text-[11px] font-bold text-[#524538] whitespace-nowrap">
-              {compactPlatformLabel}
-            </span>
-
-            <span
-              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${
-                row.includeAssets
-                  ? 'bg-[#EEF5EE] border-[#BAD8BF] text-[#1C4824]'
-                  : 'bg-[#FAF8F5] border-[#E3D8CB] text-[#8E8174]'
-              }`}
-            >
-              {row.includeAssets ? `แนบ ${filledClipCount} ฟุต` : 'ไม่แนบฟุต'}
-            </span>
-
-            <span
-              className={`p-1 rounded-lg border transition-colors ${
+              className={`p-1 rounded-lg transition-colors shrink-0 ${
                 isExpanded
-                  ? 'bg-[#3B6845] border-[#3B6845] text-white'
-                  : 'bg-white border-[#E3D8CB] text-[#6E5F52]'
+                  ? 'bg-indigo-100 text-indigo-700'
+                  : 'text-slate-400 hover:text-indigo-600'
               }`}
-              title="คลิกเพื่อกางหรือพับตั้งค่ารายตัว"
+              aria-hidden="true"
             >
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${
@@ -298,36 +292,30 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
         </td>
       </tr>
 
-      {/* Progressive Disclosure: Inline iOS Expandable Drawer for Per-Row Editing */}
+      {/* Inline Pastel Expandable Editor */}
       <AnimatePresence initial={false}>
         {isExpanded && (
-          <tr className="border-b border-[#E5DBC9] bg-[#FAF6F0]/90">
+          <tr className="border-b border-indigo-100/80 bg-indigo-50/25">
             <td colSpan={3} className="px-4 sm:px-6 py-3">
               <motion.div
-                initial={{ opacity: 0, y: -4 }}
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.14 }}
-                className="rounded-2xl bg-white border border-[#E2D5C4] p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 text-xs"
               >
-                {/* Left Group: Channel, Status, Upsert Mode */}
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Target Channel */}
+                {/* Left: Channel, Status, Upsert Mode */}
+                <div className="flex flex-wrap items-center gap-2.5">
                   <label className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-[#6E5F52] whitespace-nowrap">
-                      ช่องปลายทาง:
+                    <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                      ช่อง
                     </span>
                     <select
                       value={row.channelId}
                       onChange={(e) =>
                         onUpdateRow(ep.id, { channelId: e.target.value })
                       }
-                      title={
-                        row.channelId
-                          ? `รหัสช่อง (UUID): ${row.channelId}`
-                          : 'ไม่ได้ระบุรหัสช่อง'
-                      }
-                      className="text-xs px-2.5 py-1.5 rounded-xl border border-[#E3D8CB] bg-[#FAF8F5] text-[#2D241E] font-semibold focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+                      className="text-xs px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
                     >
                       {config.channels.map((ch) => (
                         <option key={ch.id || 'default'} value={ch.id}>
@@ -337,17 +325,16 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
                     </select>
                   </label>
 
-                  {/* Workflow Status */}
                   <label className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-[#6E5F52] whitespace-nowrap">
-                      สถานะงาน:
+                    <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                      สถานะ
                     </span>
                     <select
                       value={row.status}
                       onChange={(e) =>
                         onUpdateRow(ep.id, { status: e.target.value })
                       }
-                      className="text-xs px-2.5 py-1.5 rounded-xl border border-[#E3D8CB] bg-[#FAF8F5] text-[#2D241E] font-semibold focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+                      className="text-xs px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
                     >
                       {SUPABASE_CONTENT_STATUSES.map((statusVal) => (
                         <option key={statusVal} value={statusVal}>
@@ -357,11 +344,10 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
                     </select>
                   </label>
 
-                  {/* Upsert Mode if Duplicate or Sent */}
                   {canUpsert && (
                     <label className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-[#6E5F52] whitespace-nowrap">
-                        การส่งซ้ำ:
+                      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                        ซ้ำ
                       </span>
                       <select
                         value={row.upsertMode}
@@ -370,18 +356,18 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
                             upsertMode: e.target.value as 'SKIP' | 'UPDATE',
                           })
                         }
-                        className="text-xs px-2.5 py-1.5 rounded-xl border border-[#E3D8CB] bg-[#FAF8F5] font-semibold text-[#2D241E] focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+                        className="text-xs px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
                       >
-                        <option value="SKIP">ข้าม (ไม่ทับข้อมูลเดิม)</option>
-                        <option value="UPDATE">อัปเดตทับข้อมูลเดิม</option>
+                        <option value="SKIP">ข้าม</option>
+                        <option value="UPDATE">อัปเดตทับ</option>
                       </select>
                     </label>
                   )}
                 </div>
 
-                {/* Middle Group: Target Platforms + Attach Footage */}
+                {/* Middle: Platforms + Assets Toggle */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1 bg-[#FAF8F5] p-1 rounded-xl border border-[#E3D8CB]">
+                  <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-indigo-100">
                     {SUPABASE_TARGET_PLATFORMS.map((plat) => {
                       const isChecked = activePlatforms.includes(plat.id);
                       return (
@@ -391,8 +377,8 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
                           onClick={() => handleTogglePlatform(plat.id)}
                           className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                             isChecked
-                              ? 'bg-[#3B6845] text-white'
-                              : 'text-[#6E5F52] hover:text-[#2D241E]'
+                              ? 'bg-indigo-500 text-white'
+                              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
                           }`}
                         >
                           {isChecked && <Check className="w-3 h-3" />}
@@ -407,74 +393,72 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
                     onClick={() =>
                       onUpdateRow(ep.id, { includeAssets: !row.includeAssets })
                     }
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                       row.includeAssets
-                        ? 'bg-[#EEF5EE] border-[#BAD8BF] text-[#1C4824]'
-                        : 'bg-[#FAF8F5] border-[#E3D8CB] text-[#7D6E61] hover:text-[#3D332A]'
+                        ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                        : 'bg-white border-indigo-100 text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     <Package className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {row.includeAssets
-                        ? `แนบฟุตเทจ (${filledClipCount})`
-                        : 'ไม่แนบฟุตเทจ'}
+                        ? `แนบฟุต (${filledClipCount})`
+                        : 'ไม่แนบฟุต'}
                     </span>
                   </button>
                 </div>
 
-                {/* Right Group: Manual Mark Icon, Description/Category Modal & JSON Preview */}
+                {/* Right: Manual Mark, Row Edit Modal, JSON Preview */}
                 <div className="flex items-center gap-1.5 ml-auto">
-                  {/* Manual Mark / Unmark Icon Button */}
-                  {row.matchStatus !== 'SENT' ? (
-                    onMarkAsSent && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onMarkAsSent(ep.id);
-                        }}
-                        className="p-1.5 rounded-xl border border-[#BAD8BF] bg-[#EEF5EE] text-[#1C4824] hover:bg-[#E2EFE2] transition-colors cursor-pointer shrink-0"
-                        title="มาร์กส่งแล้ว (มีใน Kontent OS แล้ว)"
-                        aria-label="มาร์กส่งแล้ว"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                    )
-                  ) : (
-                    onUnmarkSent && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUnmarkSent(ep.id);
-                        }}
-                        className="p-1.5 rounded-xl border border-[#E2D5C4] bg-[#FAF8F5] text-[#8C7B6C] hover:text-[#B44335] hover:bg-[#FDF4EB] transition-colors cursor-pointer shrink-0"
-                        title="ยกเลิกมาร์ก (เปลี่ยนกลับเป็นคลิปใหม่)"
-                        aria-label="ยกเลิกมาร์ก"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                    )
-                  )}
+                  {row.matchStatus !== 'SENT'
+                    ? onMarkAsSent && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMarkAsSent(ep.id);
+                          }}
+                          className="p-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer shrink-0"
+                          title="มาร์กส่งแล้ว"
+                          aria-label="มาร์กส่งแล้ว"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      )
+                    : onUnmarkSent && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUnmarkSent(ep.id);
+                          }}
+                          className="p-1.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                          title="ยกเลิกมาร์กส่งแล้ว"
+                          aria-label="ยกเลิกมาร์กส่งแล้ว"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
                   <button
                     type="button"
                     onClick={() => onOpenRowEdit(row, displayCategory || null)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition-colors ${
                       hasRowCustomizations
-                        ? 'bg-[#FAF0E6] text-[#784A22] border-[#EED7C5]'
-                        : 'bg-[#FAF8F5] text-[#524538] border-[#E3D8CB] hover:bg-[#F2EBE0]'
+                        ? 'bg-pink-50 text-pink-700 border-pink-200'
+                        : 'bg-white text-slate-600 border-indigo-100 hover:bg-indigo-50/50 hover:text-indigo-700'
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>คำบรรยาย & หมวดเสริม</span>
+                    <span>คำบรรยาย &amp; หมวด</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onPreviewPayload(row)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E3D8CB] bg-[#FAF8F5] text-[#524538] hover:bg-[#F2EBE0] text-[11px] font-semibold cursor-pointer transition-colors"
-                    title="ดูตัวอย่างข้อมูลที่จะส่งออก (JSON)"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-700 text-[11px] font-semibold cursor-pointer transition-colors"
+                    title="ดูตัวอย่าง JSON"
+                    aria-label="ดูตัวอย่าง JSON"
                   >
                     <Code className="w-3.5 h-3.5" />
                     <span>JSON</span>
@@ -488,3 +472,5 @@ export const SupabaseSyncRowView: React.FC<SupabaseSyncRowViewProps> = ({
     </>
   );
 };
+
+export const SupabaseSyncRowView = React.memo(SupabaseSyncRowViewComponent);

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Check,
   CheckCheck,
@@ -47,10 +47,10 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
   const [isOpen, setIsOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = useReducedMotion();
 
   const canOpen = selectedCount > 0 || savedDraftOverridesCount > 0;
 
-  // Smart placement detection: calculate available space below vs above
   const updatePlacement = () => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
@@ -58,7 +58,6 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
     const spaceAbove = rect.top;
     const REQUIRED_HEIGHT = 420;
 
-    // Flip upward if bottom space is restricted (less than 420px) and top has more room
     if (spaceBelow < REQUIRED_HEIGHT && spaceAbove > spaceBelow) {
       setOpenUpward(true);
     } else {
@@ -117,22 +116,16 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
         }}
         disabled={!canOpen}
         aria-expanded={isOpen}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 ${
           !canOpen
-            ? 'bg-[#FAF8F5] text-[#A89A8C] border-[#E8DFD3] cursor-not-allowed'
+            ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
             : isOpen
-            ? 'bg-[#EEF5EE] text-[#1C4824] border-[#9CC5A4] cursor-pointer'
-            : 'bg-white hover:bg-[#FAF7F2] text-[#3D332A] border-[#D8CFC3] cursor-pointer'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-300 cursor-pointer'
+            : 'bg-white hover:bg-indigo-50/60 text-indigo-700 border-indigo-200 cursor-pointer'
         }`}
-        title={
-          selectedCount > 0
-            ? 'เปิดเมนูแก้ไขสถานะ ช่อง แพลตฟอร์ม ไฟล์ฟุตเทจ และหมวดหมู่พร้อมกันทุกแถวที่เลือก'
-            : savedDraftOverridesCount > 0
-            ? 'เปิดเพื่อรีเซ็ตค่าที่เคยปรับแต่งค้างไว้'
-            : 'กรุณาติ๊กเลือกคลิปอย่างน้อย 1 เรื่องก่อนแก้ไขค่าพร้อมกัน'
-        }
+        title="แก้ไขค่าส่งออกพร้อมกันทุกแถวที่เลือก"
       >
-        <SlidersHorizontal className="w-3.5 h-3.5 text-[#3B6845]" />
+        <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-500" />
         <span>
           แก้ไขค่าที่เลือก (
           <span className="font-mono tabular-nums">
@@ -150,85 +143,78 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{
-              opacity: 0,
-              y: openUpward ? -6 : 6,
-              scale: 0.98,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-              scale: 1,
-            }}
-            exit={{
-              opacity: 0,
-              y: openUpward ? -4 : 4,
-              scale: 0.98,
-            }}
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: openUpward ? -6 : 6, scale: 0.98 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: openUpward ? -4 : 4, scale: 0.98 }
+            }
             transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute right-0 w-80 sm:w-96 rounded-2xl bg-white border border-[#E8DFD3] shadow-2xl z-50 text-left flex flex-col overflow-hidden ${
-              openUpward ? 'bottom-full mb-2 origin-bottom-right' : 'top-full mt-2 origin-top-right'
+            className={`absolute right-0 w-80 sm:w-96 rounded-2xl bg-white border border-indigo-100 shadow-2xl z-40 text-left flex flex-col overflow-hidden ${
+              openUpward
+                ? 'bottom-full mb-2 origin-bottom-right'
+                : 'top-full mt-2 origin-top-right'
             }`}
           >
-            {/* Header (Pinned) */}
-            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#F2EBE0] bg-[#FAF8F5]/90 backdrop-blur-xs shrink-0">
-              <div className="min-w-0 pr-2">
-                <h4 className="text-xs font-extrabold text-[#3D332A] truncate">
-                  ปรับค่าพร้อมกัน ({selectedCount.toLocaleString()} เรื่องที่เลือก)
-                </h4>
-                <p className="text-[10px] text-[#7D6E61] mt-0.5 leading-tight">
-                  ค่าที่เลือกจะมีผลทันทีกับทุกรายการที่ติ๊กเลือกไว้
-                </p>
-              </div>
+            {/* Header */}
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-indigo-100/80 bg-gradient-to-r from-sky-50/70 via-white to-pink-50/60 shrink-0">
+              <h4 className="text-xs font-bold text-slate-800 truncate pr-2">
+                แก้ไขพร้อมกัน{' '}
+                <span className="font-mono tabular-nums text-indigo-600">
+                  ({selectedCount.toLocaleString()})
+                </span>
+              </h4>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="w-6 h-6 rounded-lg text-[#7D6E61] hover:text-[#3D332A] hover:bg-[#F0EAE1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                title="ปิดเมนู"
-                aria-label="ปิดเมนู"
+                className="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-indigo-50 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title="ปิด"
+                aria-label="ปิดเมนูแก้ไขกลุ่ม"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Scrollable Body Content */}
-            <div className="max-h-[min(420px,calc(100vh-280px))] overflow-y-auto scrollbar-thin p-3.5 space-y-2.5 overscroll-contain">
+            {/* Body */}
+            <div className="max-h-[min(420px,calc(100dvh-280px))] overflow-y-auto scrollbar-thin p-3.5 space-y-3 overscroll-contain">
               {selectedCount > 0 ? (
                 <>
-                  {/* Quick Action: Mark all selected as Sent */}
+                  {/* Quick Mark as Sent */}
                   {onBatchMarkAsSent && (
-                    <div className="p-2 rounded-xl bg-[#EEF5EE]/90 border border-[#BAD8BF] space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onBatchMarkAsSent();
-                          setIsOpen(false);
-                        }}
-                        className="w-full inline-flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1C4824] bg-white hover:bg-[#E2EFE2] border border-[#BAD8BF] shadow-2xs transition-colors cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-1.5">
-                          <CheckCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
-                          <span>มาร์กส่งแล้ว ({selectedCount.toLocaleString()} เรื่อง)</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBatchMarkAsSent();
+                        setIsOpen(false);
+                      }}
+                      className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/80 transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>
+                          มาร์กส่งแล้ว ({selectedCount.toLocaleString()})
                         </span>
-                        <span className="text-[9.5px] text-[#2E7D32] font-semibold bg-[#EEF5EE] px-1.5 py-0.5 rounded">
-                          ปลดเลือกอัตโนมัติ
-                        </span>
-                      </button>
-                      <div className="text-[9.5px] text-[#4E7A55] px-1">
-                        สำหรับคลิปที่มีใน Kontent OS แล้ว เพื่อไม่ให้ส่งซ้ำ
-                      </div>
-                    </div>
+                      </span>
+                      <span className="text-[10px] text-emerald-600 font-medium">
+                        ปลดเลือกอัตโนมัติ
+                      </span>
+                    </button>
                   )}
 
-                  {/* 1. Status & Channel */}
+                  {/* Status & Channel */}
                   <div
                     className={`grid gap-2 ${
                       config.channels.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
                     }`}
                   >
                     <div className="space-y-1">
-                      <label className="text-[10.5px] font-bold text-[#524538] block">
-                        สถานะงานเริ่มต้น
+                      <label className="text-[11px] font-semibold text-slate-500 block">
+                        สถานะงาน
                       </label>
                       <select
                         onChange={(e) => {
@@ -238,10 +224,10 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                           }
                         }}
                         defaultValue=""
-                        className="w-full px-2 py-1.5 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] text-xs font-semibold text-[#3D332A] focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-slate-50/70 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
                       >
                         <option value="" disabled>
-                          เลือกสถานะใหม่...
+                          เลือกสถานะ...
                         </option>
                         {SUPABASE_CONTENT_STATUSES.map((statusVal) => (
                           <option key={statusVal} value={statusVal}>
@@ -253,7 +239,7 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
 
                     {config.channels.length > 1 && (
                       <div className="space-y-1">
-                        <label className="text-[10.5px] font-bold text-[#524538] block">
+                        <label className="text-[11px] font-semibold text-slate-500 block">
                           ช่องปลายทาง
                         </label>
                         <select
@@ -264,13 +250,16 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                             }
                           }}
                           defaultValue={CHANNEL_SELECT_PLACEHOLDER}
-                          className="w-full px-2 py-1.5 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] text-xs font-semibold text-[#3D332A] focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-slate-50/70 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
                         >
                           <option value={CHANNEL_SELECT_PLACEHOLDER} disabled>
-                            เลือกช่องปลายทาง...
+                            เลือกช่อง...
                           </option>
                           {config.channels.map((ch) => (
-                            <option key={ch.id || '__default_ch__'} value={ch.id}>
+                            <option
+                              key={ch.id || '__default_ch__'}
+                              value={ch.id}
+                            >
                               {ch.name}
                             </option>
                           ))}
@@ -279,10 +268,10 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                     )}
                   </div>
 
-                  {/* 2. Platforms */}
+                  {/* Platforms */}
                   <div className="space-y-1">
-                    <span className="text-[10.5px] font-bold text-[#524538] block">
-                      สลับแพลตฟอร์มที่จะลง (คลิกเพื่อเปิด/ปิด)
+                    <span className="text-[11px] font-semibold text-slate-500 block">
+                      สลับแพลตฟอร์ม
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {SUPABASE_TARGET_PLATFORMS.map((plat) => (
@@ -290,52 +279,50 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                           key={plat.id}
                           type="button"
                           onClick={() => onBatchTogglePlatform(plat.id)}
-                          className="px-2 py-1.5 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] hover:bg-[#EEF5EE] hover:border-[#BAD8BF] hover:text-[#1C4824] text-xs font-semibold text-[#3D332A] transition-colors cursor-pointer flex items-center justify-between"
+                          className="px-2.5 py-1.5 rounded-xl border border-indigo-100 bg-slate-50/60 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-slate-700 transition-colors cursor-pointer flex items-center justify-between"
                         >
                           <span>{plat.label}</span>
-                          <span className="text-[9.5px] text-[#7D6E61]">สลับ</span>
+                          <span className="text-[10px] text-slate-400">สลับ</span>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  {/* 3. Attach Assets */}
+                  {/* Attach Assets */}
                   <div className="space-y-1">
-                    <span className="text-[10.5px] font-bold text-[#524538] block">
-                      แนบไฟล์ฟุตเทจย่อย (5 อันดับ)
+                    <span className="text-[11px] font-semibold text-slate-500 block">
+                      แนบฟุตเทจ 5 อันดับ
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => onBatchToggleAssets(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#BAD8BF] bg-[#EEF5EE] hover:bg-[#E2EFE2] text-xs font-bold text-[#1C4824] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-700 transition-colors cursor-pointer"
                       >
-                        <Package className="w-3 h-3" />
-                        <span>แนบไฟล์ฟุตเทจ</span>
+                        <Package className="w-3.5 h-3.5" />
+                        <span>แนบฟุต</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onBatchToggleAssets(false)}
-                        className="inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] hover:bg-[#F2EBE0] text-xs font-semibold text-[#6E5F52] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 transition-colors cursor-pointer"
                       >
-                        <span>ไม่แนบไฟล์ฟุต</span>
+                        <span>ไม่แนบ</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* 4. Pillar & Category Controls */}
-                  <div className="pt-2 border-t border-[#F2EBE0] space-y-1.5">
-                    <span className="text-[10.5px] font-bold text-[#524538] block">
-                      ส่งค่าหมวดหมู่เสริมเข้า Kontent OS
-                    </span>
-
+                  {/* Pillar & Category */}
+                  <div className="pt-2.5 border-t border-slate-100 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[#6E5F52] text-[11px]">เสาหลัก (Pillar)</span>
-                      <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#FAF7F2] border border-[#E8DFD3]">
+                      <span className="text-slate-600 text-[11px] font-medium">
+                        Pillar
+                      </span>
+                      <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-50 border border-slate-200/80">
                         <button
                           type="button"
                           onClick={() => onBatchSetPillar(true)}
-                          className="px-2 py-0.5 rounded-md text-[10.5px] font-bold text-[#1C4824] hover:bg-[#EEF5EE] transition-colors cursor-pointer inline-flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer inline-flex items-center gap-1"
                         >
                           <Check className="w-3 h-3" />
                           <span>ส่งชื่อหมวด</span>
@@ -343,7 +330,7 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                         <button
                           type="button"
                           onClick={() => onBatchSetPillar(false)}
-                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-[#6E5F52] hover:bg-white transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-medium text-slate-500 hover:bg-white transition-colors cursor-pointer"
                         >
                           เว้นว่าง
                         </button>
@@ -351,12 +338,14 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[#6E5F52] text-[11px]">หมวดหมู่ (Category)</span>
-                      <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#FAF7F2] border border-[#E8DFD3]">
+                      <span className="text-slate-600 text-[11px] font-medium">
+                        Category
+                      </span>
+                      <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-50 border border-slate-200/80">
                         <button
                           type="button"
                           onClick={() => onBatchSetCategory(true)}
-                          className="px-2 py-0.5 rounded-md text-[10.5px] font-bold text-[#1C4824] hover:bg-[#EEF5EE] transition-colors cursor-pointer inline-flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer inline-flex items-center gap-1"
                         >
                           <Check className="w-3 h-3" />
                           <span>ส่งชื่อหมวด</span>
@@ -364,7 +353,7 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                         <button
                           type="button"
                           onClick={() => onBatchSetCategory(false)}
-                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-[#6E5F52] hover:bg-white transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-medium text-slate-500 hover:bg-white transition-colors cursor-pointer"
                         >
                           เว้นว่าง
                         </button>
@@ -373,29 +362,28 @@ export const SupabaseBulkEditPopover: React.FC<SupabaseBulkEditPopoverProps> = (
                   </div>
                 </>
               ) : (
-                <div className="py-2 text-xs text-[#7D6E61]">
-                  ยังไม่ได้ติ๊กเลือกคลิปสำหรับแก้ไขพร้อมกัน
+                <div className="py-2 text-xs text-slate-500">
+                  ยังไม่ได้เลือกคลิปสำหรับแก้ไขพร้อมกัน
                 </div>
               )}
 
-              {/* Reset saved overrides if any exist */}
               {savedDraftOverridesCount > 0 && (
-                <div className="pt-2 border-t border-[#F2EBE0]">
+                <div className="pt-2.5 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => {
                       onResetAllRowDrafts();
                       setIsOpen(false);
                     }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-50 hover:bg-amber-100/80 text-amber-800 border border-amber-200 transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>
-                      ล้างค่าที่ปรับแต่งค้างไว้ทั้งหมด (
+                      รีเซ็ตค่าปรับแต่งค้างไว้ (
                       <span className="font-mono tabular-nums">
                         {savedDraftOverridesCount.toLocaleString()}
-                      </span>{' '}
-                      รายการ)
+                      </span>
+                      )
                     </span>
                   </button>
                 </div>

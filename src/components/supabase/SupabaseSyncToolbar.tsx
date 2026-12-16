@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Search,
   SlidersHorizontal,
@@ -111,8 +111,8 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
   const [isFilterTrayOpen, setIsFilterTrayOpen] = useState(false);
   const [isCheckMenuOpen, setIsCheckMenuOpen] = useState(false);
   const checkMenuRef = useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = useReducedMotion();
 
-  // Close check menu popover on outside click or Escape
   useEffect(() => {
     if (!isCheckMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -142,13 +142,13 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
   const selectedSeriesLabel =
     seriesFilter !== 'ALL'
       ? seriesFilterOptions.find((s) => s.seriesKey === seriesFilter)
-          ?.seriesName || 'เฉพาะซีรีส์'
+          ?.seriesName || 'ซีรีส์'
       : null;
 
   const selectedCategoryLabel =
     archiveCategoryFilter !== 'ALL'
       ? archiveCategoryOptions.find((c) => c.id === archiveCategoryFilter)
-          ?.name || 'เฉพาะหมวดหมู่'
+          ?.name || 'หมวดหมู่'
       : null;
 
   const selectedReadinessLabel =
@@ -157,7 +157,7 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
       : readinessFilter === 'MISSING_DRIVE'
       ? 'ขาดลิงก์ Drive จริง'
       : readinessFilter === 'INCOMPLETE_SLOTS'
-      ? 'ฟุตไม่ครบ 5 อันดับ'
+      ? 'ฟุตไม่ครบ 5'
       : null;
 
   const tabs: Array<{
@@ -171,37 +171,36 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
       id: 'ALL',
       label: 'ทั้งหมด',
       count: stats.total,
-      activeTextClass: 'text-[#2D241E]',
-      underlineClass: 'bg-[#3D332A]',
+      activeTextClass: 'text-indigo-700',
+      underlineClass: 'bg-indigo-500',
     },
     {
       id: 'NEW',
       label: 'คลิปใหม่',
       count: stats.newCount,
-      activeTextClass: 'text-[#1C4824]',
-      underlineClass: 'bg-[#3B6845]',
+      activeTextClass: 'text-emerald-700',
+      underlineClass: 'bg-emerald-500',
     },
     {
       id: 'SENT',
       label: 'ส่งแล้ว',
       count: stats.sentCount,
-      activeTextClass: 'text-[#0369A1]',
-      underlineClass: 'bg-[#0284C7]',
+      activeTextClass: 'text-sky-700',
+      underlineClass: 'bg-sky-500',
     },
     {
       id: 'DUPLICATE',
       label: 'ซ้ำในระบบ',
       count: stats.duplicateCount,
-      activeTextClass: 'text-[#9A3412]',
-      underlineClass: 'bg-[#D97706]',
+      activeTextClass: 'text-amber-700',
+      underlineClass: 'bg-amber-500',
     },
   ];
 
   return (
-    <div className="bg-white border-b border-[#E8DFD3] shrink-0">
-      {/* Row 1: Single Minimal iOS Bar (Tabs + Search + Filter Toggle + Split Check Menu) */}
+    <div className="bg-white border-b border-indigo-100/80 shrink-0">
+      {/* Row 1: Pastel Tabs + Search + Filter Trigger + Split Check Button */}
       <div className="px-4 sm:px-5 pt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* Left: Underline Status Tabs */}
         <nav
           className="flex items-center gap-4 sm:gap-5 overflow-x-auto scrollbar-thin"
           aria-label="กรองตามสถานะในระบบ"
@@ -216,17 +215,21 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                 className={`relative pb-2.5 pt-1 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                   isActive
                     ? tab.activeTextClass
-                    : 'text-[#7D6E61] hover:text-[#3D332A]'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-mono tabular-nums text-[11px] opacity-80">
+                <span className="font-mono tabular-nums text-[11px] opacity-75">
                   {tab.count.toLocaleString()}
                 </span>
                 {isActive && (
                   <motion.span
                     layoutId="supabaseSyncTabUnderline"
-                    transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 460, damping: 35 }
+                    }
                     className={`absolute bottom-0 left-0 right-0 h-0.5 rounded-full ${tab.underlineClass}`}
                   />
                 )}
@@ -235,69 +238,69 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
           })}
         </nav>
 
-        {/* Right: Search + Collapsible Filter Trigger + iOS Split Check Button */}
         <div className="flex flex-wrap items-center gap-2 pb-2 flex-1 sm:flex-initial justify-end">
           {/* Search Input */}
           <div className="relative min-w-[170px] flex-1 sm:w-56 md:w-64 sm:flex-initial">
-            <Search className="w-3.5 h-3.5 text-[#8E8174] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="ค้นหาชื่อคลิป, #แท็ก, ฟุตเทจ..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-[#E3D8CB] bg-[#FAF8F5] text-xs text-[#2D241E] placeholder:text-[#9C8E80] focus:outline-none focus:ring-2 focus:ring-[#8FA892]/35 focus:border-[#8FA892]"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-indigo-100 bg-slate-50/70 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-200/70 focus:border-indigo-300"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8E8174] hover:text-[#3D332A] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                 title="ล้างคำค้นหา"
+                aria-label="ล้างคำค้นหา"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Collapsible Filter Tray Toggle Button */}
+          {/* Filter Tray Toggle */}
           <button
             type="button"
             onClick={() => setIsFilterTrayOpen((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               isFilterTrayOpen || activeDropdownFilterCount > 0
-                ? 'bg-[#EEF5EE] border-[#9CC5A4] text-[#1C4824]'
-                : 'bg-[#FAF8F5] hover:bg-[#F2EBE0] border-[#E3D8CB] text-[#524538]'
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                : 'bg-slate-50/70 hover:bg-indigo-50/50 border-indigo-100 text-slate-600'
             }`}
-            title="กางหรือพับแถบตัวกรอง (ซีรีส์ / หมวดหมู่ / ความพร้อม)"
+            title="ตัวกรองซีรีส์ หมวดหมู่ และความพร้อม"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#3B6845]" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-500" />
             <span>ตัวกรอง</span>
             {activeDropdownFilterCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#3B6845] text-white font-mono tabular-nums text-[10px] font-bold">
+              <span className="px-1.5 rounded-full bg-indigo-500 text-white font-mono tabular-nums text-[10px] font-bold">
                 {activeDropdownFilterCount}
               </span>
             )}
             <ChevronDown
-              className={`w-3.5 h-3.5 text-[#7D6E61] transition-transform ${
+              className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
                 isFilterTrayOpen ? 'rotate-180' : ''
               }`}
             />
           </button>
 
-          {/* iOS Split Button: Primary "เช็คคลิปใหม่" + Popover Menu Chevron */}
+          {/* Split Check Button */}
           <div
-            className="relative inline-flex items-stretch rounded-xl border border-[#BAD8BF] bg-[#EEF5EE] shadow-2xs shrink-0"
+            className="relative inline-flex items-stretch rounded-xl border border-sky-200 bg-sky-50/80 shrink-0"
             ref={checkMenuRef}
           >
             <button
               type="button"
               onClick={onRunSmartDeltaCheck}
               disabled={isLoadingExisting}
-              className="inline-flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 rounded-l-xl text-xs font-bold text-[#1C4824] hover:bg-[#E1EFE2] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              title="ข้ามคลิปที่ส่งแล้ว ไปเช็คเฉพาะคลิปใหม่และรายการที่อัปเดตล่าสุด (Delta)"
+              className="inline-flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 rounded-l-xl text-xs font-bold text-sky-700 hover:bg-sky-100/70 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              title="เช็คเฉพาะคลิปใหม่และรายการที่อัปเดตล่าสุด (Delta)"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-[#3B6845] ${
+                className={`w-3.5 h-3.5 text-sky-600 ${
                   isLoadingExisting ? 'animate-spin' : ''
                 }`}
               />
@@ -312,14 +315,14 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
               </span>
             </button>
 
-            <div className="w-px bg-[#BAD8BF]" />
+            <div className="w-px bg-sky-200/90" />
 
             <button
               type="button"
               onClick={() => setIsCheckMenuOpen((prev) => !prev)}
-              className="px-2 py-1.5 rounded-r-xl text-[#1C4824] hover:bg-[#E1EFE2] transition-colors cursor-pointer flex items-center justify-center"
-              title="ตัวเลือกการเช็คซ้ำและโหมดอัตโนมัติ"
-              aria-label="เปิดเมนูตั้งค่าการเช็คซ้ำ"
+              className="px-2 py-1.5 rounded-r-xl text-sky-700 hover:bg-sky-100/70 transition-colors cursor-pointer flex items-center justify-center"
+              title="ตัวเลือกการเช็คซ้ำ"
+              aria-label="ตัวเลือกการเช็คซ้ำ"
             >
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${
@@ -328,26 +331,26 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
               />
             </button>
 
-            {/* iOS Popover Menu for Full Re-Verify & Auto-Check Switch */}
             <AnimatePresence>
               {isCheckMenuOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  initial={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.97 }
+                  }
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                  exit={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }
+                  }
                   transition={{ duration: 0.14 }}
-                  className="absolute right-0 top-full mt-1.5 z-40 w-72 rounded-2xl bg-white border border-[#D8CFC3] shadow-xl p-3 space-y-2.5 text-left"
+                  className="absolute right-0 top-full mt-1.5 z-40 w-72 rounded-2xl bg-white border border-indigo-100 shadow-xl p-3 space-y-2.5 text-left"
                 >
-                  {/* 1. Persistent Auto/Manual Switch */}
-                  <div className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[#FAF8F5] border border-[#EDE5D8]">
+                  <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#2D241E]">
-                        เช็คอัตโนมัติเมื่อเปิดหน้าต่าง
+                      <div className="text-xs font-bold text-slate-800">
+                        เช็คอัตโนมัติเมื่อเปิด
                       </div>
-                      <div className="text-[11px] text-[#7D6E61] leading-snug">
-                        {autoCheckOnModalOpen
-                          ? 'เปิดอยู่: เช็คคลิปใหม่ทันทีที่เปิด'
-                          : 'ปิดอยู่: กดปุ่มเช็คเองเมื่อต้องการ'}
+                      <div className="text-[11px] text-slate-500">
+                        {autoCheckOnModalOpen ? 'เปิดใช้งาน' : 'กดเช็คเอง'}
                       </div>
                     </div>
                     <button
@@ -356,7 +359,7 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                       aria-checked={autoCheckOnModalOpen}
                       onClick={onToggleAutoCheckOnOpen}
                       className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer ${
-                        autoCheckOnModalOpen ? 'bg-[#3B6845]' : 'bg-[#CFC3B4]'
+                        autoCheckOnModalOpen ? 'bg-indigo-500' : 'bg-slate-300'
                       }`}
                     >
                       <span
@@ -369,7 +372,6 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                     </button>
                   </div>
 
-                  {/* 2. Full Re-Verify Button */}
                   <button
                     type="button"
                     disabled={isLoadingExisting}
@@ -377,30 +379,29 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                       setIsCheckMenuOpen(false);
                       onRunFullVerifyCheck();
                     }}
-                    className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-[#FAF7F2] text-left transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-indigo-50/60 text-left transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <RotateCw className="w-4 h-4 text-[#3B6845] mt-0.5 shrink-0" />
+                    <RotateCw className="w-4 h-4 text-indigo-500 mt-0.5 shrink-0" />
                     <div>
-                      <div className="text-xs font-bold text-[#2D241E]">
+                      <div className="text-xs font-bold text-slate-800">
                         เช็คซ้ำทั้งหมดอีกครั้ง
                       </div>
-                      <div className="text-[11px] text-[#7D6E61] leading-snug">
-                        สแกนเทียบทุกคลิปและทวนสอบว่ารหัสที่ส่งแล้วยังอยู่ใน Kontent OS
+                      <div className="text-[11px] text-slate-500 leading-snug">
+                        ทวนสอบทุกรายการกับ Kontent OS
                       </div>
                     </div>
                   </button>
 
-                  {/* 3. Timestamps Summary */}
-                  <div className="pt-2 border-t border-[#F2EBE0] px-1 space-y-1 text-[11px] text-[#7D6E61] tabular-nums">
+                  <div className="pt-2 border-t border-slate-100 px-1 space-y-1 text-[11px] text-slate-500 tabular-nums">
                     <div className="flex items-center justify-between">
-                      <span>เช็คซ้ำล่าสุด:</span>
-                      <span className="font-semibold text-[#3D332A]">
+                      <span>เช็คซ้ำล่าสุด</span>
+                      <span className="font-semibold text-slate-700">
                         {formatThaiSyncTimestamp(config.lastDedupCheckedAt)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>ส่งออกล่าสุด:</span>
-                      <span className="font-semibold text-[#3D332A]">
+                      <span>ส่งออกล่าสุด</span>
+                      <span className="font-semibold text-slate-700">
                         {formatThaiSyncTimestamp(config.lastExportSyncedAt)}
                       </span>
                     </div>
@@ -412,83 +413,84 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
         </div>
       </div>
 
-      {/* Compact Active Filter Chips when Tray is Collapsed */}
+      {/* Compact Active Filter Summary when Tray Collapsed */}
       {!isFilterTrayOpen && activeDropdownFilterCount > 0 && (
-        <div className="px-4 sm:px-5 py-1.5 bg-[#FAF8F5] border-t border-[#F2EBE0] flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-[#7D6E61] font-medium">กำลังกรอง:</span>
+        <div className="px-4 sm:px-5 py-1.5 bg-indigo-50/30 border-t border-indigo-100/70 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-slate-500 font-medium">กรองอยู่:</span>
           {selectedSeriesLabel && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EEF5EE] text-[#1C4824] font-semibold border border-[#BAD8BF]">
-              <span>ซีรีส์: {selectedSeriesLabel}</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-indigo-700 font-semibold border border-indigo-200/80">
+              <span>{selectedSeriesLabel}</span>
               <button
                 type="button"
                 onClick={() => onSeriesFilterChange('ALL')}
-                className="hover:text-rose-700 cursor-pointer"
+                className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                aria-label="ลบตัวกรองซีรีส์"
               >
                 <X className="w-3 h-3" />
               </button>
             </span>
           )}
           {selectedCategoryLabel && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EEF5EE] text-[#1C4824] font-semibold border border-[#BAD8BF]">
-              <span>หมวด: {selectedCategoryLabel}</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-indigo-700 font-semibold border border-indigo-200/80">
+              <span>{selectedCategoryLabel}</span>
               <button
                 type="button"
                 onClick={() => onArchiveCategoryFilterChange('ALL')}
-                className="hover:text-rose-700 cursor-pointer"
+                className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                aria-label="ลบตัวกรองหมวดหมู่"
               >
                 <X className="w-3 h-3" />
               </button>
             </span>
           )}
           {selectedReadinessLabel && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EEF5EE] text-[#1C4824] font-semibold border border-[#BAD8BF]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-indigo-700 font-semibold border border-indigo-200/80">
               <span>{selectedReadinessLabel}</span>
               <button
                 type="button"
                 onClick={() => onReadinessFilterChange('ALL')}
-                className="hover:text-rose-700 cursor-pointer"
+                className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                aria-label="ลบตัวกรองความพร้อม"
               >
                 <X className="w-3 h-3" />
               </button>
             </span>
           )}
-          <span className="text-[#7D6E61] ml-1">
+          <span className="text-slate-500 ml-1">
             พบ{' '}
-            <strong className="font-mono tabular-nums text-[#2D241E]">
+            <strong className="font-mono tabular-nums text-slate-800">
               {stats.filteredCount.toLocaleString()}
-            </strong>{' '}
-            เรื่อง
+            </strong>
           </span>
           <button
             type="button"
             onClick={onResetFilters}
-            className="text-rose-700 hover:underline font-bold ml-1 cursor-pointer"
+            className="text-rose-600 hover:underline font-semibold ml-1 cursor-pointer"
           >
             ล้างตัวกรอง
           </button>
         </div>
       )}
 
-      {/* Collapsible Filter Tray (Progressive Disclosure) */}
+      {/* Collapsible Filter Tray */}
       <AnimatePresence initial={false}>
         {isFilterTrayOpen && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden border-t border-[#F2EBE0] bg-[#FDFBF7]"
+            transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+            className="overflow-hidden border-t border-indigo-100/70 bg-slate-50/70"
           >
             <div className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                {/* 1. Series Filter */}
                 <select
                   value={seriesFilter}
                   onChange={(e) => onSeriesFilterChange(e.target.value)}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[220px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#8FA892] ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[220px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-200/70 ${
                     seriesFilter !== 'ALL'
-                      ? 'bg-[#EEF5EE] border-[#9CC5A4] text-[#1C4824]'
-                      : 'bg-white border-[#E3D8CB] text-[#3D332A]'
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                      : 'bg-white border-indigo-100 text-slate-700'
                   }`}
                 >
                   <option value="ALL">
@@ -501,16 +503,15 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                   ))}
                 </select>
 
-                {/* 2. Archive Category Filter */}
                 <select
                   value={archiveCategoryFilter}
                   onChange={(e) =>
                     onArchiveCategoryFilterChange(e.target.value)
                   }
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[190px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#8FA892] ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[190px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-200/70 ${
                     archiveCategoryFilter !== 'ALL'
-                      ? 'bg-[#EEF5EE] border-[#9CC5A4] text-[#1C4824]'
-                      : 'bg-white border-[#E3D8CB] text-[#3D332A]'
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                      : 'bg-white border-indigo-100 text-slate-700'
                   }`}
                 >
                   <option value="ALL">หมวดหมู่: ทั้งหมด</option>
@@ -521,7 +522,6 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                   ))}
                 </select>
 
-                {/* 3. Readiness Filter */}
                 <select
                   value={readinessFilter}
                   onChange={(e) =>
@@ -529,10 +529,10 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                       e.target.value as SupabaseReadinessFilter
                     )
                   }
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[220px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#8FA892] ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold max-w-[220px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-200/70 ${
                     readinessFilter !== 'ALL'
-                      ? 'bg-[#EEF5EE] border-[#9CC5A4] text-[#1C4824]'
-                      : 'bg-white border-[#E3D8CB] text-[#3D332A]'
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                      : 'bg-white border-indigo-100 text-slate-700'
                   }`}
                 >
                   <option value="ALL">ความพร้อม: ทั้งหมด</option>
@@ -543,7 +543,7 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                     ขาดลิงก์ Drive จริง ({readinessCounts.missingDriveCount})
                   </option>
                   <option value="INCOMPLETE_SLOTS">
-                    ฟุตยังไม่ครบ 5 อันดับ ({readinessCounts.incompleteSlotsCount})
+                    ฟุตไม่ครบ 5 อันดับ ({readinessCounts.incompleteSlotsCount})
                   </option>
                 </select>
 
@@ -551,7 +551,7 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                   <button
                     type="button"
                     onClick={onResetFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <X className="w-3 h-3" />
                     <span>ล้างตัวกรอง</span>
@@ -559,106 +559,99 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 ml-auto text-[11px] text-[#7D6E61]">
-                <span>
-                  พบ{' '}
-                  <strong className="font-mono tabular-nums text-[#2D241E]">
-                    {stats.filteredCount.toLocaleString()}
-                  </strong>{' '}
-                  เรื่อง
-                </span>
-                <button
-                  type="button"
-                  onClick={onSelectOnlyFiltered}
-                  disabled={stats.filteredCount === 0}
-                  className="px-2.5 py-1 rounded-lg bg-[#EEF5EE] hover:bg-[#E1EFE2] text-[#1C4824] font-bold border border-[#BAD8BF] cursor-pointer disabled:opacity-50"
-                >
-                  เลือกทั้งชุดที่กรอง ({stats.filteredCount.toLocaleString()})
-                </button>
-              </div>
+              <span className="text-[11px] text-slate-500 ml-auto">
+                พบ{' '}
+                <strong className="font-mono tabular-nums text-slate-800">
+                  {stats.filteredCount.toLocaleString()}
+                </strong>{' '}
+                เรื่อง
+              </span>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Contextual Selection & Bulk Action Bar (Hidden when 0 clips selected) */}
-      <AnimatePresence initial={false}>
-        {stats.selectedCount > 0 && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="border-t border-[#D3E5D5] bg-[#F2F8F3]"
+      {/* Single Canonical Selection & Quick-Action Bar */}
+      <div
+        className={`border-t px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors ${
+          stats.selectedCount > 0
+            ? 'bg-gradient-to-r from-indigo-50/80 via-sky-50/50 to-pink-50/40 border-indigo-100'
+            : 'bg-slate-50/50 border-slate-100'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {stats.selectedCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[11px]">
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>
+                เลือกแล้ว{' '}
+                <span className="font-mono tabular-nums">
+                  {stats.selectedCount.toLocaleString()}
+                </span>
+              </span>
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-slate-500 mr-1">
+              เลือกด่วน:
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={onSelectOnlyFiltered}
+            disabled={stats.filteredCount === 0}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50/70 text-slate-700 hover:text-indigo-700 border border-indigo-100 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
           >
-            <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#3B6845] text-white font-bold text-[11px]">
-                  <CheckSquare className="w-3.5 h-3.5" />
-                  <span>
-                    เลือกแล้ว{' '}
-                    <span className="font-mono tabular-nums">
-                      {stats.selectedCount.toLocaleString()}
-                    </span>{' '}
-                    เรื่อง
-                  </span>
-                </span>
+            เฉพาะที่กรอง (
+            <span className="font-mono tabular-nums">
+              {stats.filteredCount.toLocaleString()}
+            </span>
+            )
+          </button>
 
-                <button
-                  type="button"
-                  onClick={onSelectOnlyFiltered}
-                  disabled={stats.filteredCount === 0}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-[#FAF7F2] text-[#3D332A] border border-[#D8E5DA] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                >
-                  เลือกเฉพาะที่กรอง (
-                  <span className="font-mono tabular-nums">
-                    {stats.filteredCount.toLocaleString()}
-                  </span>
-                  )
-                </button>
+          {stats.newCount > 0 && (
+            <button
+              type="button"
+              onClick={onSelectAllNew}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-emerald-50/70 text-emerald-700 border border-emerald-200/80 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              คลิปใหม่ (
+              <span className="font-mono tabular-nums">
+                {stats.newCount.toLocaleString()}
+              </span>
+              )
+            </button>
+          )}
 
-                {stats.newCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onSelectAllNew}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-[#FAF7F2] text-[#3D332A] border border-[#D8E5DA] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    เลือกเฉพาะคลิปใหม่ (
-                    <span className="font-mono tabular-nums">
-                      {stats.newCount.toLocaleString()}
-                    </span>
-                    )
-                  </button>
-                )}
+          {stats.selectedCount > 0 && (
+            <button
+              type="button"
+              onClick={onDeselectAll}
+              className="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50/60 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              ล้างที่เลือก
+            </button>
+          )}
+        </div>
 
-                <button
-                  type="button"
-                  onClick={onDeselectAll}
-                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#7D6E61] hover:text-rose-700 hover:bg-rose-50/60 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  ล้างที่เลือก
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 ml-auto relative z-30">
-                <SupabaseBulkEditPopover
-                  selectedCount={stats.selectedCount}
-                  config={config}
-                  savedDraftOverridesCount={savedDraftOverridesCount}
-                  onBatchSetStatus={onBatchSetStatus}
-                  onBatchSetChannel={onBatchSetChannel}
-                  onBatchTogglePlatform={onBatchTogglePlatform}
-                  onBatchToggleAssets={onBatchToggleAssets}
-                  onBatchSetPillar={onBatchSetPillar}
-                  onBatchSetCategory={onBatchSetCategory}
-                  onResetAllRowDrafts={onResetAllRowDrafts}
-                  onBatchMarkAsSent={onBatchMarkAsSent}
-                />
-              </div>
-            </div>
-          </motion.div>
+        {(stats.selectedCount > 0 || savedDraftOverridesCount > 0) && (
+          <div className="flex items-center gap-2 ml-auto relative z-30">
+            <SupabaseBulkEditPopover
+              selectedCount={stats.selectedCount}
+              config={config}
+              savedDraftOverridesCount={savedDraftOverridesCount}
+              onBatchSetStatus={onBatchSetStatus}
+              onBatchSetChannel={onBatchSetChannel}
+              onBatchTogglePlatform={onBatchTogglePlatform}
+              onBatchToggleAssets={onBatchToggleAssets}
+              onBatchSetPillar={onBatchSetPillar}
+              onBatchSetCategory={onBatchSetCategory}
+              onResetAllRowDrafts={onResetAllRowDrafts}
+              onBatchMarkAsSent={onBatchMarkAsSent}
+            />
+          </div>
         )}
-      </AnimatePresence>
+      </div>
     </div>
   );
 };

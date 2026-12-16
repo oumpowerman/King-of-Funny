@@ -74,7 +74,6 @@ export const EpisodeCoverManagerPanel: React.FC<
   const [isManualLinkOpen, setIsManualLinkOpen] = useState(false);
   const [manualLinkInput, setManualLinkInput] = useState('');
 
-  // Keep selected channel synced when switching episodes
   useEffect(() => {
     const preferred =
       episode.masterVideoInfo?.coverChannelId ||
@@ -94,7 +93,6 @@ export const EpisodeCoverManagerPanel: React.FC<
     channelOptions,
   ]);
 
-  // Sync draft folder URLs when opening channel folder settings
   useEffect(() => {
     if (!isChannelFolderPanelOpen) return;
     const nextDrafts: Record<string, string> = {};
@@ -164,9 +162,7 @@ export const EpisodeCoverManagerPanel: React.FC<
           coverUpdatedAt: new Date().toISOString(),
         });
 
-        setSuccessNotice(
-          `อัปโหลดปกเข้า ${result.targetFolderLabel} แล้ว`
-        );
+        setSuccessNotice(`อัปโหลดเข้า ${result.targetFolderLabel} แล้ว`);
         window.setTimeout(() => setSuccessNotice(null), 3500);
       } catch (err) {
         if (err instanceof EpisodeCoverUploadError) {
@@ -202,7 +198,7 @@ export const EpisodeCoverManagerPanel: React.FC<
     ]
   );
 
-  // Global Ctrl+V / Cmd+V image paste inside EpisodeDetailModal (ignored while typing in text inputs)
+  // Global Ctrl+V / Cmd+V image paste while panel is mounted
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -258,14 +254,15 @@ export const EpisodeCoverManagerPanel: React.FC<
     e.preventDefault();
     const parsed = parseManualCoverLink(manualLinkInput);
     if (!parsed) {
-      setUploadError('กรุณาวางลิงก์รูปภาพหรือลิงก์ Google Drive ที่ขึ้นต้นด้วย https://');
+      setUploadError('กรุณาวางลิงก์รูปภาพหรือ Google Drive ที่ขึ้นต้นด้วย https://');
       return;
     }
 
     updateEpisodeMasterInfo(episode.id, {
       coverImageUrl: parsed.coverImageUrl,
       coverDriveFileId: parsed.coverDriveFileId || '',
-      coverFileName: episode.masterVideoInfo?.coverFileName || `${episode.id}_cover.png`,
+      coverFileName:
+        episode.masterVideoInfo?.coverFileName || `${episode.id}_cover.png`,
       coverChannelId: activeChannel.channelId,
       coverChannelName: activeChannel.channelName,
       coverUpdatedAt: new Date().toISOString(),
@@ -273,7 +270,7 @@ export const EpisodeCoverManagerPanel: React.FC<
     setManualLinkInput('');
     setIsManualLinkOpen(false);
     setUploadError(null);
-    setSuccessNotice('บันทึกลิงก์ปกคลิปเรียบร้อยแล้ว');
+    setSuccessNotice('บันทึกลิงก์ปกแล้ว');
     window.setTimeout(() => setSuccessNotice(null), 2500);
   };
 
@@ -339,36 +336,36 @@ export const EpisodeCoverManagerPanel: React.FC<
     updateSettings({ channelCoverDriveFolders: existing });
     setUploadError(null);
     setIsChannelFolderPanelOpen(false);
-    setSuccessNotice('บันทึกโฟลเดอร์ปกคลิปตามช่องทางขึ้น Cloud แล้ว');
+    setSuccessNotice('บันทึกโฟลเดอร์รายช่องแล้ว');
     window.setTimeout(() => setSuccessNotice(null), 3000);
   };
 
   const targetFolderHint = activeChannel.folderConfig?.folderId
-    ? `โฟลเดอร์เฉพาะช่อง ${activeChannel.channelName}`
+    ? `โฟลเดอร์ช่อง ${activeChannel.channelName}`
     : fallbackRootFolder
-    ? `สร้างอัตโนมัติ: ปกคลิป / ${activeChannel.channelName}`
-    : 'ยังไม่ได้ตั้งค่าโฟลเดอร์ Drive ปลายทาง';
+    ? `ปกคลิป / ${activeChannel.channelName}`
+    : 'ยังไม่ได้ตั้งค่าโฟลเดอร์ Drive';
 
   return (
-    <section className="bg-[#FAF7F2] border border-[#E8DFD3] rounded-2xl p-4 sm:p-5 space-y-3.5">
-      {/* Header Row: Title + Channel Picker + Folder Mapping Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+    <section className="bg-white/95 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3.5 shadow-2xs">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <ImagePlus className="w-4 h-4 text-[#8A5A22] shrink-0" />
-          <h4 className="text-sm font-bold text-[#2D2926] truncate">
-            ปกคลิปประจำตอน (ส่งเข้า Drive ตามช่องทาง)
+          <ImagePlus className="w-4 h-4 text-indigo-600 shrink-0" />
+          <h4 className="text-sm font-bold text-slate-900 truncate">
+            ปกคลิปประจำตอน
           </h4>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#5C5349] bg-white border border-[#E2D8C9] rounded-xl px-2.5 py-1.5">
-            <Tv className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50/90 border border-indigo-100/90 rounded-xl px-2.5 py-1.5">
+            <Tv className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
             <span className="sr-only">เลือกช่องทางปลายทาง</span>
             <select
               value={activeChannel.channelId}
               onChange={(e) => setSelectedChannelId(e.target.value)}
-              aria-label="เลือกช่องทางสำหรับเก็บปกคลิปใน Google Drive"
-              className="bg-transparent text-xs font-bold text-[#2D2926] focus:outline-hidden cursor-pointer max-w-[180px]"
+              aria-label="เลือกช่องทางเก็บปกคลิป"
+              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-hidden cursor-pointer max-w-[160px]"
             >
               {channelOptions.map((ch) => (
                 <option key={ch.channelId} value={ch.channelId}>
@@ -381,31 +378,35 @@ export const EpisodeCoverManagerPanel: React.FC<
           <button
             type="button"
             onClick={() => setIsChannelFolderPanelOpen((prev) => !prev)}
-            aria-label="ตั้งค่าโฟลเดอร์ Google Drive รายช่องทาง"
-            title="ตั้งค่าโฟลเดอร์ Google Drive แยกตามช่องทาง"
+            aria-label="ตั้งค่าโฟลเดอร์ Google Drive รายช่อง"
+            title="ตั้งค่าโฟลเดอร์ Drive แยกตามช่อง"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               isChannelFolderPanelOpen
-                ? 'bg-[#2D2926] text-white border-[#2D2926]'
-                : 'bg-white hover:bg-[#F3EDE2] text-[#5C5349] border-[#E2D8C9]'
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border-indigo-100/90'
             }`}
           >
             <FolderCog className="w-3.5 h-3.5 shrink-0" />
-            <span>โฟลเดอร์รายช่อง</span>
+            <span>โฟลเดอร์ช่อง</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsManualLinkOpen((prev) => !prev)}
             aria-label="วางลิงก์รูปปกเอง"
-            title="วางลิงก์รูปภาพหรือ Google Drive โดยตรง"
-            className="p-2 rounded-xl bg-white hover:bg-[#F3EDE2] text-[#5C5349] border border-[#E2D8C9] transition-colors cursor-pointer"
+            title="วางลิงก์รูปปกเอง"
+            className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+              isManualLinkOpen
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                : 'bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-indigo-100/90'
+            }`}
           >
             <Link2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Collapsible Channel Folder Mapping Config (Cloud Synced) */}
+      {/* Collapsible Channel Folder Mapping */}
       <AnimatePresence initial={false}>
         {isChannelFolderPanelOpen && (
           <motion.div
@@ -414,17 +415,17 @@ export const EpisodeCoverManagerPanel: React.FC<
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white border border-[#E2D8C9] rounded-xl p-3.5 space-y-3"
+            className="bg-sky-50/55 border border-indigo-100/90 rounded-xl p-3 space-y-2.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#2D2926]">
-                ผูกโฟลเดอร์ Google Drive ของแต่ละช่องทาง (ซิงก์ทั้งทีม)
+              <span className="text-xs font-bold text-slate-800">
+                โฟลเดอร์ Google Drive รายช่อง
               </span>
               <button
                 type="button"
                 onClick={() => setIsChannelFolderPanelOpen(false)}
                 aria-label="ปิดการตั้งค่าโฟลเดอร์"
-                className="p-1 rounded-lg text-[#787066] hover:bg-[#FAF7F2] cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 hover:bg-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -436,7 +437,7 @@ export const EpisodeCoverManagerPanel: React.FC<
                   key={ch.channelId}
                   className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
                 >
-                  <span className="sm:col-span-4 text-xs font-semibold text-[#2D2926] truncate">
+                  <span className="sm:col-span-4 text-xs font-semibold text-slate-700 truncate">
                     {ch.channelName}
                   </span>
                   <input
@@ -448,39 +449,38 @@ export const EpisodeCoverManagerPanel: React.FC<
                         [ch.channelId]: e.target.value,
                       }))
                     }
-                    placeholder="วางลิงก์โฟลเดอร์ Google Drive (เว้นว่าง = สร้างใน ปกคลิป/ชื่อช่อง)"
-                    className="sm:col-span-8 px-3 py-1.5 text-xs bg-[#FAF7F2] border border-[#E2D8C9] rounded-lg focus:outline-hidden focus:bg-white focus:border-[#8A5A22] text-[#2D2926]"
+                    placeholder="ลิงก์โฟลเดอร์ Google Drive (เว้นว่าง = ปกคลิป/ชื่อช่อง)"
+                    className="sm:col-span-8 px-3 py-1.5 text-xs bg-white border border-indigo-100/90 rounded-lg focus:outline-hidden focus:border-indigo-400 text-slate-800"
                   />
                 </div>
               ))}
 
-              {/* Add new channel quick row */}
-              <div className="pt-2 border-t border-[#EFE8DC] grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+              <div className="pt-2 border-t border-indigo-100/80 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <input
                   type="text"
                   value={newChannelName}
                   onChange={(e) => setNewChannelName(e.target.value)}
-                  placeholder="+ เพิ่มชื่อช่องใหม่..."
-                  className="sm:col-span-4 px-3 py-1.5 text-xs bg-[#FAF7F2] border border-[#E2D8C9] rounded-lg focus:outline-hidden focus:bg-white focus:border-[#3B6845] text-[#2D2926]"
+                  placeholder="+ เพิ่มช่องใหม่..."
+                  className="sm:col-span-4 px-3 py-1.5 text-xs bg-white border border-indigo-100/90 rounded-lg focus:outline-hidden focus:border-indigo-400 text-slate-800"
                 />
                 <input
                   type="url"
                   value={newChannelFolderUrl}
                   onChange={(e) => setNewChannelFolderUrl(e.target.value)}
-                  placeholder="ลิงก์โฟลเดอร์ Google Drive ของช่องใหม่ (ไม่บังคับ)"
-                  className="sm:col-span-8 px-3 py-1.5 text-xs bg-[#FAF7F2] border border-[#E2D8C9] rounded-lg focus:outline-hidden focus:bg-white focus:border-[#3B6845] text-[#2D2926]"
+                  placeholder="ลิงก์โฟลเดอร์ Drive (ไม่บังคับ)"
+                  className="sm:col-span-8 px-3 py-1.5 text-xs bg-white border border-indigo-100/90 rounded-lg focus:outline-hidden focus:border-indigo-400 text-slate-800"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end">
               <button
                 type="button"
                 onClick={handleSaveChannelFolders}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#3B6845] hover:bg-[#2C5234] text-white text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>บันทึกโฟลเดอร์รายช่อง</span>
+                <span>บันทึกโฟลเดอร์</span>
               </button>
             </div>
           </motion.div>
@@ -504,11 +504,11 @@ export const EpisodeCoverManagerPanel: React.FC<
               value={manualLinkInput}
               onChange={(e) => setManualLinkInput(e.target.value)}
               placeholder="วางลิงก์รูปปก (Google Drive หรือ https://...)"
-              className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#8A5A22]"
+              className="flex-1 min-w-0 px-3 py-2 text-xs bg-slate-50/70 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-hidden focus:border-indigo-400"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#3B6845] hover:bg-[#2C5234] text-white text-xs font-bold cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>ใช้ลิงก์นี้</span>
@@ -517,7 +517,7 @@ export const EpisodeCoverManagerPanel: React.FC<
         )}
       </AnimatePresence>
 
-      {/* Main Content Split: 16:9 Cover Preview/Dropzone + Metadata & Actions */}
+      {/* 16:9 Dropzone + Metadata & Controls */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
         <div
           onDragOver={(e) => {
@@ -544,13 +544,13 @@ export const EpisodeCoverManagerPanel: React.FC<
               fileInputRef.current?.click();
             }
           }}
-          aria-label="วางหรือเลือกไฟล์รูปปกคลิปเพื่ออัปโหลดเข้า Google Drive"
+          aria-label="ลากวางหรือเลือกรูปปกคลิป"
           className={`md:col-span-5 relative aspect-video rounded-xl overflow-hidden border transition-colors cursor-pointer flex items-center justify-center ${
             isDragging
-              ? 'border-[#3B6845] bg-[#EEF5EE] ring-2 ring-[#3B6845]/20'
+              ? 'border-indigo-500 bg-indigo-50/90 ring-2 ring-indigo-300/40'
               : coverPreview.hasCover
-              ? 'border-[#E2D8C9] bg-[#F3EFE8]'
-              : 'border-dashed border-[#D3C4AE] bg-white hover:border-[#8A5A22] hover:bg-[#FDFBF7]'
+              ? 'border-indigo-100/90 bg-slate-100'
+              : 'border-dashed border-indigo-200/90 bg-gradient-to-br from-sky-50/50 via-white to-pink-50/50 hover:border-indigo-400'
           }`}
         >
           <input
@@ -565,13 +565,13 @@ export const EpisodeCoverManagerPanel: React.FC<
             masterVideoInfo={episode.masterVideoInfo}
             alt={`ปกคลิป ${episode.title}`}
             width={800}
-            emptyLabel="ลากไฟล์ · Ctrl+V วางรูป · คลิกเลือกปก"
+            emptyLabel="ลากไฟล์ · Ctrl+V · เลือกรูป"
             showEmptyAddHint
           />
 
           {isUploading && (
-            <div className="absolute inset-0 bg-[#2D2926]/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 text-white px-4 text-center">
-              <Loader2 className="w-6 h-6 animate-spin" />
+            <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-white px-4 text-center">
+              <Loader2 className="w-5 h-5 animate-spin" />
               <span className="text-xs font-bold">
                 กำลังอัปโหลดเข้า {activeChannel.channelName}...
               </span>
@@ -579,33 +579,36 @@ export const EpisodeCoverManagerPanel: React.FC<
           )}
         </div>
 
-        {/* Right Info & Controls */}
         <div className="md:col-span-7 flex flex-col justify-between gap-3 min-w-0">
           <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6E665E]">
-              <span className="font-semibold text-[#2D2926] truncate">
-                ปลายทาง: {targetFolderHint}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+              <span className="font-semibold text-slate-800 truncate">
+                {targetFolderHint}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-[11px]">
-                {isGoogleDriveConnected ? 'Drive พร้อมใช้งาน' : 'ยังไม่เชื่อม Drive'}
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="font-mono text-[11px] tabular-nums">
+                {isGoogleDriveConnected ? 'Drive พร้อม' : 'ยังไม่เชื่อม Drive'}
               </span>
             </div>
 
-            {coverPreview.hasCover ? (
-              <div className="space-y-1 text-xs text-[#5C5349] min-w-0">
-                <div className="font-mono text-[11px] text-[#2D2926] truncate" title={episode.masterVideoInfo?.coverFileName}>
+            {coverPreview.hasCover && (
+              <div className="space-y-0.5 text-xs text-slate-500 min-w-0">
+                <div
+                  className="font-mono text-[11px] text-slate-700 truncate"
+                  title={episode.masterVideoInfo?.coverFileName}
+                >
                   {episode.masterVideoInfo?.coverFileName || 'ปกคลิปประจำตอน'}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#787066]">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
                   {episode.masterVideoInfo?.coverChannelName && (
-                    <span>ช่อง: {episode.masterVideoInfo.coverChannelName}</span>
+                    <span>{episode.masterVideoInfo.coverChannelName}</span>
                   )}
                   {episode.masterVideoInfo?.coverUpdatedAt && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
-                        อัปเดต{' '}
                         {new Date(
                           episode.masterVideoInfo.coverUpdatedAt
                         ).toLocaleDateString('th-TH')}
@@ -614,21 +617,17 @@ export const EpisodeCoverManagerPanel: React.FC<
                   )}
                 </div>
               </div>
-            ) : (
-              <p className="text-xs text-[#787066]">
-                กด <span className="font-mono font-bold text-[#2D2926]">Ctrl+V</span> เพื่อวางรูปจากคลิปบอร์ด หรือลากไฟล์ภาพวางในกรอบซ้ายเพื่อส่งเข้าโฟลเดอร์ช่องบน Google Drive ทันที
-              </p>
             )}
 
             {successNotice && (
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#244B2F]">
-                <Check className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>{successNotice}</span>
               </div>
             )}
 
             {uploadError && (
-              <div className="p-2.5 rounded-xl bg-[#FFF5F5] border border-[#F3C7C7] text-xs text-[#9E2A2B] flex flex-wrap items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span className="break-words">{uploadError}</span>
@@ -637,25 +636,24 @@ export const EpisodeCoverManagerPanel: React.FC<
                   <button
                     type="button"
                     onClick={() => void signInWithGoogle()}
-                    className="px-2.5 py-1 rounded-lg bg-[#9E2A2B] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
                   >
-                    เชื่อม Google Drive
+                    เชื่อม Drive
                   </button>
                 )}
               </div>
             )}
           </div>
 
-          {/* Single Row Action Controls */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#3B6845] hover:bg-[#2C5234] disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <CloudUpload className="w-3.5 h-3.5" />
-              <span>{coverPreview.hasCover ? 'เปลี่ยนรูปปกเข้า Drive' : 'อัปโหลดปกเข้า Drive'}</span>
+              <span>{coverPreview.hasCover ? 'เปลี่ยนปก' : 'อัปโหลดปก'}</span>
             </button>
 
             {coverPreview.externalUrl && (
@@ -665,10 +663,10 @@ export const EpisodeCoverManagerPanel: React.FC<
                 rel="noopener noreferrer"
                 aria-label="เปิดไฟล์ปกใน Google Drive"
                 title="เปิดไฟล์ปกใน Google Drive"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3EDE2] text-[#5C5349] border border-[#E2D8C9] text-xs font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-indigo-200/80 text-xs font-bold transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>เปิดไฟล์ปก</span>
+                <span>เปิดใน Drive</span>
               </a>
             )}
 
@@ -676,9 +674,9 @@ export const EpisodeCoverManagerPanel: React.FC<
               <button
                 type="button"
                 onClick={handleRemoveCover}
-                aria-label="ลบปกคลิปออกจากตอนนี้"
+                aria-label="ลบปกคลิป"
                 title="ลบปกคลิปออกจากตอนนี้"
-                className="p-2 rounded-xl bg-white hover:bg-[#FFF5F5] text-[#787066] hover:text-[#9E2A2B] border border-[#E2D8C9] hover:border-[#F3C7C7] transition-colors cursor-pointer"
+                className="p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/90 hover:border-rose-200 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

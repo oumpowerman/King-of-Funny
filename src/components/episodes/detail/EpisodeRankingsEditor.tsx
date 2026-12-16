@@ -4,9 +4,6 @@ import {
   RefreshCw,
   ArrowUpDown,
   Play,
-  FileEdit,
-  Quote,
-  MessageSquare,
   Lock,
   UploadCloud,
   Unlink,
@@ -51,19 +48,14 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-bold text-[#2D2926] flex items-center gap-2">
-          <Film className="w-4 h-4 text-[#8A5A22]" />
-          <span>
-            แก้ไขรายละเอียดช็อต 5 อันดับ, คำสร้อย, บทพากย์มาสคอต และสลับเปลี่ยนฟุตเทจ (Rank 5 &rarr; 1)
-          </span>
+      <div className="flex items-center gap-2">
+        <Film className="w-4 h-4 text-indigo-600" />
+        <h4 className="text-xs font-bold text-slate-800">
+          ส่วนผสม 5 อันดับ (Rank 5 &rarr; 1)
         </h4>
-        <span className="text-[11px] text-[#787066]">
-          เลือกโหมด <strong>ซิงก์ตามฟุตเทจ (Realtime)</strong> หรือ <strong>ใช้เฉพาะ EP นี้ (Custom)</strong> ได้รายอันดับ
-        </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {rankings.map((slot, index) => {
           const rankNum = slot.rank as RankNumber;
           const footage = slot.footageId
@@ -107,36 +99,35 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
           return (
             <div
               key={slot.rank}
-              className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-4 shadow-2xs space-y-3 hover:border-[#D6BD94] transition-colors"
+              className="bg-white/95 border border-indigo-100/90 hover:border-indigo-200 rounded-2xl p-3.5 shadow-2xs space-y-3 transition-colors"
             >
-              {/* Row Header: Rank Badge + Swap buttons + Footage Info */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-[#EFE8DC]">
-                <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-xl bg-[#FAF2E1] text-[#6E4919] border border-[#E6D4B3] font-mono font-extrabold text-sm flex items-center justify-center shrink-0">
+              {/* Row Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-indigo-100/70">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-50 to-indigo-100/80 text-indigo-700 border border-indigo-200/80 font-mono font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">
                     #{slot.rank}
                   </span>
 
-                  {/* Thumbnail & Video Preview */}
                   {footage ? (
                     <div
                       onClick={() => setPreviewFootageId(footage.id)}
-                      className="group/thumb relative rounded-xl overflow-hidden border border-[#E8DFD3] w-20 h-13 shrink-0 cursor-pointer bg-black/5 flex items-center justify-center"
-                      title="คลิกเพื่อดูวิดีโอตัวเต็ม"
+                      className="group/thumb relative rounded-xl overflow-hidden border border-indigo-100 w-20 h-12 shrink-0 cursor-pointer bg-slate-100 flex items-center justify-center"
+                      title="เปิดดูวิดีโอ"
                     >
                       <VideoThumbnailPreview footage={footage} size="xs" />
-                      <div className="absolute inset-0 bg-black/20 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
+                      <div className="absolute inset-0 bg-slate-900/20 group-hover/thumb:bg-slate-900/0 transition-colors flex items-center justify-center pointer-events-none">
                         <Play className="w-3 h-3 text-white drop-shadow-xs" />
                       </div>
                     </div>
                   ) : (
-                    <div className="w-20 h-13 rounded-xl border border-dashed border-[#D5C7B4] bg-[#F5EFE6] flex items-center justify-center text-[10px] text-[#8C8277] shrink-0 font-mono">
-                      ช่องว่าง
+                    <div className="w-20 h-12 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0 font-mono">
+                      ว่าง
                     </div>
                   )}
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-bold text-xs text-[#6B4616]">
+                      <span className="font-mono font-bold text-xs text-indigo-700 tabular-nums">
                         {slot.footageId || '—'}
                       </span>
                       {footage && (
@@ -149,27 +140,27 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                         />
                       )}
                     </div>
-                    <div className="text-xs font-bold text-[#2D2926] truncate max-w-sm sm:max-w-md mt-0.5">
+                    <div className="text-xs font-bold text-slate-900 truncate max-w-sm sm:max-w-md mt-0.5">
                       {footage
                         ? footage.title
                         : slot.footageId
                         ? 'ไม่พบข้อมูลฟุตเทจในคลัง'
-                        : 'ว่าง (ยังไม่ได้เลือกฟุตเทจ)'}
+                        : 'ยังไม่ได้เลือกฟุตเทจ'}
                     </div>
                   </div>
                 </div>
 
-                {/* Slot Action Controls: Change Footage + Remove Footage + Swap with other ranks */}
+                {/* Slot Action Controls */}
                 <div className="flex flex-wrap items-center gap-1.5 self-end sm:self-center shrink-0">
-                  {/* Swap Up */}
                   {index > 0 && (
                     <button
                       type="button"
                       onClick={() =>
                         onSwapRanks(rankNum, rankings[index - 1].rank as RankNumber)
                       }
-                      className="p-1.5 rounded-lg bg-white border border-[#E2D8C9] hover:bg-[#FAF7F2] text-[#6E665E] text-xs cursor-pointer"
+                      aria-label={`สลับกับอันดับ #${rankings[index - 1].rank}`}
                       title={`สลับกับอันดับ #${rankings[index - 1].rank}`}
+                      className="p-1.5 rounded-xl bg-white border border-indigo-100/90 hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 transition-colors cursor-pointer"
                     >
                       <ArrowUpDown className="w-3.5 h-3.5" />
                     </button>
@@ -178,43 +169,43 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenFootagePicker(rankNum)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EEF5EE] hover:bg-[#E1EDE1] text-[#224A2D] border border-[#BBD6B9] text-xs font-bold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-[#386B46]" />
-                    <span>{slot.footageId ? 'เปลี่ยนฟุตเทจ' : 'เลือกฟุตเทจใส่'}</span>
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{slot.footageId ? 'เปลี่ยนฟุต' : 'เลือกฟุต'}</span>
                   </button>
 
                   {hasAnySlotData && (
                     <button
                       type="button"
                       onClick={() => onRemoveSlotFootage(rankNum)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFF5F5] hover:bg-[#FCE8E8] text-[#9E2A2B] border border-[#F3C7C7] text-xs font-bold transition-colors cursor-pointer"
-                      title="ถอดฟุตเทจและล้างข้อมูลทุกช่องในอันดับนี้ (ไม่ลบตัวฟุตเทจออกจากคลัง)"
+                      aria-label={`ถอดฟุตเทจอันดับ #${slot.rank}`}
+                      title="ถอดฟุตเทจออกจากอันดับนี้ (ไม่ลบออกจากคลัง)"
+                      className="p-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/90 hover:border-rose-200 transition-colors cursor-pointer"
                     >
-                      <Unlink className="w-3.5 h-3.5 text-[#B43C3E]" />
-                      <span>ถอดฟุตเทจ</span>
+                      <Unlink className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Mode Selector Bar: Realtime Sync vs Custom EP Override */}
+              {/* Sync Mode Bar */}
               {footage && (
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE0D2]">
-                  <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-[#E2D8C9]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 border border-indigo-100/80">
                     <button
                       type="button"
                       onClick={() =>
                         onChangeSlot(rankNum, 'isCustomOverride', false)
                       }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                         !isCustomMode
-                          ? 'bg-[#EDF4ED] text-[#244B2F] border border-[#BBD6B9] shadow-2xs'
-                          : 'text-[#6E6459] hover:text-[#2D2926]'
+                          ? 'bg-white text-emerald-700 shadow-2xs border border-emerald-100'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <RefreshCw className="w-3 h-3 text-[#386B46]" />
-                      <span>ซิงก์ตามฟุตเทจ (Realtime)</span>
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Realtime</span>
                     </button>
 
                     <button
@@ -222,14 +213,14 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                       onClick={() =>
                         onChangeSlot(rankNum, 'isCustomOverride', true)
                       }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                         isCustomMode
-                          ? 'bg-[#FEF6E8] text-[#7D5622] border border-[#F0DFC8] shadow-2xs'
-                          : 'text-[#6E6459] hover:text-[#2D2926]'
+                          ? 'bg-white text-amber-700 shadow-2xs border border-amber-200/80'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <Lock className="w-3 h-3 text-[#8A5A22]" />
-                      <span>ใช้เฉพาะ EP นี้ (Custom)</span>
+                      <Lock className="w-3 h-3" />
+                      <span>เฉพาะ EP นี้</span>
                     </button>
                   </div>
 
@@ -237,29 +228,27 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                     <button
                       type="button"
                       onClick={handlePushCustomToFootage}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#EDF4ED] text-[#244B2F] border border-[#BBD6B9] text-[11px] font-bold transition-colors cursor-pointer"
-                      title="นำชื่ออันดับและคำสร้อยที่แต่งใน EP นี้ไปอัปเดตเป็นค่าหลักของตัวฟุตเทจด้วย"
+                      title="อัปเดตชื่ออันดับและคำสร้อยนี้กลับไปที่ตัวฟุตเทจหลัก"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition-colors cursor-pointer"
                     >
-                      <UploadCloud className="w-3.5 h-3.5 text-[#386B46]" />
-                      <span>อัปเดตคำนี้เข้าฟุตเทจหลักด้วย</span>
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>อัปเดตเข้าฟุตหลัก</span>
                     </button>
                   ) : (
-                    <span className="text-[11px] text-[#386B46] font-semibold">
-                      {syncedRankNotice === rankNum
-                        ? 'อัปเดตเข้าฟุตเทจหลักเรียบร้อยแล้ว!'
-                        : 'พิมพ์แก้ในโหมดนี้ = อัปเดตกลับไปที่ตัวฟุตเทจหลักทันที'}
-                    </span>
+                    syncedRankNotice === rankNum && (
+                      <span className="text-[11px] text-emerald-700 font-bold">
+                        อัปเดตเข้าฟุตหลักแล้ว
+                      </span>
+                    )
                   )}
                 </div>
               )}
 
-              {/* Editable Fields for this Slot */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                {/* 1. Rank Title (ชื่ออันดับในคลิป) */}
+              {/* Slot Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4D4740] flex items-center gap-1">
-                    <FileEdit className="w-3 h-3 text-[#8A5A22]" />
-                    <span>ชื่ออันดับในคลิป (Rank Title)</span>
+                  <label className="block text-[11px] font-bold text-slate-600">
+                    ชื่ออันดับ
                   </label>
                   <input
                     type="text"
@@ -267,20 +256,18 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                     onChange={(e) =>
                       handleFieldEdit('rankTitle', e.target.value)
                     }
-                    placeholder="เช่น จอมยุทธ์เสก, อยากเก่งแบบพี่เสก..."
-                    className={`w-full px-3 py-1.5 text-xs border rounded-xl focus:outline-hidden text-[#2D2926] ${
+                    placeholder="ชื่อช็อตในอันดับนี้..."
+                    className={`w-full px-3 py-1.5 text-xs border rounded-xl focus:outline-hidden text-slate-900 ${
                       isCustomMode
-                        ? 'bg-[#FFFDF9] border-[#E8CFA8] focus:border-[#8A5A22]'
-                        : 'bg-white border-[#E2D8C9] focus:border-[#386B46]'
+                        ? 'bg-amber-50/35 border-amber-200/90 focus:border-amber-400'
+                        : 'bg-slate-50/70 focus:bg-white border-indigo-100/90 focus:border-indigo-400'
                     }`}
                   />
                 </div>
 
-                {/* 2. Punchline Note (คำสร้อย / มุกตลก) */}
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#4D4740] flex items-center gap-1">
-                    <Quote className="w-3 h-3 text-[#386B46]" />
-                    <span>คำสร้อย / มุกตลก (Punchline)</span>
+                  <label className="block text-[11px] font-bold text-slate-600">
+                    คำสร้อย
                   </label>
                   <input
                     type="text"
@@ -288,20 +275,18 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                     onChange={(e) =>
                       handleFieldEdit('punchlineNote', e.target.value)
                     }
-                    placeholder="เช่น ไทยแท้แน่นอน, คิดดีไม่ได้เลย..."
-                    className={`w-full px-3 py-1.5 text-xs border rounded-xl focus:outline-hidden text-[#2D2926] ${
+                    placeholder="คำสร้อย / มุกตลก..."
+                    className={`w-full px-3 py-1.5 text-xs border rounded-xl focus:outline-hidden text-slate-900 ${
                       isCustomMode
-                        ? 'bg-[#FFFDF9] border-[#E8CFA8] focus:border-[#8A5A22]'
-                        : 'bg-white border-[#E2D8C9] focus:border-[#9EC49C]'
+                        ? 'bg-amber-50/35 border-amber-200/90 focus:border-amber-400'
+                        : 'bg-slate-50/70 focus:bg-white border-indigo-100/90 focus:border-indigo-400'
                     }`}
                   />
                 </div>
 
-                {/* 3. Mascot Script (บทพากย์มาสคอต) */}
                 <div className="space-y-1 md:col-span-2">
-                  <label className="block text-[11px] font-bold text-[#4D4740] flex items-center gap-1">
-                    <MessageSquare className="w-3 h-3 text-[#2E6B8A]" />
-                    <span>บทพากย์มาสคอตประจำอันดับ (Mascot Script)</span>
+                  <label className="block text-[11px] font-bold text-slate-600">
+                    บทพากย์มาสคอต
                   </label>
                   <textarea
                     rows={2}
@@ -309,8 +294,8 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                     onChange={(e) =>
                       onChangeSlot(rankNum, 'mascotScript', e.target.value)
                     }
-                    placeholder="บทพูดของตัวมาสคอตสำหรับช็อตอันดับนี้..."
-                    className="w-full px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#8EBFDB] text-[#2D2926] resize-y"
+                    placeholder="บทพูดมาสคอตประจำอันดับนี้..."
+                    className="w-full px-3 py-2 text-xs bg-slate-50/70 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-hidden focus:border-indigo-400 text-slate-900 resize-y"
                   />
                 </div>
               </div>

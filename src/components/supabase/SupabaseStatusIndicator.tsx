@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Database, RefreshCw, WifiOff } from 'lucide-react';
+import {
+  CheckCircle2,
+  Database,
+  RefreshCw,
+  WifiOff,
+  AlertCircle,
+} from 'lucide-react';
 import {
   getSupabaseStatusSnapshot,
-   subscribeSupabaseStatus,
+  subscribeSupabaseStatus,
   SupabaseStatusSnapshot,
   verifySupabaseLiveHealth,
 } from '../../services/supabaseStatusMonitor';
@@ -36,22 +42,13 @@ export const SupabaseStatusIndicator: React.FC<
     ? 'ออฟไลน์'
     : 'ยังไม่ตั้งค่า';
 
-  const pillClasses =
-    variant === 'modal'
-      ? isSyncing
-        ? 'bg-[#E0F2FE] border-[#BAE6FD] text-[#0369A1]'
-        : isActive
-        ? 'bg-[#EEF5EE] border-[#BAD8BF] text-[#1C4824]'
-        : isOffline
-        ? 'bg-rose-50 border-rose-200 text-rose-700'
-        : 'bg-[#FAF7F2] border-[#E2D5C4] text-[#6E5F52]'
-      : isSyncing
-      ? 'bg-sky-50 hover:bg-sky-100/80 border-sky-200 text-sky-800'
-      : isActive
-      ? 'bg-emerald-50/70 hover:bg-emerald-100/70 border-emerald-200/90 text-emerald-900'
-      : isOffline
-      ? 'bg-rose-50 hover:bg-rose-100/80 border-rose-200 text-rose-800'
-      : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700';
+  const pillClasses = isSyncing
+    ? 'bg-sky-50 hover:bg-sky-100/70 border-sky-200 text-sky-700'
+    : isActive
+    ? 'bg-emerald-50/80 hover:bg-emerald-100/70 border-emerald-200/90 text-emerald-700'
+    : isOffline
+    ? 'bg-rose-50 hover:bg-rose-100/70 border-rose-200 text-rose-700'
+    : 'bg-amber-50/80 hover:bg-amber-100/70 border-amber-200 text-amber-700';
 
   const handleClick = () => {
     if (onClick) {
@@ -65,7 +62,7 @@ export const SupabaseStatusIndicator: React.FC<
     <button
       type="button"
       onClick={handleClick}
-      title={`สถานะ Kontent OS (Supabase): ${snapshot.detail}`}
+      title={`Kontent OS: ${snapshot.detail}`}
       aria-label={`สถานะการเชื่อมต่อ Kontent OS: ${statusLabel}`}
       className={`inline-flex items-center gap-1.5 rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
         compact
@@ -77,22 +74,17 @@ export const SupabaseStatusIndicator: React.FC<
     >
       {isSyncing ? (
         <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-600 shrink-0" />
+      ) : isActive ? (
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
       ) : isOffline ? (
         <WifiOff className="w-3.5 h-3.5 text-rose-600 shrink-0" />
       ) : (
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          {isActive && (
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-          )}
-          <span
-            className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-              isActive ? 'bg-emerald-500' : 'bg-amber-400'
-            }`}
-          />
-        </span>
+        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
       )}
 
-      {!compact && <Database className="w-3.5 h-3.5 opacity-75 shrink-0" />}
+      {!compact && variant === 'navbar' && (
+        <Database className="w-3.5 h-3.5 opacity-70 shrink-0" />
+      )}
 
       <span className="font-semibold">
         {compact

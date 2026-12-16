@@ -20,7 +20,7 @@ export const SupabasePayloadPreviewModal: React.FC<
   const jsonString = JSON.stringify(payload, null, 2);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(jsonString);
+    void navigator.clipboard.writeText(jsonString);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -30,20 +30,20 @@ export const SupabasePayloadPreviewModal: React.FC<
       isOpen={isOpen}
       onClose={onClose}
       maxWidthClass="max-w-2xl"
-      icon={<Code2 className="w-5 h-5 text-[#2E7D32]" />}
-      title="พรีวิว JSON Payload ตาราง public.contents"
+      icon={<Code2 className="w-4 h-4 text-sky-600" />}
+      title="JSON Payload · public.contents"
       subtitle={title}
       footer={
         <div className="flex items-center justify-between w-full">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border border-[#E2D5C4] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100/80 text-sky-700 border border-sky-200/80 transition-colors cursor-pointer"
           >
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-emerald-700">คัดลอกเรียบร้อย!</span>
+                <span className="text-emerald-700">คัดลอกแล้ว</span>
               </>
             ) : (
               <>
@@ -55,14 +55,14 @@ export const SupabasePayloadPreviewModal: React.FC<
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#3B6845] text-white hover:bg-[#2D5236] transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
           >
             ปิด
           </button>
         </div>
       }
     >
-      <div className="p-4 bg-[#1E1E1E] text-slate-100 font-mono text-xs overflow-x-auto max-h-[60vh] scrollbar-thin rounded-lg m-3">
+      <div className="p-4 bg-slate-900 text-sky-100 font-mono text-xs overflow-x-auto max-h-[60dvh] scrollbar-thin rounded-xl border border-indigo-200/30">
         <pre>{jsonString}</pre>
       </div>
     </BaseModal>

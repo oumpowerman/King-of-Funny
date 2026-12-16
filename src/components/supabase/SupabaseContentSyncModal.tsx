@@ -6,6 +6,8 @@ import {
   Settings,
   Cloud,
   AlertCircle,
+  ArrowRight,
+  SearchX,
 } from 'lucide-react';
 import { BaseModal } from '../ui/BaseModal';
 import { useCMS } from '../../context/CMSContext';
@@ -49,7 +51,6 @@ export const SupabaseContentSyncModal: React.FC<
     clearSupabaseSyncPresetFilter,
   } = useCMS();
 
-  // Real-time Cloud Sync of connection config (autoCheck toggle, timestamps) & per-row drafts
   const {
     config,
     updateConfigAndSync,
@@ -59,7 +60,6 @@ export const SupabaseContentSyncModal: React.FC<
     handleResetAllRowDrafts,
   } = useSupabaseCloudSync(isOpen);
 
-  // Incremental Smart Delta Dedup, SENT Stamping, Filtering & Safe Scoped Selection Hook
   const {
     rows,
     filteredRows,
@@ -126,13 +126,11 @@ export const SupabaseContentSyncModal: React.FC<
     onPersistEpisodeSyncUpdates: batchUpsertEpisodes,
   });
 
-  // Processing & Reports
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState<SupabaseSyncProgress | null>(null);
   const [report, setReport] = useState<SupabaseSyncReport | null>(null);
   const [syncErrorMessage, setSyncErrorMessage] = useState<string | null>(null);
 
-  // Sub-modals (JSON Preview & Row Details Editor)
   const [previewPayload, setPreviewPayload] =
     useState<SupabaseContentPayload | null>(null);
   const [previewTitle, setPreviewTitle] = useState('');
@@ -148,16 +146,19 @@ export const SupabaseContentSyncModal: React.FC<
   const isAllFilteredSelected =
     filteredRows.length > 0 && filteredRows.every((r) => r.isSelected);
 
-  // Toggle persistent Auto Check on Modal Open (stored in Firestore & localStorage)
   const handleToggleAutoCheckOnOpen = () => {
     const nextValue = !Boolean(config.autoCheckOnModalOpen);
     updateConfigAndSync({ autoCheckOnModalOpen: nextValue });
-    if (nextValue && !hasCheckedThisSession && !isLoadingExisting && isConfigured) {
+    if (
+      nextValue &&
+      !hasCheckedThisSession &&
+      !isLoadingExisting &&
+      isConfigured
+    ) {
       void runSmartDeltaCheck();
     }
   };
 
-  // Preview payload handler
   const handlePreviewPayload = (row: SupabaseSyncRowState) => {
     const payload = mapEpisodeToSupabasePayload(row, config, {
       tagMap,
@@ -167,7 +168,6 @@ export const SupabaseContentSyncModal: React.FC<
     setPreviewTitle(row.episode.title);
   };
 
-  // Execute Synchronization + Stamp Kontent OS record IDs onto Episodes + Save Last Export Time
   const handleExecuteSync = async () => {
     if (stats.selectedCount === 0) return;
     setIsProcessing(true);
@@ -220,10 +220,9 @@ export const SupabaseContentSyncModal: React.FC<
       }
 
       setReport(res);
-    } catch (err: any) {
-      setSyncErrorMessage(
-        `เกิดข้อผิดพลาดในการซิงก์: ${err.message || String(err)}`
-      );
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      setSyncErrorMessage(`เกิดข้อผิดพลาดในการซิงก์: ${errorMessage}`);
     } finally {
       setIsProcessing(false);
     }
@@ -245,25 +244,27 @@ export const SupabaseContentSyncModal: React.FC<
         isOpen={isOpen}
         onClose={onClose}
         closeOnEsc={!previewPayload && !editingRowState}
-        maxWidthClass="max-w-[96vw] xl:max-w-[1520px]"
-        heightClass="h-[94dvh] sm:h-[92vh]"
-        icon={<Database className="w-5 h-5 text-[#3B6845]" />}
+        maxWidthClass="max-w-[96vw] xl:max-w-[1480px]"
+        heightClass="h-[94dvh] sm:h-[92dvh]"
+        icon={<Database className="w-4 h-4 text-indigo-600" />}
         title="ส่งออกคลิปหลักสู่ Kontent OS"
         subtitle={
           isConfigured ? (
-            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
-              <span>ช่องหลัก: {currentChannelName}</span>
-              <span className="text-[#C5B49E]" aria-hidden="true">
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-500 tabular-nums">
+              <span className="font-medium text-indigo-700">
+                {currentChannelName}
+              </span>
+              <span className="text-indigo-200" aria-hidden="true">
                 ·
               </span>
               <span>
-                เช็คซ้ำล่าสุด: {formatThaiSyncTimestamp(config.lastDedupCheckedAt)}
+                เช็คซ้ำ {formatThaiSyncTimestamp(config.lastDedupCheckedAt)}
               </span>
-              <span className="text-[#C5B49E]" aria-hidden="true">
+              <span className="text-indigo-200" aria-hidden="true">
                 ·
               </span>
               <span>
-                ส่งออกล่าสุด: {formatThaiSyncTimestamp(config.lastExportSyncedAt)}
+                ส่งออก {formatThaiSyncTimestamp(config.lastExportSyncedAt)}
               </span>
             </span>
           ) : undefined
@@ -274,43 +275,45 @@ export const SupabaseContentSyncModal: React.FC<
             <button
               type="button"
               onClick={onOpenConfig}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border border-[#E2D5C4] transition-colors cursor-pointer whitespace-nowrap"
+              title="ตั้งค่าเชื่อมต่อ Kontent OS"
+              aria-label="ตั้งค่าเชื่อมต่อ Kontent OS"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/90 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-indigo-100/90 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Settings className="w-3.5 h-3.5 text-[#3B6845]" />
-              <span>ตั้งค่าเชื่อมต่อ</span>
+              <Settings className="w-3.5 h-3.5 text-indigo-500" />
+              <span className="hidden sm:inline">ตั้งค่าเชื่อมต่อ</span>
             </button>
           </div>
         }
         footer={
           !isProcessing && !report && isConfigured ? (
             <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-              {/* Plain-Language Summary */}
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6E5F52]">
+              {/* Concise Summary */}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 min-w-0">
                 {stats.selectedCount > 0 ? (
-                  <span>
-                    พร้อมส่งเข้า Kontent OS:{' '}
+                  <span className="truncate">
+                    พร้อมส่ง:{' '}
                     {stats.selectedNewCount > 0 && (
-                      <strong className="text-[#1C4824]">
+                      <strong className="text-emerald-700">
                         คลิปใหม่{' '}
                         <span className="font-mono tabular-nums">
                           {stats.selectedNewCount.toLocaleString()}
-                        </span>{' '}
-                        เรื่อง
+                        </span>
                       </strong>
                     )}
                     {stats.selectedNewCount > 0 &&
-                      stats.selectedDupUpdateCount > 0 && <span> · </span>}
+                      stats.selectedDupUpdateCount > 0 && (
+                        <span className="text-slate-300"> · </span>
+                      )}
                     {stats.selectedDupUpdateCount > 0 && (
-                      <strong className="text-[#9A3412]">
+                      <strong className="text-amber-700">
                         อัปเดตทับ{' '}
                         <span className="font-mono tabular-nums">
                           {stats.selectedDupUpdateCount.toLocaleString()}
-                        </span>{' '}
-                        เรื่อง
+                        </span>
                       </strong>
                     )}
                     {skippedSelectedCount > 0 && (
-                      <span className="text-[#7D6E61]">
+                      <span className="text-slate-500">
                         {stats.selectedNewCount > 0 ||
                         stats.selectedDupUpdateCount > 0
                           ? ' · '
@@ -318,51 +321,51 @@ export const SupabaseContentSyncModal: React.FC<
                         ข้ามซ้ำ{' '}
                         <span className="font-mono tabular-nums">
                           {skippedSelectedCount.toLocaleString()}
-                        </span>{' '}
-                        เรื่อง
+                        </span>
                       </span>
-                    )}{' '}
-                    <span className="text-[#8E8174]">
-                      (ช่อง {currentChannelName})
+                    )}
+                    <span className="text-slate-400">
+                      {' '}
+                      · ช่อง {currentChannelName}
                     </span>
                   </span>
                 ) : (
-                  <span className="text-[#7D6E61]">
-                    ยังไม่ได้เลือกคลิปสำหรับส่งออก (ทั้งหมด{' '}
-                    <span className="font-mono tabular-nums">
+                  <span>
+                    ทั้งหมด{' '}
+                    <span className="font-mono tabular-nums font-semibold text-slate-700">
                       {stats.total.toLocaleString()}
                     </span>{' '}
-                    เรื่อง)
+                    เรื่อง · เลือกรายการเพื่อส่งออก
                   </span>
                 )}
 
                 {hasActiveFilters && stats.selectedOutsideFilterCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800">
                     <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
                     <span>
-                      มีอีก{' '}
+                      นอกตัวกรอง{' '}
                       <strong className="font-mono tabular-nums">
                         {stats.selectedOutsideFilterCount.toLocaleString()}
                       </strong>{' '}
-                      เรื่องนอกตัวกรองที่ถูกเลือกค้างไว้
+                      เรื่อง
                     </span>
                     <button
                       type="button"
                       onClick={handleClearSelectionsOutsideFilter}
                       className="underline font-bold text-amber-900 hover:text-rose-700 cursor-pointer"
                     >
-                      ตัดรายการนอกตัวกรองออก
+                      ตัดออก
                     </button>
                   </span>
                 )}
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#6E5F52] hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
@@ -370,47 +373,49 @@ export const SupabaseContentSyncModal: React.FC<
                   type="button"
                   onClick={handleExecuteSync}
                   disabled={stats.selectedCount === 0 || isLoadingExisting}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                     stats.selectedCount > 0 && !isLoadingExisting
-                      ? 'bg-[#3B6845] hover:bg-[#2D5236] text-white shadow-xs hover:shadow-md'
-                      : 'bg-[#E5DED4] text-[#8E8174] border border-[#D8CFC3] cursor-not-allowed opacity-70'
+                      ? 'bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-600 hover:to-sky-600 text-white shadow-xs cursor-pointer'
+                      : 'bg-slate-100 text-slate-400 border border-slate-200/80 cursor-not-allowed'
                   }`}
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
                     {stats.selectedCount > 0
-                      ? `ส่งเข้า Kontent OS (${stats.selectedCount.toLocaleString()} เรื่อง) ➔`
-                      : 'กรุณาเลือกคลิปที่จะส่ง'}
+                      ? `ส่งเข้า Kontent OS (${stats.selectedCount.toLocaleString()})`
+                      : 'เลือกคลิปที่จะส่ง'}
                   </span>
+                  {stats.selectedCount > 0 && (
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  )}
                 </button>
               </div>
             </div>
           ) : undefined
         }
-        bodyClassName="p-0 bg-[#FAF8F5] flex flex-col overflow-hidden"
+        bodyClassName="p-0 bg-slate-50/40 flex flex-col overflow-hidden"
       >
-        {/* If connection is not configured yet */}
+        {/* Unconfigured State */}
         {!isConfigured ? (
           <div className="flex-1 flex items-center justify-center p-8 text-center">
-            <div className="max-w-md space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#EEF5EE] border border-[#BAD8BF] flex items-center justify-center mx-auto text-[#3B6845]">
+            <div className="max-w-sm space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-50 via-indigo-50 to-pink-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600">
                 <Database className="w-7 h-7" />
               </div>
-              <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[#2D241E]">
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-800">
                   ยังไม่ได้ตั้งค่าเชื่อมต่อ Kontent OS
                 </h3>
-                <p className="text-xs text-[#6E5F52] leading-relaxed">
-                  กรุณากรอก URL และ API Key เพียงครั้งเดียว
-                  ระบบจะบันทึกและพร้อมใช้งานร่วมกันทุกเครื่องอัตโนมัติ
+                <p className="text-xs text-slate-500">
+                  ระบุ Project URL และ API Key เพื่อเชื่อมต่อและซิงก์ให้ทีมทุกเครื่อง
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onOpenConfig}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#3B6845] hover:bg-[#2D5236] text-white shadow-xs transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-600 hover:to-sky-600 text-white shadow-xs transition-colors cursor-pointer"
               >
-                เปิดหน้าต่างตั้งค่าเชื่อมต่อ
+                ตั้งค่าเชื่อมต่อ
               </button>
             </div>
           </div>
@@ -430,31 +435,34 @@ export const SupabaseContentSyncModal: React.FC<
           </div>
         ) : (
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            {/* Inline Error Banner if sync failed */}
+            {/* Inline Error Banner */}
             {syncErrorMessage && (
-              <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs text-rose-700 font-semibold flex items-center justify-between">
-                <span>{syncErrorMessage}</span>
+              <div className="px-4 py-2 bg-rose-50 border-b border-rose-200/80 text-xs text-rose-700 font-medium flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <span className="truncate">{syncErrorMessage}</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setSyncErrorMessage(null)}
-                  className="text-rose-500 hover:text-rose-800 underline text-[11px] cursor-pointer"
+                  className="text-rose-600 hover:text-rose-800 underline text-[11px] font-semibold shrink-0 cursor-pointer"
                 >
-                  ปิดข้อความ
+                  ปิด
                 </button>
               </div>
             )}
 
             {/* Cloud 1 MB Protection Notice */}
             {isCloudDraftsCompacted && (
-              <div className="px-4 py-1.5 bg-sky-50 border-b border-sky-200 text-[11px] text-sky-800 flex items-center gap-2">
-                <Cloud className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <div className="px-4 py-1.5 bg-sky-50/80 border-b border-sky-200/80 text-[11px] text-sky-800 flex items-center gap-2 shrink-0">
+                <Cloud className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                 <span>
-                  รายการปรับแต่งมีจำนวนมาก ระบบบันทึกทั้งหมดไว้บนเครื่องนี้แล้ว และคัดเฉพาะการแก้ไขสำคัญขึ้น Cloud
+                  รายการปรับแต่งมีจำนวนมาก ระบบคัดเฉพาะการแก้ไขสำคัญขึ้น Cloud เพื่อประหยัดพื้นที่
                 </span>
               </div>
             )}
 
-            {/* 2-Row Clean Toolbar */}
+            {/* Pastel Toolbar + Unified Selection Bar */}
             <SupabaseSyncToolbar
               activeTab={activeTab}
               onTabChange={setActiveTab}
@@ -492,43 +500,46 @@ export const SupabaseContentSyncModal: React.FC<
               onBatchMarkAsSent={handleBatchMarkAsSent}
             />
 
-            {/* Subtle status strip in Manual mode before checking or after completing check */}
+            {/* Subtle Check Result Strip */}
             {!isLoadingExisting && lastCheckSummary && (
-              <div className="px-4 sm:px-5 py-1.5 bg-[#EEF5EE]/70 border-b border-[#D8E8D9] text-[11px] text-[#1C4824] flex items-center justify-between gap-2">
-                <span>{lastCheckSummary}</span>
+              <div className="px-4 sm:px-5 py-1.5 bg-sky-50/70 border-b border-sky-100 text-[11px] text-sky-800 flex items-center gap-2 shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                <span className="truncate">{lastCheckSummary}</span>
               </div>
             )}
 
             {/* Table Area */}
-            <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
+            <div className="flex-1 min-h-0 overflow-auto scrollbar-thin bg-white">
               {isLoadingExisting ? (
                 <div className="p-12 text-center space-y-3">
-                  <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#3B6845]" />
-                  <div className="text-xs font-bold text-[#3D332A]">
-                    {dedupProgressLabel}
+                  <div className="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center mx-auto">
+                    <RefreshCw className="w-5 h-5 animate-spin text-indigo-500" />
                   </div>
-                  <div className="text-[11px] text-[#8E8174]">
-                    ข้ามคลิปที่มีรหัสส่งแล้วและตรวจเฉพาะคลิปใหม่ + ความเปลี่ยนแปลงล่าสุด (Delta)
+                  <div className="text-xs font-bold text-slate-700">
+                    {dedupProgressLabel}
                   </div>
                 </div>
               ) : filteredRows.length === 0 ? (
-                <div className="p-12 text-center space-y-2.5 text-xs text-[#8E8174]">
-                  <div>ไม่พบรายการคลิปที่ตรงกับเงื่อนไขการค้นหาและตัวกรอง</div>
+                <div className="p-12 text-center space-y-3 text-xs text-slate-500">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                    <SearchX className="w-5 h-5" />
+                  </div>
+                  <div>ไม่พบรายการคลิปที่ตรงกับเงื่อนไข</div>
                   {hasActiveFilters && (
                     <button
                       type="button"
                       onClick={resetAllFilters}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EEF5EE] text-[#1C4824] border border-[#BAD8BF] hover:bg-[#E2EFE2] cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 hover:bg-indigo-100/70 transition-colors cursor-pointer"
                     >
                       ล้างตัวกรองทั้งหมด
                     </button>
                   )}
                 </div>
               ) : (
-                <table className="w-full min-w-[720px] text-left border-collapse">
-                  <thead className="bg-[#FAF7F2] text-[11px] font-bold text-[#6E5F52] border-b border-[#E8DFD3] sticky top-0 z-10 select-none">
+                <table className="w-full min-w-[680px] text-left border-collapse">
+                  <thead className="bg-slate-50/90 text-[11px] font-semibold text-slate-500 border-b border-indigo-100/80 sticky top-0 z-10 select-none backdrop-blur-xs">
                     <tr>
-                      <th className="px-3 py-2.5 text-center w-10">
+                      <th className="px-3 py-2 text-center w-10">
                         <input
                           type="checkbox"
                           checked={isAllCurrentPageSelected}
@@ -546,38 +557,13 @@ export const SupabaseContentSyncModal: React.FC<
                             });
                           }}
                           title="เลือกหรือยกเลิกทั้งหมดเฉพาะหน้านี้"
-                          className="w-4 h-4 rounded text-[#3B6845] focus:ring-[#8FA892] border-[#C5B49E] cursor-pointer"
+                          aria-label="เลือกทั้งหมดในหน้านี้"
+                          className="w-4 h-4 rounded accent-indigo-600 border-indigo-200 focus:ring-indigo-300 cursor-pointer"
                         />
                       </th>
-                      <th className="px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span>คลิปหลัก (EP) &amp; สถานะในระบบ</span>
-                          {stats.selectedCount === 0 && (
-                            <div className="inline-flex items-center gap-1.5 font-normal">
-                              {stats.newCount > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={handleSelectAllNew}
-                                  className="px-2 py-0.5 rounded-lg bg-[#EEF5EE] hover:bg-[#E1EFE2] text-[#1C4824] font-semibold border border-[#BAD8BF] transition-colors cursor-pointer"
-                                >
-                                  + เลือกคลิปใหม่ ({stats.newCount.toLocaleString()})
-                                </button>
-                              )}
-                              {hasActiveFilters && stats.filteredCount > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={handleSelectOnlyFiltered}
-                                  className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#FAF7F2] text-[#3D332A] font-semibold border border-[#E2D5C4] transition-colors cursor-pointer"
-                                >
-                                  + เลือกเฉพาะที่กรอง ({stats.filteredCount.toLocaleString()})
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </th>
-                      <th className="px-3 py-2.5 text-right">
-                        ค่าที่จะส่งออก (คลิกแถวเพื่อกางแก้ไข)
+                      <th className="px-3 py-2">คลิปหลัก &amp; สถานะ</th>
+                      <th className="px-3 py-2 text-right">
+                        ค่าส่งออก (คลิกแถวเพื่อแก้ไข)
                       </th>
                     </tr>
                   </thead>

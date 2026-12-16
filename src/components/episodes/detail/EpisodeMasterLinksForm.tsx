@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Check, ExternalLink, FolderGit2 } from 'lucide-react';
+import { AlertTriangle, Check, ExternalLink, Link2 } from 'lucide-react';
 import {
   hasRealMasterDriveLink,
   isPlaceholderMasterDriveLink,
@@ -21,6 +21,12 @@ interface EpisodeMasterLinksFormProps {
   onSubmit: (e: React.FormEvent) => void;
 }
 
+const INPUT_CLASS =
+  'flex-1 min-w-0 px-3 py-2 text-xs bg-slate-50/70 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/40 text-slate-800 placeholder:text-slate-400';
+
+const EXT_LINK_CLASS =
+  'p-2 bg-white hover:bg-indigo-50 border border-indigo-100/90 hover:border-indigo-300 rounded-xl text-slate-500 hover:text-indigo-700 transition-colors shrink-0';
+
 export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
   masterDriveUrl,
   onChangeMasterDriveUrl,
@@ -37,174 +43,182 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
   onSubmit,
 }) => {
   return (
-    <section className="space-y-3">
-      <h4 className="text-sm font-bold text-[#2D2926] flex items-center gap-2">
-        <FolderGit2 className="w-4 h-4 text-[#8A5A22]" />
-        <span>02. ลิงก์ไฟล์คลิปหลักและหมายเหตุการใช้งาน</span>
-      </h4>
+    <form
+      onSubmit={onSubmit}
+      className="bg-white/95 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3.5 shadow-2xs"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <Link2 className="w-4 h-4 text-indigo-600 shrink-0" />
+          <span>ลิงก์คลิปเต็ม & ช่องทางเผยแพร่</span>
+        </h4>
+      </div>
 
-      <form
-        onSubmit={onSubmit}
-        className="bg-[#FAF7F2] border border-[#E8DFD3] rounded-2xl p-4 sm:p-5 space-y-4"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              ลิงก์ไฟล์วิดีโอตัวเต็มใน Google Drive (รวม 5 ฟุต + มาสคอต)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={masterDriveUrl}
-                onChange={(e) => onChangeMasterDriveUrl(e.target.value)}
-                placeholder="https://drive.google.com/file/d/..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
-              />
-              {hasRealMasterDriveLink(masterDriveUrl) && (
-                <a
-                  href={masterDriveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 bg-white border border-[#E2D8C9] rounded-xl text-[#5C5349] hover:text-[#6B4616] shrink-0"
-                  title="เปิดไฟล์ใน Google Drive"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-            {isPlaceholderMasterDriveLink(masterDriveUrl) && (
-              <p className="mt-1.5 text-[11px] font-medium text-[#7A6F64] flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5 text-[#B56722] shrink-0" />
-                <span>
-                  ลิงก์จำลองอัตโนมัติ (วางลิงก์คลิปเต็ม Google Drive จริงเพิ่มเติมได้เมื่อตัดต่อเสร็จ)
-                </span>
-              </p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="md:col-span-2">
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            Google Drive (คลิปเต็ม)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="url"
+              value={masterDriveUrl}
+              onChange={(e) => onChangeMasterDriveUrl(e.target.value)}
+              placeholder="https://drive.google.com/file/d/..."
+              className={INPUT_CLASS}
+            />
+            {hasRealMasterDriveLink(masterDriveUrl) && (
+              <a
+                href={masterDriveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="เปิดไฟล์คลิปเต็มใน Google Drive"
+                title="เปิดไฟล์ใน Google Drive"
+                className={EXT_LINK_CLASS}
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
             )}
           </div>
+          {isPlaceholderMasterDriveLink(masterDriveUrl) && (
+            <p className="mt-1.5 text-[11px] font-medium text-amber-700 flex items-center gap-1">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>ลิงก์จำลองอัตโนมัติ (วางลิงก์ Drive จริงเพิ่มได้ภายหลัง)</span>
+            </p>
+          )}
+        </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              ลิงก์อ้างอิง YouTube (ถ้ามี)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={youtubeUrl}
-                onChange={(e) => onChangeYoutubeUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
-              />
-              {youtubeUrl && (
-                <a
-                  href={youtubeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 bg-white border border-[#E2D8C9] rounded-xl text-[#5C5349] hover:text-[#6B4616] shrink-0"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              ลิงก์อ้างอิง Facebook (ถ้ามี)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={facebookUrl}
-                onChange={(e) => onChangeFacebookUrl(e.target.value)}
-                placeholder="https://www.facebook.com/..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
-              />
-              {facebookUrl && (
-                <a
-                  href={facebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 bg-white border border-[#E2D8C9] rounded-xl text-[#5C5349] hover:text-[#6B4616] shrink-0"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              ลิงก์อ้างอิง TikTok (ถ้ามี)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={tiktokUrl}
-                onChange={(e) => onChangeTiktokUrl(e.target.value)}
-                placeholder="https://www.tiktok.com/@juijui.j/video/..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
-              />
-              {tiktokUrl && (
-                <a
-                  href={tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 bg-white border border-[#E2D8C9] rounded-xl text-[#5C5349] hover:text-[#6B4616] shrink-0"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              ลิงก์อ้างอิง Instagram (ถ้ามี)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={instagramUrl}
-                onChange={(e) => onChangeInstagramUrl(e.target.value)}
-                placeholder="https://www.instagram.com/reel/..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
-              />
-              {instagramUrl && (
-                <a
-                  href={instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 bg-white border border-[#E2D8C9] rounded-xl text-[#5C5349] hover:text-[#6B4616] shrink-0"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#5C5349] mb-1">
-              บันทึกหมายเหตุการคัดเลือกฟุตเทจของตอนนี้
-            </label>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            YouTube
+          </label>
+          <div className="flex items-center gap-2">
             <input
-              type="text"
-              value={performanceNote}
-              onChange={(e) => onChangePerformanceNote(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-white border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:border-[#C5AB84]"
+              type="url"
+              value={youtubeUrl}
+              onChange={(e) => onChangeYoutubeUrl(e.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className={INPUT_CLASS}
             />
+            {youtubeUrl && (
+              <a
+                href={youtubeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="เปิดลิงก์ YouTube"
+                title="เปิด YouTube"
+                className={EXT_LINK_CLASS}
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#3B6845] hover:bg-[#2C5234] rounded-xl transition-colors cursor-pointer shadow-2xs"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>อัปเดตข้อมูลไฟล์ตัวเต็ม & ลิงก์อ้างอิง</span>
-          </button>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            Facebook
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="url"
+              value={facebookUrl}
+              onChange={(e) => onChangeFacebookUrl(e.target.value)}
+              placeholder="https://www.facebook.com/..."
+              className={INPUT_CLASS}
+            />
+            {facebookUrl && (
+              <a
+                href={facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="เปิดลิงก์ Facebook"
+                title="เปิด Facebook"
+                className={EXT_LINK_CLASS}
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
+          </div>
         </div>
-      </form>
-    </section>
+
+        <div>
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            TikTok
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="url"
+              value={tiktokUrl}
+              onChange={(e) => onChangeTiktokUrl(e.target.value)}
+              placeholder="https://www.tiktok.com/..."
+              className={INPUT_CLASS}
+            />
+            {tiktokUrl && (
+              <a
+                href={tiktokUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="เปิดลิงก์ TikTok"
+                title="เปิด TikTok"
+                className={EXT_LINK_CLASS}
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            Instagram
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="url"
+              value={instagramUrl}
+              onChange={(e) => onChangeInstagramUrl(e.target.value)}
+              placeholder="https://www.instagram.com/reel/..."
+              className={INPUT_CLASS}
+            />
+            {instagramUrl && (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="เปิดลิงก์ Instagram"
+                title="เปิด Instagram"
+                className={EXT_LINK_CLASS}
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            หมายเหตุ
+          </label>
+          <input
+            type="text"
+            value={performanceNote}
+            onChange={(e) => onChangePerformanceNote(e.target.value)}
+            placeholder="บันทึกเพิ่มเติมสำหรับตอนนี้..."
+            className="w-full px-3 py-2 text-xs bg-slate-50/70 focus:bg-white border border-indigo-100/90 rounded-xl focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/40 text-slate-800 placeholder:text-slate-400"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end pt-1">
+        <button
+          type="submit"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 rounded-xl transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+        >
+          <Check className="w-3.5 h-3.5" />
+          <span>บันทึกลิงก์</span>
+        </button>
+      </div>
+    </form>
   );
 };

@@ -40,12 +40,12 @@ export const SupabasePaginationBar: React.FC<SupabasePaginationBarProps> = ({
   const endIdx = Math.min(currentPage * pageSize, totalFilteredCount);
 
   return (
-    <div className="bg-white border-t border-[#E8DFD3] shrink-0">
-      {/* Cross-page bulk selection banner when user checks the current page header */}
+    <div className="bg-white border-t border-indigo-100/80 shrink-0">
+      {/* Cross-page bulk selection banner */}
       {totalPages > 1 && isAllCurrentPageSelected && !isAllFilteredSelected && (
-        <div className="px-4 py-1.5 bg-[#EEF5EE] border-b border-[#BAD8BF] flex flex-wrap items-center justify-center gap-2 text-xs text-[#1C4824]">
+        <div className="px-4 py-1.5 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-center gap-2 text-xs text-indigo-800">
           <span>
-            เลือกทั้งหน้าปัจจุบันแล้ว{' '}
+            เลือกหน้านี้แล้ว{' '}
             <strong className="font-mono tabular-nums">
               {currentPageItemCount}
             </strong>{' '}
@@ -54,90 +54,95 @@ export const SupabasePaginationBar: React.FC<SupabasePaginationBarProps> = ({
           <button
             type="button"
             onClick={onSelectAllFiltered}
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-bold bg-[#3B6845] text-white hover:bg-[#2D5236] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer"
           >
             <CheckCircle2 className="w-3 h-3" />
             <span>
-              เลือกทั้งหมดทุกหน้า ({totalFilteredCount.toLocaleString()} รายการ)
+              เลือกทั้งหมดทุกหน้า (
+              <span className="font-mono tabular-nums">
+                {totalFilteredCount.toLocaleString()}
+              </span>
+              )
             </span>
           </button>
         </div>
       )}
 
-      {/* Main Pagination Control Row */}
-      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6E5F52]">
-        {/* Left: Range Summary & Page Size Selector */}
+      {/* Main Pagination Row */}
+      <div className="px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
         <div className="flex flex-wrap items-center gap-3">
           <span>
             แสดง{' '}
-            <strong className="font-mono tabular-nums text-[#2D241E]">
+            <strong className="font-mono tabular-nums text-slate-800">
               {startIdx.toLocaleString()}–{endIdx.toLocaleString()}
             </strong>{' '}
             จาก{' '}
-            <strong className="font-mono tabular-nums text-[#2D241E]">
+            <strong className="font-mono tabular-nums text-slate-800">
               {totalFilteredCount.toLocaleString()}
-            </strong>{' '}
-            รายการ
+            </strong>
           </span>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-400">แถวต่อหน้า:</span>
+            <span className="text-[11px] text-slate-400">แถวต่อหน้า</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="px-2 py-1 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] text-xs font-mono tabular-nums font-semibold text-[#3D332A] focus:outline-none focus:ring-1 focus:ring-[#8FA892] cursor-pointer"
+              className="px-2 py-1 rounded-lg border border-indigo-100 bg-slate-50/70 text-xs font-mono tabular-nums font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-200/70 cursor-pointer"
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <option key={size} value={size}>
-                  {size} รายการ
+                  {size}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Right: Page Navigation Buttons */}
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onPageChange(1)}
             disabled={currentPage <= 1}
-            className="p-1.5 rounded-lg border border-[#E3D8CB] bg-white hover:bg-[#FAF7F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg border border-indigo-100 bg-white hover:bg-indigo-50/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="หน้าแรก"
+            aria-label="หน้าแรก"
           >
-            <ChevronsLeft className="w-3.5 h-3.5 text-[#524538]" />
+            <ChevronsLeft className="w-3.5 h-3.5 text-slate-600" />
           </button>
           <button
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
-            className="p-1.5 rounded-lg border border-[#E3D8CB] bg-white hover:bg-[#FAF7F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg border border-indigo-100 bg-white hover:bg-indigo-50/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="หน้าก่อนหน้า"
+            aria-label="หน้าก่อนหน้า"
           >
-            <ChevronLeft className="w-3.5 h-3.5 text-[#524538]" />
+            <ChevronLeft className="w-3.5 h-3.5 text-slate-600" />
           </button>
 
-          <span className="px-3 py-1 font-mono tabular-nums text-xs font-bold text-[#2D241E]">
-            หน้า {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
+          <span className="px-3 py-1 font-mono tabular-nums text-xs font-semibold text-slate-700">
+            {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
           </span>
 
           <button
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
-            className="p-1.5 rounded-lg border border-[#E3D8CB] bg-white hover:bg-[#FAF7F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg border border-indigo-100 bg-white hover:bg-indigo-50/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="หน้าถัดไป"
+            aria-label="หน้าถัดไป"
           >
-            <ChevronRight className="w-3.5 h-3.5 text-[#524538]" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
           </button>
           <button
             type="button"
             onClick={() => onPageChange(totalPages)}
             disabled={currentPage >= totalPages}
-            className="p-1.5 rounded-lg border border-[#E3D8CB] bg-white hover:bg-[#FAF7F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg border border-indigo-100 bg-white hover:bg-indigo-50/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             title="หน้าสุดท้าย"
+            aria-label="หน้าสุดท้าย"
           >
-            <ChevronsRight className="w-3.5 h-3.5 text-[#524538]" />
+            <ChevronsRight className="w-3.5 h-3.5 text-slate-600" />
           </button>
         </div>
       </div>

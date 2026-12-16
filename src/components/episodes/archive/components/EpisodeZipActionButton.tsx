@@ -70,13 +70,13 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
         onClick={handleClick}
         disabled={isAnotherRunning}
         aria-label={`ดาวน์โหลดแพ็กเกจ ZIP ของ ${episode.id}`}
-        title="ดาวน์โหลดไฟล์ ZIP รวมวิดีโอ 5 ฟุตจาก Google Drive + สคริปต์ตัดต่อ + สคริปต์เจนเสียง + ปกคลิป"
+        title="ดาวน์โหลด ZIP (5 คลิป Drive + สคริปต์ + ปกคลิป)"
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
           isThisRunning
-            ? 'bg-[#224A2D] text-white border-[#224A2D]'
+            ? 'bg-indigo-600 text-white border-indigo-600'
             : isThisDone
-            ? 'bg-[#EEF5EE] text-[#1C4824] border-[#BAD8BF]'
-            : 'bg-[#3B6845] hover:bg-[#2C5234] text-white border-[#3B6845]'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white border-indigo-500/80'
         }`}
       >
         {isThisRunning ? (
@@ -89,12 +89,12 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
         ) : isThisDone ? (
           <>
             <Check className="w-3.5 h-3.5 shrink-0" />
-            <span>โหลด ZIP แล้ว</span>
+            <span>โหลดแล้ว</span>
           </>
         ) : (
           <>
             <FolderArchive className="w-3.5 h-3.5 shrink-0" />
-            <span>โหลดชุดงาน (.zip)</span>
+            <span>โหลด ZIP</span>
           </>
         )}
       </button>
