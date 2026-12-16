@@ -150,11 +150,13 @@ export function useCMSCategoryActions({
   };
 
   const updateSettings = (updates: Partial<SystemSettings>) => {
-    const nextSettings = { ...settings, ...updates };
-    setSettings(nextSettings);
-    cmsRepository.saveSettings(nextSettings);
+    setSettings((prev) => {
+      const nextSettings = { ...prev, ...updates };
+      cmsRepository.saveSettings(nextSettings);
+      return nextSettings;
+    });
     firestoreService
-      .saveSettings(nextSettings)
+      .saveSettings(updates)
       .catch((err) => console.warn('Firestore updateSettings error:', err));
   };
 

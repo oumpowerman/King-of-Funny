@@ -24,6 +24,10 @@ const driveFolderIdCache = new Map<string, string>();
 // In-flight promise lock so parallel/rapid requests for the same folder never create duplicates
 const inFlightDriveFolderLocks = new Map<string, Promise<string>>();
 
+export function clearDriveFolderIdCache(): void {
+  driveFolderIdCache.clear();
+}
+
 function getTodayBangkokIsoDate(): string {
   const now = new Date();
   return new Intl.DateTimeFormat('en-CA', {

@@ -11,7 +11,11 @@ import {
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
-import { deriveSeriesTitleFromEpisodeTitle } from '../../utils/episodeValidator';
+import {
+  deriveSeriesTitleFromEpisodeTitle,
+  hasRealMasterDriveLink,
+} from '../../utils/episodeValidator';
+import { extractGoogleDriveFileId } from '../../services/driveScannerService';
 import {
   extractDefaultRankFields,
   resolveSlotScriptValues,
@@ -150,8 +154,33 @@ export const EpisodeDetailModal: React.FC = () => {
 
   const handleSaveMasterLinks = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedDriveUrl = masterDriveUrl.trim();
+    const prevDriveUrl = (episode.masterVideoInfo?.masterDriveUrl || '').trim();
+    const didDriveUrlChange = trimmedDriveUrl !== prevDriveUrl;
+
+    let masterMediaPatch: Partial<typeof episode.masterVideoInfo> = {};
+    if (didDriveUrlChange) {
+      if (!trimmedDriveUrl || !hasRealMasterDriveLink(trimmedDriveUrl)) {
+        masterMediaPatch = {
+          masterDriveFileId: '',
+          masterVideoFileName: '',
+          masterSizeBytes: 0,
+          masterUpdatedAt: '',
+        };
+      } else {
+        const extractedId = extractGoogleDriveFileId(trimmedDriveUrl) || '';
+        masterMediaPatch = {
+          masterDriveFileId: extractedId,
+          masterVideoFileName: '',
+          masterSizeBytes: 0,
+          masterUpdatedAt: new Date().toISOString(),
+        };
+      }
+    }
+
     updateEpisodeMasterInfo(episode.id, {
-      masterDriveUrl: masterDriveUrl.trim(),
+      masterDriveUrl: trimmedDriveUrl,
+      ...masterMediaPatch,
       youtubeUrl: youtubeUrl.trim(),
       facebookUrl: facebookUrl.trim(),
       tiktokUrl: tiktokUrl.trim(),
@@ -329,7 +358,8 @@ export const EpisodeDetailModal: React.FC = () => {
   const attachedAssetsCount =
     (coverPreviewInfo.hasCover ? 1 : 0) +
     (mediaAssetsInfo.voiceover.hasAsset ? 1 : 0) +
-    (mediaAssetsInfo.intro.hasAsset ? 1 : 0);
+    (mediaAssetsInfo.intro.hasAsset ? 1 : 0) +
+    (mediaAssetsInfo.masterVideo.hasAsset ? 1 : 0);
 
   const detailTabs: Array<{
     id: EpisodeDetailTab;
@@ -352,7 +382,7 @@ export const EpisodeDetailModal: React.FC = () => {
     {
       id: 'COVER_LINKS',
       label: 'ปกและไฟล์',
-      countLabel: `${attachedAssetsCount}/3`,
+      countLabel: `${attachedAssetsCount}/4`,
       icon: <ImagePlus className="w-3.5 h-3.5 shrink-0" />,
     },
   ];

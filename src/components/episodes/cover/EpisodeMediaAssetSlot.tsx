@@ -5,7 +5,9 @@ import {
   Check,
   Clapperboard,
   CloudUpload,
+  Copy,
   ExternalLink,
+  Film,
   Link2,
   Loader2,
   Mic,
@@ -14,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Episode, MasterVideoInfo } from '../../../types/episode.types';
+import { Episode } from '../../../types/episode.types';
 import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
 import { CoverChannelOption } from '../../../services/episodeCoverDriveService';
@@ -23,11 +25,21 @@ import {
   EpisodeMediaAssetKind,
   EpisodeMediaUploadError,
   EpisodeMediaUploadProgress,
+  MAX_INLINE_BLOB_PREVIEW_BYTES,
   fetchAuthenticatedDriveMediaBlobUrl,
+  fetchDriveMediaFileMetadata,
   formatMediaBytes,
   parseManualMediaLink,
   uploadEpisodeMediaToDrive,
 } from '../../../services/episodeMediaDriveService';
+import { copyTextToClipboard } from '../../../utils/episodeShareUrl';
+import { isPlaceholderMasterDriveLink } from '../../../utils/episodeValidator';
+import {
+  MEDIA_ASSET_SLOT_CONFIG,
+  buildMediaAssetPatch,
+  getFallbackMediaFileName,
+} from './episodeMediaAssetSlotConfig';
+import { EpisodeMediaInlinePreview } from './EpisodeMediaInlinePreview';
 
 interface EpisodeMediaAssetSlotProps {
   episode: Episode;
@@ -60,6 +72,7 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [needsDriveConnect, setNeedsDriveConnect] = useState(false);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const [isManualLinkOpen, setIsManualLinkOpen] = useState(false);
   const [manualLinkInput, setManualLinkInput] = useState('');
@@ -68,16 +81,10 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+  const [driveEmbedUrl, setDriveEmbedUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const isVoiceover = kind === 'VOICEOVER';
-  const title = isVoiceover ? 'ไฟล์เสียงพากย์จริง' : 'Intro เปิดคลิป (MP4)';
-  const acceptAttr = isVoiceover
-    ? 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac'
-    : 'video/*,.mp4,.mov,.webm,.mkv,.m4v';
-  const formatHint = isVoiceover
-    ? 'MP3 · WAV · M4A · สูงสุด 100 MB'
-    : 'MP4 · MOV · WebM · สูงสุด 500 MB';
+  const cfg = MEDIA_ASSET_SLOT_CONFIG[kind];
 
   useEffect(() => {
     setErrorMessage(null);
@@ -87,7 +94,9 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
     setManualLinkInput('');
     setIsPreviewOpen(false);
     setPreviewSrc(null);
+    setDriveEmbedUrl(null);
     setPreviewError(null);
+    setCopiedLink(false);
   }, [episode.id, asset.url, asset.driveFileId]);
 
   useEffect(() => {
@@ -104,24 +113,12 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
       sizeBytes?: number;
       updatedAt: string;
     }) => {
-      const patch: Partial<MasterVideoInfo> = isVoiceover
-        ? {
-            voiceoverUrl: payload.url,
-            voiceoverDriveFileId: payload.driveFileId,
-            voiceoverFileName: payload.fileName,
-            voiceoverSizeBytes: payload.sizeBytes ?? 0,
-            voiceoverUpdatedAt: payload.updatedAt,
-          }
-        : {
-            introVideoUrl: payload.url,
-            introDriveFileId: payload.driveFileId,
-            introFileName: payload.fileName,
-            introSizeBytes: payload.sizeBytes ?? 0,
-            introUpdatedAt: payload.updatedAt,
-          };
-      updateEpisodeMasterInfo(episode.id, patch);
+      updateEpisodeMasterInfo(
+        episode.id,
+        buildMediaAssetPatch(kind, payload)
+      );
     },
-    [episode.id, isVoiceover, updateEpisodeMasterInfo]
+    [episode.id, kind, updateEpisodeMasterInfo]
   );
 
   const handleUploadFile = useCallback(
@@ -234,30 +231,62 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
     }
   };
 
-  const handleSaveManualLink = (e: React.FormEvent) => {
+  const handleSaveManualLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseManualMediaLink(manualLinkInput);
-    if (!parsed) {
-      setErrorMessage('กรุณาวางลิงก์ Google Drive หรือ URL ที่ขึ้นต้นด้วย https://');
+    if (
+      kind === 'MASTER_VIDEO' &&
+      isPlaceholderMasterDriveLink(manualLinkInput)
+    ) {
+      setErrorMessage('ไม่สามารถใช้ลิงก์จำลองอัตโนมัติได้ กรุณาวางลิงก์ Google Drive จริง');
       return;
     }
 
-    const fallbackName = isVoiceover
-      ? `${episode.id}_VOICEOVER.mp3`
-      : `${episode.id}_INTRO.mp4`;
+    const parsed = parseManualMediaLink(manualLinkInput);
+    if (!parsed) {
+      setErrorMessage(
+        'กรุณาวางลิงก์ Google Drive หรือ URL ที่ขึ้นต้นด้วย https://'
+      );
+      return;
+    }
+
+    const updatedAt = new Date().toISOString();
+    const isSameDriveFile =
+      Boolean(parsed.driveFileId) && parsed.driveFileId === asset.driveFileId;
+    const initialFileName = isSameDriveFile
+      ? asset.fileName || getFallbackMediaFileName(episode, kind)
+      : getFallbackMediaFileName(episode, kind);
+    const initialSizeBytes = isSameDriveFile ? asset.sizeBytes || 0 : 0;
 
     persistAssetPatch({
       url: parsed.url,
       driveFileId: parsed.driveFileId || '',
-      fileName: asset.fileName || fallbackName,
-      sizeBytes: asset.sizeBytes || 0,
-      updatedAt: new Date().toISOString(),
+      fileName: initialFileName,
+      sizeBytes: initialSizeBytes,
+      updatedAt,
     });
+
     setManualLinkInput('');
     setIsManualLinkOpen(false);
     setErrorMessage(null);
     setSuccessNotice('บันทึกลิงก์ไฟล์แล้ว');
     window.setTimeout(() => setSuccessNotice(null), 2500);
+
+    // Enrich real filename and size from Drive API in background when connected
+    if (parsed.driveFileId && driveAccessToken) {
+      const meta = await fetchDriveMediaFileMetadata(
+        parsed.driveFileId,
+        driveAccessToken
+      );
+      if (meta && (meta.name || meta.sizeBytes)) {
+        persistAssetPatch({
+          url: parsed.url,
+          driveFileId: parsed.driveFileId,
+          fileName: meta.name || initialFileName,
+          sizeBytes: meta.sizeBytes ?? initialSizeBytes,
+          updatedAt,
+        });
+      }
+    }
   };
 
   const handleRemoveAsset = () => {
@@ -270,9 +299,19 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
     });
     setIsPreviewOpen(false);
     setPreviewSrc(null);
+    setDriveEmbedUrl(null);
     setPreviewError(null);
     setErrorMessage(null);
     setSuccessNotice(null);
+  };
+
+  const handleCopyAssetLink = async () => {
+    const link = asset.externalUrl || asset.url;
+    if (!link) return;
+    const ok = await copyTextToClipboard(link);
+    if (!ok) return;
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 1800);
   };
 
   const handleTogglePreview = async () => {
@@ -283,38 +322,88 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
 
     setIsPreviewOpen(true);
     setPreviewError(null);
-    if (previewSrc) return;
+    if (previewSrc || driveEmbedUrl) return;
 
     if (asset.driveFileId) {
+      // Avoid buffering giant master videos into browser RAM; stream via Google Drive preview iframe
+      if (
+        asset.sizeBytes &&
+        asset.sizeBytes > MAX_INLINE_BLOB_PREVIEW_BYTES
+      ) {
+        setDriveEmbedUrl(
+          `https://drive.google.com/file/d/${asset.driveFileId}/preview`
+        );
+        return;
+      }
+
       setIsLoadingPreview(true);
       try {
         let token = driveAccessToken;
         if (!token) {
           token = await signInWithGoogle();
         }
+
+        // For large-candidate Master clips without cached size yet, inspect size before downloading blob
+        if (kind === 'MASTER_VIDEO' && !asset.sizeBytes) {
+          const meta = await fetchDriveMediaFileMetadata(
+            asset.driveFileId,
+            token
+          );
+          if (meta?.sizeBytes && meta.sizeBytes > MAX_INLINE_BLOB_PREVIEW_BYTES) {
+            setDriveEmbedUrl(
+              `https://drive.google.com/file/d/${asset.driveFileId}/preview`
+            );
+            return;
+          }
+          if (!meta?.sizeBytes) {
+            setDriveEmbedUrl(
+              `https://drive.google.com/file/d/${asset.driveFileId}/preview`
+            );
+            return;
+          }
+        }
+
         const blobUrl = await fetchAuthenticatedDriveMediaBlobUrl(
           asset.driveFileId,
           token
         );
         if (!blobUrl) {
-          setPreviewError(
-            'โหลดพรีวิวจาก Drive ไม่สำเร็จ สามารถกดเปิดใน Drive แทนได้'
-          );
+          if (kind === 'MASTER_VIDEO') {
+            setDriveEmbedUrl(
+              `https://drive.google.com/file/d/${asset.driveFileId}/preview`
+            );
+          } else {
+            setPreviewError(
+              'โหลดพรีวิวจาก Drive ไม่สำเร็จ สามารถกดเปิดใน Drive แทนได้'
+            );
+          }
         } else {
           setPreviewSrc(blobUrl);
         }
       } catch (err) {
-        setPreviewError(
-          err instanceof Error
-            ? err.message
-            : 'กรุณาเชื่อมต่อ Google Drive เพื่อเล่นพรีวิวไฟล์นี้'
-        );
+        if (kind === 'MASTER_VIDEO') {
+          setDriveEmbedUrl(
+            `https://drive.google.com/file/d/${asset.driveFileId}/preview`
+          );
+        } else {
+          setPreviewError(
+            err instanceof Error
+              ? err.message
+              : 'กรุณาเชื่อมต่อ Google Drive เพื่อเล่นพรีวิวไฟล์นี้'
+          );
+        }
       } finally {
         setIsLoadingPreview(false);
       }
     } else if (asset.url) {
       setPreviewSrc(asset.url);
     }
+  };
+
+  const renderSlotIcon = () => {
+    if (kind === 'VOICEOVER') return <Mic className="w-3.5 h-3.5" />;
+    if (kind === 'INTRO') return <Clapperboard className="w-3.5 h-3.5" />;
+    return <Film className="w-3.5 h-3.5" />;
   };
 
   const uploadFraction = uploadProgress
@@ -327,24 +416,16 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-              isVoiceover
-                ? 'bg-sky-50 text-sky-600'
-                : 'bg-pink-50 text-pink-600'
-            }`}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${cfg.iconBgClass}`}
           >
-            {isVoiceover ? (
-              <Mic className="w-3.5 h-3.5" />
-            ) : (
-              <Clapperboard className="w-3.5 h-3.5" />
-            )}
+            {renderSlotIcon()}
           </div>
           <div className="min-w-0">
             <h5 className="text-xs font-bold text-slate-900 truncate">
-              {title}
+              {cfg.title}
             </h5>
             <div className="text-[10.5px] text-slate-400 font-mono tabular-nums truncate">
-              {formatHint}
+              {cfg.formatHint}
             </div>
           </div>
         </div>
@@ -352,13 +433,11 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
         <button
           type="button"
           onClick={() => setIsManualLinkOpen((prev) => !prev)}
-          aria-label={`วางลิงก์ ${title}`}
+          aria-label={`วางลิงก์ ${cfg.title}`}
           title="วางลิงก์ Google Drive เอง"
           className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
             isManualLinkOpen
-              ? isVoiceover
-                ? 'bg-sky-50 text-sky-700 border-sky-200'
-                : 'bg-pink-50 text-pink-700 border-pink-200'
+              ? cfg.manualActiveClass
               : 'bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 border-slate-200/80'
           }`}
         >
@@ -371,7 +450,7 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
         {isManualLinkOpen && (
           <motion.form
             key="manual-media-link"
-            onSubmit={handleSaveManualLink}
+            onSubmit={(e) => void handleSaveManualLink(e)}
             initial={
               prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
             }
@@ -404,24 +483,18 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept={acceptAttr}
+        accept={cfg.acceptAttr}
         onChange={handleFileInputChange}
         className="hidden"
       />
 
       {/* Uploading / Populated / Empty Dropzone */}
       {isUploading && uploadProgress ? (
-        <div
-          className={`rounded-xl p-2.5 space-y-2 ${
-            isVoiceover ? 'bg-sky-50/70' : 'bg-pink-50/70'
-          }`}
-        >
+        <div className={`rounded-xl p-2.5 space-y-2 ${cfg.progressBgClass}`}>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 min-w-0 truncate">
               <Loader2
-                className={`w-3.5 h-3.5 animate-spin shrink-0 ${
-                  isVoiceover ? 'text-sky-600' : 'text-pink-600'
-                }`}
+                className={`w-3.5 h-3.5 animate-spin shrink-0 ${cfg.spinnerClass}`}
               />
               <span className="truncate">
                 กำลังอัปโหลดเข้า {activeChannel.channelName}...
@@ -447,11 +520,7 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
                   ? { duration: 0 }
                   : { duration: 0.2, ease: 'easeOut' }
               }
-              className={`w-full h-full origin-left rounded-full ${
-                isVoiceover
-                  ? 'bg-gradient-to-r from-sky-500 to-indigo-500'
-                  : 'bg-gradient-to-r from-pink-500 to-indigo-500'
-              }`}
+              className={`w-full h-full origin-left rounded-full ${cfg.progressFillClass}`}
             />
           </div>
 
@@ -467,7 +536,7 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
         </div>
       ) : asset.hasAsset ? (
         <div className="space-y-2 min-w-0">
-          {/* Populated Soft-Tinted Strip (No nested border card) */}
+          {/* Populated Soft-Tinted Strip */}
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -483,17 +552,14 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
             className={`rounded-xl px-3 py-2 transition-colors min-w-0 ${
               isDragging
                 ? 'bg-indigo-50/85 ring-1 ring-inset ring-indigo-400'
-                : isVoiceover
-                ? 'bg-sky-50/50'
-                : 'bg-pink-50/50'
+                : cfg.populatedBgClass
             }`}
           >
             <div
               className="font-mono text-[11.5px] font-semibold text-slate-800 truncate"
               title={asset.fileName || asset.url || undefined}
             >
-              {asset.fileName ||
-                (isVoiceover ? 'ไฟล์เสียงพากย์ประจำตอน' : 'ไฟล์ Intro ประจำตอน')}
+              {asset.fileName || cfg.fallbackDisplayName}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
@@ -516,56 +582,21 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
                 </span>
               )}
               <span className="text-emerald-600 font-sans font-semibold">
-                รวมใน ZIP แล้ว
+                {cfg.readyBadgeLabel}
               </span>
             </div>
           </div>
 
-          {/* On-Demand Inline Audio / Video Preview */}
-          <AnimatePresence initial={false}>
-            {isPreviewOpen && (
-              <motion.div
-                key="media-inline-preview"
-                initial={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
-                }
-                transition={{ duration: 0.14 }}
-                className="rounded-xl bg-slate-50/90 p-2"
-              >
-                {isLoadingPreview ? (
-                  <div className="py-2.5 flex items-center justify-center gap-2 text-xs text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
-                    <span>กำลังโหลดไฟล์จาก Google Drive...</span>
-                  </div>
-                ) : previewError ? (
-                  <div className="py-1.5 px-1 text-[11px] text-rose-600 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{previewError}</span>
-                  </div>
-                ) : previewSrc ? (
-                  isVoiceover ? (
-                    <audio
-                      src={previewSrc}
-                      controls
-                      preload="metadata"
-                      className="w-full h-9"
-                    />
-                  ) : (
-                    <video
-                      src={previewSrc}
-                      controls
-                      preload="metadata"
-                      className="w-full max-h-44 rounded-lg bg-slate-950"
-                    />
-                  )
-                ) : null}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <EpisodeMediaInlinePreview
+            isOpen={isPreviewOpen}
+            kind={kind}
+            isLoading={isLoadingPreview}
+            error={previewError}
+            previewSrc={previewSrc}
+            driveEmbedUrl={driveEmbedUrl}
+            externalUrl={asset.externalUrl}
+            title={cfg.title}
+          />
         </div>
       ) : (
         /* Compact Horizontal Empty Dropzone */
@@ -590,24 +621,16 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
               fileInputRef.current?.click();
             }
           }}
-          aria-label={`ลากวางหรือเลือก ${title}`}
-          className={`flex-1 min-h-[68px] rounded-xl border border-dashed px-3 py-3 transition-colors cursor-pointer flex items-center justify-center gap-2 text-center ${
-            isDragging
-              ? 'border-indigo-500 bg-indigo-50/80'
-              : isVoiceover
-              ? 'border-sky-200/90 bg-sky-50/30 hover:border-sky-400 hover:bg-sky-50/55'
-              : 'border-pink-200/90 bg-pink-50/30 hover:border-pink-400 hover:bg-pink-50/55'
+          aria-label={`ลากวางหรือเลือก ${cfg.title}`}
+          className={`flex-1 min-h-[64px] rounded-xl border border-dashed px-3 py-2.5 transition-colors cursor-pointer flex items-center justify-center gap-2 text-center ${
+            isDragging ? 'border-indigo-500 bg-indigo-50/80' : cfg.dropzoneClass
           }`}
         >
           <CloudUpload
-            className={`w-4 h-4 shrink-0 ${
-              isVoiceover ? 'text-sky-500' : 'text-pink-500'
-            }`}
+            className={`w-4 h-4 shrink-0 ${cfg.dropzoneIconClass}`}
           />
           <span className="text-xs font-semibold text-slate-700">
-            {isVoiceover
-              ? 'ลากไฟล์เสียงมาวาง หรือคลิกเลือก'
-              : 'ลากไฟล์ Intro MP4 มาวาง หรือคลิกเลือก'}
+            {cfg.emptyDropLabel}
           </span>
         </div>
       )}
@@ -647,19 +670,11 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               isPreviewOpen
                 ? 'bg-indigo-600 text-white border-indigo-600'
-                : isVoiceover
-                ? 'bg-sky-50 hover:bg-sky-100/80 text-sky-700 border-sky-200/80'
-                : 'bg-pink-50 hover:bg-pink-100/80 text-pink-700 border-pink-200/80'
+                : cfg.playBtnClass
             }`}
           >
             <Play className="w-3.5 h-3.5" />
-            <span>
-              {isPreviewOpen
-                ? 'ซ่อนตัวเล่น'
-                : isVoiceover
-                ? 'ฟังเสียง'
-                : 'ดูตัวอย่าง'}
-            </span>
+            <span>{isPreviewOpen ? 'ซ่อนตัวเล่น' : cfg.playButtonLabel}</span>
           </button>
 
           <button
@@ -672,23 +687,43 @@ export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
           </button>
 
           {asset.externalUrl && (
-            <a
-              href={asset.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`เปิด ${title} ใน Google Drive`}
-              title="เปิดใน Google Drive"
-              className="p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border border-indigo-100 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+            <>
+              <button
+                type="button"
+                onClick={() => void handleCopyAssetLink()}
+                aria-label={`คัดลอกลิงก์ ${cfg.title}`}
+                title={copiedLink ? 'คัดลอกลิงก์แล้ว' : `คัดลอกลิงก์ ${cfg.title}`}
+                className={`p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                  copiedLink
+                    ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                    : 'bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-indigo-100'
+                }`}
+              >
+                {copiedLink ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+              </button>
+
+              <a
+                href={asset.externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`เปิด ${cfg.title} ใน Google Drive`}
+                title="เปิดใน Google Drive"
+                className="p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border border-indigo-100 transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </>
           )}
 
           <button
             type="button"
             onClick={handleRemoveAsset}
-            aria-label={`ลบ ${title}`}
-            title={`ลบ ${title} ออกจากตอนนี้`}
+            aria-label={`ลบ ${cfg.title}`}
+            title={`ลบ ${cfg.title} ออกจากตอนนี้`}
             className="p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer ml-auto"
           >
             <Trash2 className="w-3.5 h-3.5" />

@@ -13,12 +13,16 @@ import {
   Film,
   Mic,
   Clapperboard,
+  Video,
 } from 'lucide-react';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
-import { getEpisodeMediaAssetsInfo } from '../../../../services/episodeMediaDriveService';
+import {
+  formatMediaBytes,
+  getEpisodeMediaAssetsInfo,
+} from '../../../../services/episodeMediaDriveService';
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
@@ -214,6 +218,22 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                                 className="inline-flex items-center text-pink-500 shrink-0"
                               >
                                 <Clapperboard className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                            {mediaAssets.masterVideo.hasAsset && (
+                              <span
+                                title={`มีคลิปหลังตัดเสร็จ: ${
+                                  mediaAssets.masterVideo.fileName || 'พร้อมเผยแพร่'
+                                }${
+                                  mediaAssets.masterVideo.sizeBytes
+                                    ? ` (${formatMediaBytes(mediaAssets.masterVideo.sizeBytes)})`
+                                    : ''
+                                }`}
+                                aria-label="มีคลิปตัดเสร็จแล้ว"
+                                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-600 shrink-0"
+                              >
+                                <Video className="w-3.5 h-3.5" />
+                                <span>ตัดเสร็จ</span>
                               </span>
                             )}
                           </div>

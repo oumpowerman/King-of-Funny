@@ -5,7 +5,9 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  Cloud,
   CloudUpload,
+  ExternalLink,
   FolderOpen,
   Link2,
   Loader2,
@@ -16,6 +18,10 @@ import {
   ShieldAlert,
   Square,
 } from 'lucide-react';
+import {
+  DriveFolderResolutionStatus,
+  buildCanonicalDriveFolderUrl,
+} from '../../../services/driveAutoUploadConfigCloudService';
 import {
   DriveAutoUploadConfig,
   ItemUploadPhase,
@@ -39,6 +45,8 @@ import { extractGoogleDriveFolderId } from '../../../services/driveScannerServic
 import { SavedDriveFolderPreset } from '../../../types/driveSync.types';
 import { ProviderHealthMonitorPanel } from './ProviderHealthMonitorPanel';
 import { BatchQueueProgressBar } from './BatchQueueProgressBar';
+import { SavedDriveFoldersPopover } from './SavedDriveFoldersPopover';
+import type { CloudDriveConfigSyncState } from './useCloudDriveAutoUploadConfig';
 
 export interface BatchHaltAlert {
   code: SocialExtractErrorCode;
@@ -67,6 +75,14 @@ interface DriveAutoUploadControlPanelProps {
   config: DriveAutoUploadConfig;
   onUpdateConfig: (next: DriveAutoUploadConfig) => void;
   savedFolders: SavedDriveFolderPreset[];
+  cloudSyncState: CloudDriveConfigSyncState;
+  cloudSyncError: string | null;
+  folderResolutionStatus: DriveFolderResolutionStatus;
+  folderResolutionMessage: string | null;
+  deletingFolderId: string | null;
+  onSelectSavedFolder: (preset: SavedDriveFolderPreset) => void;
+  onDeleteSavedFolder: (folderId: string) => void;
+  onRetryCloudSync: () => void;
   isDriveConnected: boolean;
   isSigningInDrive: boolean;
   onConnectGoogleDrive: () => Promise<void>;
@@ -84,6 +100,14 @@ export const DriveAutoUploadControlPanel: React.FC<
   config,
   onUpdateConfig,
   savedFolders,
+  cloudSyncState,
+  cloudSyncError,
+  folderResolutionStatus,
+  folderResolutionMessage,
+  deletingFolderId,
+  onSelectSavedFolder,
+  onDeleteSavedFolder,
+  onRetryCloudSync,
   isDriveConnected,
   isSigningInDrive,
   onConnectGoogleDrive,
@@ -168,9 +192,16 @@ export const DriveAutoUploadControlPanel: React.FC<
     (f) => f.folderId === resolvedRootFolderId
   );
   const displayFolderName =
-    matchedSavedFolder?.folderName ||
     config.rootParentFolderName ||
-    (resolvedRootFolderId ? 'โฟลเดอร์ปลายทาง' : 'ยังไม่เลือกโฟลเดอร์หลัก');
+    matchedSavedFolder?.folderName ||
+    (folderResolutionStatus === 'resolving'
+      ? 'กำลังดึงชื่อโฟลเดอร์...'
+      : resolvedRootFolderId
+      ? 'โฟลเดอร์ปลายทาง'
+      : 'ยังไม่เลือกโฟลเดอร์หลัก');
+  const canonicalDriveUrl = resolvedRootFolderId
+    ? buildCanonicalDriveFolderUrl(resolvedRootFolderId)
+    : '';
 
   const isAllSocialServerReady =
     serverStatus.proxyReady &&
@@ -408,61 +439,109 @@ export const DriveAutoUploadControlPanel: React.FC<
           >
             <div className="p-3 space-y-2.5">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                {/* Left: Root Folder Picker + URL */}
+                {/* Left: Root Folder Picker + URL + Supabase Sync */}
                 <div className="lg:col-span-6 space-y-1 min-w-0">
-                  <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700">
-                    <span className="inline-flex items-center gap-1 truncate">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 min-w-0">
+                    <span className="inline-flex items-center gap-1 truncate min-w-0">
                       <FolderOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                       <span className="truncate">โฟลเดอร์ Google Drive หลัก</span>
                     </span>
-                    {!resolvedRootFolderId && (
-                      <span className="text-[10px] text-rose-600 font-bold shrink-0">
-                        * ต้องเลือกก่อน
-                      </span>
-                    )}
-                  </label>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!resolvedRootFolderId ? (
+                        <span className="text-[10px] text-rose-600 font-bold">
+                          * ต้องเลือกก่อน
+                        </span>
+                      ) : folderResolutionStatus === 'resolving' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-indigo-600 font-semibold">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>ดึงชื่อโฟลเดอร์...</span>
+                        </span>
+                      ) : cloudSyncState === 'saving' ||
+                        cloudSyncState === 'loading' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-indigo-600 font-semibold">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>ซิงก์ Supabase...</span>
+                        </span>
+                      ) : cloudSyncState === 'error' ? (
+                        <button
+                          type="button"
+                          onClick={onRetryCloudSync}
+                          className="inline-flex items-center gap-1 text-[10px] text-rose-600 hover:text-rose-700 font-bold cursor-pointer"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>ซิงก์พลาด · ลองใหม่</span>
+                        </button>
+                      ) : folderResolutionStatus === 'needs_auth' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-700 font-semibold">
+                          <Cloud className="w-3 h-3 text-emerald-600" />
+                          <span>ซิงก์ทีมแล้ว · เชื่อม Drive เพื่ออ่านชื่อ</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-semibold">
+                          <Cloud className="w-3 h-3 text-emerald-600" />
+                          <span>ซิงก์ Supabase ตรงกันทั้งทีม</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <input
-                      type="text"
-                      value={config.rootParentFolderUrlOrId}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          'rootParentFolderUrlOrId',
-                          e.target.value
-                        )
-                      }
-                      placeholder="วางลิงก์โฟลเดอร์ Google Drive..."
-                      className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-indigo-100 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50"
-                    />
+                    <div className="relative flex-1 min-w-0 flex items-center">
+                      <input
+                        type="text"
+                        value={config.rootParentFolderUrlOrId}
+                        onChange={(e) =>
+                          handleFieldChange(
+                            'rootParentFolderUrlOrId',
+                            e.target.value
+                          )
+                        }
+                        placeholder="วางลิงก์โฟลเดอร์ Google Drive..."
+                        className={`w-full min-w-0 pl-2.5 ${
+                          canonicalDriveUrl ? 'pr-8' : 'pr-2.5'
+                        } py-1.5 text-xs font-mono bg-white border rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 ${
+                          folderResolutionStatus === 'invalid' ||
+                          folderResolutionStatus === 'error'
+                            ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-200/50'
+                            : 'border-indigo-100 focus:border-indigo-400 focus:ring-indigo-200/50'
+                        }`}
+                      />
+                      {canonicalDriveUrl && (
+                        <a
+                          href={canonicalDriveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="เปิดโฟลเดอร์หลักนี้ใน Google Drive"
+                          title={`เปิดดู "${displayFolderName}" บน Google Drive`}
+                          className="absolute right-1.5 p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-indigo-50/80 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
 
-                    {savedFolders.length > 0 && (
-                      <select
-                        value={resolvedRootFolderId || ''}
-                        onChange={(e) => {
-                          const picked = savedFolders.find(
-                            (f) => f.folderId === e.target.value
-                          );
-                          if (picked) {
-                            onUpdateConfig({
-                              ...config,
-                              rootParentFolderUrlOrId: picked.folderUrl,
-                              rootParentFolderName: picked.folderName,
-                            });
-                          }
-                        }}
-                        className="w-[148px] px-2 py-1.5 text-xs font-semibold bg-indigo-50/80 hover:bg-indigo-100/70 border border-indigo-200/80 rounded-xl text-indigo-950 cursor-pointer focus:outline-hidden shrink-0 truncate"
-                        title="เลือกโฟลเดอร์ที่บันทึกไว้"
-                      >
-                        <option value="">โฟลเดอร์ที่บันทึก...</option>
-                        {savedFolders.map((folder) => (
-                          <option key={folder.folderId} value={folder.folderId}>
-                            {folder.folderName}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <SavedDriveFoldersPopover
+                      savedFolders={savedFolders}
+                      activeFolderId={resolvedRootFolderId}
+                      deletingFolderId={deletingFolderId}
+                      onSelectFolder={onSelectSavedFolder}
+                      onDeleteFolder={onDeleteSavedFolder}
+                    />
                   </div>
+
+                  {(folderResolutionMessage || cloudSyncError) && (
+                    <div
+                      className={`text-[10px] font-medium truncate ${
+                        folderResolutionStatus === 'needs_auth' && !cloudSyncError
+                          ? 'text-amber-700'
+                          : 'text-rose-600'
+                      }`}
+                      title={cloudSyncError || folderResolutionMessage || undefined}
+                    >
+                      {cloudSyncError || folderResolutionMessage}
+                    </div>
+                  )}
                 </div>
 
                 {/* Right: Date Mode Segmented Toggle + Optional Prefix (Zero Overflow) */}

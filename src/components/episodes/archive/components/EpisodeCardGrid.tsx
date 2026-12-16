@@ -11,6 +11,7 @@ import {
   Loader2,
   Mic,
   Clapperboard,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useCMS } from '../../../../context/CMSContext';
@@ -24,7 +25,10 @@ import {
   resolveFallbackDriveRootFolder,
   uploadEpisodeCoverToDrive,
 } from '../../../../services/episodeCoverDriveService';
-import { getEpisodeMediaAssetsInfo } from '../../../../services/episodeMediaDriveService';
+import {
+  formatMediaBytes,
+  getEpisodeMediaAssetsInfo,
+} from '../../../../services/episodeMediaDriveService';
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
@@ -372,6 +376,22 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                       >
                         <Clapperboard className="w-3.5 h-3.5 text-pink-500 shrink-0" />
                         <span>Intro</span>
+                      </span>
+                    )}
+                    {mediaAssets.masterVideo.hasAsset && (
+                      <span
+                        title={`มีคลิปหลังตัดเสร็จ: ${
+                          mediaAssets.masterVideo.fileName || 'พร้อมเผยแพร่'
+                        }${
+                          mediaAssets.masterVideo.sizeBytes
+                            ? ` (${formatMediaBytes(mediaAssets.masterVideo.sizeBytes)})`
+                            : ''
+                        }`}
+                        aria-label="มีคลิปตัดเสร็จแล้ว"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 ml-0.5"
+                      >
+                        <Video className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>ตัดเสร็จ</span>
                       </span>
                     )}
                   </div>

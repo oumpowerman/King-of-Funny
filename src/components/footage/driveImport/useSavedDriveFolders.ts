@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { firestoreService } from '../../../firebase/firestoreService';
+import {
+  buildCanonicalDriveFolderUrl,
+  purgeLegacyDriveConfigLocalStorage,
+} from '../../../services/driveAutoUploadConfigCloudService';
 import { extractGoogleDriveFolderId } from '../../../services/driveScannerService';
 import {
   DriveSyncMode,
@@ -8,32 +12,19 @@ import {
 } from '../../../types/driveSync.types';
 import { SystemSettings } from '../../../types/tag.types';
 
-const LAST_FOLDER_URL_STORAGE_KEY = 'rrl_drive_last_folder_url_v1';
-const SAVED_FOLDERS_STORAGE_KEY = 'rrl_drive_saved_folders_v1';
-
-function loadLocalSavedFolders(): SavedDriveFolderPreset[] {
-  try {
-    const raw = localStorage.getItem(SAVED_FOLDERS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalSavedFolders(folders: SavedDriveFolderPreset[]): void {
-  try {
-    localStorage.setItem(SAVED_FOLDERS_STORAGE_KEY, JSON.stringify(folders));
-  } catch {
-    // ignore storage errors
-  }
-}
-
 interface UseSavedDriveFoldersParams {
   isModalOpen: boolean;
   settings: SystemSettings;
   updateSettings: (updates: Partial<SystemSettings>) => void;
+}
+
+const PLACEHOLDER_SEED_FOLDER_ID = 'riang-rueang-lan-vault';
+
+function isUsableDriveUrl(url?: string): boolean {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return false;
+  const id = extractGoogleDriveFolderId(trimmed);
+  return Boolean(id && id !== PLACEHOLDER_SEED_FOLDER_ID);
 }
 
 export function useSavedDriveFolders({
@@ -41,24 +32,22 @@ export function useSavedDriveFolders({
   settings,
   updateSettings,
 }: UseSavedDriveFoldersParams) {
+  useEffect(() => {
+    purgeLegacyDriveConfigLocalStorage();
+  }, []);
+
   const [folderUrl, setFolderUrlState] = useState<string>(() => {
-    const localUrl = localStorage.getItem(LAST_FOLDER_URL_STORAGE_KEY) || '';
-    return settings.driveRootFolderUrl || localUrl || '';
+    if (isUsableDriveUrl(settings.driveRootFolderUrl)) {
+      return settings.driveRootFolderUrl.trim();
+    }
+    return settings.savedDriveFolders?.[0]?.folderUrl || '';
   });
 
-  const [savedFolders, setSavedFolders] = useState<SavedDriveFolderPreset[]>(() => {
-    const localList = loadLocalSavedFolders();
-    const cloudList = settings.savedDriveFolders || [];
-    const map = new Map<string, SavedDriveFolderPreset>();
-    [...localList, ...cloudList].forEach((item) => {
-      if (item && item.folderId) {
-        map.set(item.folderId, item);
-      }
-    });
-    return Array.from(map.values()).sort((a, b) =>
-      (b.lastUsedAt || '').localeCompare(a.lastUsedAt || '')
-    );
-  });
+  const [savedFolders, setSavedFolders] = useState<SavedDriveFolderPreset[]>(() =>
+    [...(settings.savedDriveFolders || [])]
+      .filter((item) => Boolean(item && item.folderId))
+      .sort((a, b) => (b.lastUsedAt || '').localeCompare(a.lastUsedAt || ''))
+  );
 
   const [syncMode, setSyncMode] = useState<DriveSyncMode>('DELTA');
   const [folderSyncRecord, setFolderSyncRecord] = useState<DriveSyncRecord | null>(null);
@@ -69,31 +58,23 @@ export function useSavedDriveFolders({
     savedFoldersRef.current = savedFolders;
   }, [savedFolders]);
 
+  // Hydrate strictly from Cloud SystemSettings (Supabase/Firestore authoritative source)
   useEffect(() => {
-    const cloudUrl = settings.driveRootFolderUrl?.trim() || '';
-    const localUrl = localStorage.getItem(LAST_FOLDER_URL_STORAGE_KEY)?.trim() || '';
+    const cloudUrl = isUsableDriveUrl(settings.driveRootFolderUrl)
+      ? settings.driveRootFolderUrl.trim()
+      : '';
 
     setFolderUrlState((prev) => {
       if (prev.trim()) return prev;
-      return cloudUrl || localUrl || '';
+      return cloudUrl || settings.savedDriveFolders?.[0]?.folderUrl || '';
     });
 
-    if (Array.isArray(settings.savedDriveFolders) && settings.savedDriveFolders.length > 0) {
-      setSavedFolders((prev) => {
-        const map = new Map<string, SavedDriveFolderPreset>();
-        prev.forEach((p) => map.set(p.folderId, p));
-        settings.savedDriveFolders?.forEach((c) => {
-          if (c && c.folderId) {
-            const existing = map.get(c.folderId);
-            map.set(c.folderId, existing ? { ...existing, ...c } : c);
-          }
-        });
-        const merged = Array.from(map.values()).sort((a, b) =>
-          (b.lastUsedAt || '').localeCompare(a.lastUsedAt || '')
-        );
-        saveLocalSavedFolders(merged);
-        return merged;
-      });
+    if (Array.isArray(settings.savedDriveFolders)) {
+      const sortedCloud = [...settings.savedDriveFolders]
+        .filter((c) => Boolean(c && c.folderId && c.folderId !== PLACEHOLDER_SEED_FOLDER_ID))
+        .sort((a, b) => (b.lastUsedAt || '').localeCompare(a.lastUsedAt || ''));
+      savedFoldersRef.current = sortedCloud;
+      setSavedFolders(sortedCloud);
     }
   }, [settings.driveRootFolderUrl, settings.savedDriveFolders, isModalOpen]);
 
@@ -108,55 +89,31 @@ export function useSavedDriveFolders({
       .then((records) => {
         if (!isMounted || records.length === 0) return;
 
-        const map = new Map<string, SavedDriveFolderPreset>();
-        savedFoldersRef.current.forEach((p) => map.set(p.folderId, p));
-
+        // Enrich cloud-saved presets with latest sync timestamps & clip counts without resurrecting deleted presets
+        const recordById = new Map<string, DriveSyncRecord>();
         records.forEach((rec) => {
-          if (!rec.folderId) return;
-          const existing = map.get(rec.folderId);
-          const builtUrl =
-            existing?.folderUrl ||
-            `https://drive.google.com/drive/folders/${rec.folderId}`;
-          map.set(rec.folderId, {
-            folderId: rec.folderId,
-            folderUrl: builtUrl,
-            folderName:
-              existing?.folderName ||
-              rec.folderName ||
-              `โฟลเดอร์ (${rec.folderId.slice(0, 8)})`,
-            lastUsedAt:
-              existing?.lastUsedAt ||
-              rec.updatedAt ||
-              rec.lastSyncTimestamp ||
-              new Date().toISOString(),
-            lastSyncTimestamp: rec.lastSyncTimestamp,
-            totalClipsInFolder: rec.totalClipsInFolder,
-          });
+          if (rec.folderId) recordById.set(rec.folderId, rec);
         });
 
-        const merged = Array.from(map.values()).sort((a, b) =>
-          (b.lastUsedAt || '').localeCompare(a.lastUsedAt || '')
-        );
-
-        savedFoldersRef.current = merged;
-        saveLocalSavedFolders(merged);
-        setSavedFolders(merged);
-
-        if (merged.length > 0) {
-          setFolderUrlState((currentUrl) => {
-            if (currentUrl.trim()) return currentUrl;
-            const bestUrl = merged[0].folderUrl;
-            try {
-              localStorage.setItem(LAST_FOLDER_URL_STORAGE_KEY, bestUrl);
-            } catch {
-              // ignore
-            }
-            return bestUrl;
+        setSavedFolders((prev) => {
+          if (prev.length === 0) return prev;
+          const enriched = prev.map((preset) => {
+            const rec = recordById.get(preset.folderId);
+            if (!rec) return preset;
+            return {
+              ...preset,
+              folderName: preset.folderName || rec.folderName,
+              lastSyncTimestamp: rec.lastSyncTimestamp ?? preset.lastSyncTimestamp,
+              totalClipsInFolder:
+                rec.totalClipsInFolder ?? preset.totalClipsInFolder,
+            };
           });
-        }
+          savedFoldersRef.current = enriched;
+          return enriched;
+        });
       })
       .catch((err) => {
-        console.warn('Could not fetch all DriveSyncRecords:', err);
+        console.warn('Could not fetch DriveSyncRecords:', err);
       });
 
     return () => {
@@ -168,15 +125,12 @@ export function useSavedDriveFolders({
     (newUrl: string) => {
       setFolderUrlState(newUrl);
       const trimmed = newUrl.trim();
-      try {
-        localStorage.setItem(LAST_FOLDER_URL_STORAGE_KEY, trimmed);
-      } catch {
-        // ignore storage errors
-      }
-
       const extractedId = extractGoogleDriveFolderId(trimmed);
-      if (extractedId && trimmed !== settings.driveRootFolderUrl) {
-        updateSettings({ driveRootFolderUrl: trimmed });
+      if (extractedId) {
+        const canonical = buildCanonicalDriveFolderUrl(extractedId);
+        if (canonical !== settings.driveRootFolderUrl) {
+          updateSettings({ driveRootFolderUrl: canonical });
+        }
       }
     },
     [settings.driveRootFolderUrl, updateSettings]
@@ -193,16 +147,8 @@ export function useSavedDriveFolders({
       const cleanId = params.folderId.trim();
       if (!cleanId) return;
 
-      const cleanUrl =
-        params.folderUrl.trim() ||
-        `https://drive.google.com/drive/folders/${cleanId}`;
+      const cleanUrl = buildCanonicalDriveFolderUrl(cleanId);
       const nowIso = new Date().toISOString();
-
-      try {
-        localStorage.setItem(LAST_FOLDER_URL_STORAGE_KEY, cleanUrl);
-      } catch {
-        // ignore
-      }
 
       const prev = savedFoldersRef.current;
       const existing = prev.find((f) => f.folderId === cleanId);
@@ -226,7 +172,6 @@ export function useSavedDriveFolders({
       const nextList = [updatedPreset, ...filtered].slice(0, 20);
 
       savedFoldersRef.current = nextList;
-      saveLocalSavedFolders(nextList);
       setSavedFolders(nextList);
 
       updateSettings({
@@ -243,22 +188,31 @@ export function useSavedDriveFolders({
       const nextList = prev.filter((f) => f.folderId !== targetFolderId);
 
       savedFoldersRef.current = nextList;
-      saveLocalSavedFolders(nextList);
       setSavedFolders(nextList);
 
-      updateSettings({
+      const currentId = extractGoogleDriveFolderId(folderUrl);
+      const updates: Partial<SystemSettings> = {
         savedDriveFolders: nextList,
-      });
+      };
+
+      if (currentId === targetFolderId) {
+        const fallbackUrl = nextList[0]?.folderUrl || '';
+        setFolderUrlState(fallbackUrl);
+        updates.driveRootFolderUrl = fallbackUrl;
+      }
+
+      updateSettings(updates);
     },
-    [updateSettings]
+    [folderUrl, updateSettings]
   );
 
   const handleSelectSavedFolder = useCallback(
     (preset: SavedDriveFolderPreset) => {
-      setFolderUrlState(preset.folderUrl);
+      const canonical = buildCanonicalDriveFolderUrl(preset.folderId);
+      setFolderUrlState(canonical);
       upsertSavedFolderPreset({
         folderId: preset.folderId,
-        folderUrl: preset.folderUrl,
+        folderUrl: canonical,
         folderName: preset.folderName,
         lastSyncTimestamp: preset.lastSyncTimestamp,
         totalClipsInFolder: preset.totalClipsInFolder,
@@ -273,7 +227,7 @@ export function useSavedDriveFolders({
       if (!extractedId) return;
       upsertSavedFolderPreset({
         folderId: extractedId,
-        folderUrl,
+        folderUrl: buildCanonicalDriveFolderUrl(extractedId),
         folderName:
           customName?.trim() ||
           folderSyncRecord?.folderName ||
@@ -342,7 +296,6 @@ export function useSavedDriveFolders({
     );
 
     savedFoldersRef.current = nextList;
-    saveLocalSavedFolders(nextList);
     setSavedFolders(nextList);
     updateSettings({ savedDriveFolders: nextList });
 
@@ -384,7 +337,7 @@ export function useSavedDriveFolders({
 
       upsertSavedFolderPreset({
         folderId: extractedId,
-        folderUrl,
+        folderUrl: buildCanonicalDriveFolderUrl(extractedId),
         folderName: resolvedFolderName,
         lastSyncTimestamp: isoStr,
         totalClipsInFolder: updatedRecord.totalClipsInFolder,
@@ -403,7 +356,6 @@ export function useSavedDriveFolders({
       const targetTime = new Date(
         Date.now() - safeDays * 24 * 60 * 60 * 1000
       );
-      // Set to start of that day (00:00:00) so all files from that day onward are included
       targetTime.setHours(0, 0, 0, 0);
       handleSetCustomSyncTimestamp(targetTime.toISOString());
     },

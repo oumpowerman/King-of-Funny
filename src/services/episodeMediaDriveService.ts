@@ -6,11 +6,14 @@ import {
   extractGoogleDriveFolderId,
 } from './driveScannerService';
 import { formatThaiShortDateDDMMYY } from '../utils/episodeScriptGenerator';
+import { hasRealMasterDriveLink } from '../utils/episodeValidator';
 
-export type EpisodeMediaAssetKind = 'VOICEOVER' | 'INTRO';
+export type EpisodeMediaAssetKind = 'VOICEOVER' | 'INTRO' | 'MASTER_VIDEO';
 
 export const MAX_VOICEOVER_BYTES = 100 * 1024 * 1024; // 100 MB
 export const MAX_INTRO_VIDEO_BYTES = 500 * 1024 * 1024; // 500 MB
+export const MAX_MASTER_VIDEO_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+export const MAX_INLINE_BLOB_PREVIEW_BYTES = 150 * 1024 * 1024; // 150 MB safe browser RAM threshold
 
 const ALLOWED_AUDIO_EXTENSIONS = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'];
 const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv', 'm4v'];
@@ -32,6 +35,7 @@ export interface EpisodeMediaAssetInfo {
 export interface EpisodeMediaAssetsSummary {
   voiceover: EpisodeMediaAssetInfo;
   intro: EpisodeMediaAssetInfo;
+  masterVideo: EpisodeMediaAssetInfo;
 }
 
 export interface EpisodeMediaUploadProgress {
@@ -170,6 +174,9 @@ export function formatMediaBytes(bytes?: number | null): string {
   if (bytes < 1024 * 1024) {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
@@ -224,6 +231,9 @@ export function getEpisodeMediaAssetsInfo(
     };
   };
 
+  const rawMasterUrl = masterVideoInfo?.masterDriveUrl;
+  const hasRealMaster = hasRealMasterDriveLink(rawMasterUrl);
+
   return {
     voiceover: buildAsset(
       masterVideoInfo?.voiceoverUrl,
@@ -238,6 +248,13 @@ export function getEpisodeMediaAssetsInfo(
       masterVideoInfo?.introFileName,
       masterVideoInfo?.introSizeBytes,
       masterVideoInfo?.introUpdatedAt
+    ),
+    masterVideo: buildAsset(
+      hasRealMaster ? rawMasterUrl : '',
+      hasRealMaster ? masterVideoInfo?.masterDriveFileId : '',
+      hasRealMaster ? masterVideoInfo?.masterVideoFileName : '',
+      hasRealMaster ? masterVideoInfo?.masterSizeBytes : undefined,
+      hasRealMaster ? masterVideoInfo?.masterUpdatedAt : undefined
     ),
   };
 }
@@ -255,6 +272,40 @@ export function parseManualMediaLink(rawUrl: string): {
     url: trimmed,
     driveFileId: driveId || undefined,
   };
+}
+
+export async function fetchDriveMediaFileMetadata(
+  fileId: string,
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<{ name?: string; sizeBytes?: number } | null> {
+  if (!fileId || !accessToken) return null;
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+        fileId
+      )}?fields=id,name,size&supportsAllDrives=true`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal,
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { name?: string; size?: string };
+    const parsedSize = data.size ? Number(data.size) : undefined;
+    return {
+      name: data.name?.trim() || undefined,
+      sizeBytes:
+        typeof parsedSize === 'number' && Number.isFinite(parsedSize) && parsedSize > 0
+          ? parsedSize
+          : undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -344,8 +395,13 @@ export async function uploadEpisodeMediaToDrive(params: {
   }
 
   const maxBytes =
-    kind === 'VOICEOVER' ? MAX_VOICEOVER_BYTES : MAX_INTRO_VIDEO_BYTES;
-  const maxMbLabel = kind === 'VOICEOVER' ? '100 MB' : '500 MB';
+    kind === 'VOICEOVER'
+      ? MAX_VOICEOVER_BYTES
+      : kind === 'INTRO'
+      ? MAX_INTRO_VIDEO_BYTES
+      : MAX_MASTER_VIDEO_BYTES;
+  const maxMbLabel =
+    kind === 'VOICEOVER' ? '100 MB' : kind === 'INTRO' ? '500 MB' : '2 GB';
 
   if (file.size <= 0 || file.size > maxBytes) {
     throw new EpisodeMediaUploadError(
@@ -403,7 +459,12 @@ export async function uploadEpisodeMediaToDrive(params: {
   const shortDate = formatThaiShortDateDDMMYY(episode.publishDate);
   const safeChannel = sanitizeFileSegment(cleanChannelName, 20) || 'Main';
   const safeTitle = sanitizeFileSegment(episode.title, 32) || episode.id;
-  const kindTag = kind === 'VOICEOVER' ? 'VOICEOVER' : 'INTRO';
+  const kindTag =
+    kind === 'VOICEOVER'
+      ? 'VOICEOVER'
+      : kind === 'INTRO'
+      ? 'INTRO'
+      : 'MASTER';
   const finalFileName = `${episode.id}_${kindTag}_${safeChannel}_${shortDate}_${safeTitle}.${ext}`;
 
   onProgress?.({ loadedBytes: 0, totalBytes: file.size, percent: 1 });

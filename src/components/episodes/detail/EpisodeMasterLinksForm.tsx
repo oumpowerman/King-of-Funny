@@ -57,7 +57,7 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="md:col-span-2">
           <label className="block text-[11px] font-bold text-slate-600 mb-1">
-            Google Drive (คลิปเต็ม)
+            Google Drive (คลิปหลังตัดเสร็จ / คลิปเต็ม)
           </label>
           <div className="flex items-center gap-2">
             <input

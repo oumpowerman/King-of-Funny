@@ -83,10 +83,10 @@ export const EpisodeProductionAssetsHub: React.FC<
 
   return (
     <section
-      aria-label="ชุดไฟล์งานประจำตอน (ปก เสียงพากย์ Intro MP4)"
+      aria-label="ชุดไฟล์งานประจำตอน (ปก เสียงพากย์ Intro MP4 คลิปหลังตัดเสร็จ)"
       className="bg-white/95 border border-indigo-100/90 rounded-2xl overflow-hidden shadow-2xs divide-y divide-indigo-100/80"
     >
-      {/* Shared Top Bar across Cover, Voiceover & Intro */}
+      {/* Shared Top Bar across Cover, Voiceover, Intro & Final Master Clip */}
       <EpisodeDriveDestinationHeader
         channelOptions={channelOptions}
         activeChannel={activeChannel}
@@ -101,7 +101,7 @@ export const EpisodeProductionAssetsHub: React.FC<
         onConnectDrive={signInWithGoogle}
       />
 
-      {/* Asymmetric Split: Left 16:9 Cover | Right Stacked Voiceover & Intro */}
+      {/* Asymmetric Split: Left 16:9 Cover | Right Stacked Voiceover, Intro & Master Clip */}
       <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-indigo-100/80 items-stretch">
         <div className="lg:col-span-5 flex flex-col min-w-0">
           <EpisodeCoverSlot
@@ -126,6 +126,15 @@ export const EpisodeProductionAssetsHub: React.FC<
             episode={episode}
             kind="INTRO"
             asset={mediaAssets.intro}
+            activeChannel={activeChannel}
+            fallbackRootFolder={fallbackRootFolder}
+            onRequestOpenFolderConfig={() => setIsFolderPanelOpen(true)}
+          />
+
+          <EpisodeMediaAssetSlot
+            episode={episode}
+            kind="MASTER_VIDEO"
+            asset={mediaAssets.masterVideo}
             activeChannel={activeChannel}
             fallbackRootFolder={fallbackRootFolder}
             onRequestOpenFolderConfig={() => setIsFolderPanelOpen(true)}

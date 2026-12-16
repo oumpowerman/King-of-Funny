@@ -10,13 +10,17 @@ import {
   Repeat,
   Sparkles,
   Sun,
+  Video,
 } from 'lucide-react';
 import { Episode } from '../../../types/episode.types';
 import { CategoryTag } from '../../../types/tag.types';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
 import { copyTextToClipboard } from '../../../utils/episodeShareUrl';
 import { getEpisodeCoverPreviewUrls } from '../../../services/episodeCoverDriveService';
-import { getEpisodeMediaAssetsInfo } from '../../../services/episodeMediaDriveService';
+import {
+  formatMediaBytes,
+  getEpisodeMediaAssetsInfo,
+} from '../../../services/episodeMediaDriveService';
 import { EpisodeCoverImage } from '../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from '../archive/components/EpisodeCompletenessBadge';
 
@@ -195,6 +199,30 @@ export const EpisodeReadOnlyHeaderCard: React.FC<
                   >
                     <Clapperboard className="w-3 h-3 text-pink-500 shrink-0" />
                     <span>Intro</span>
+                  </button>
+                </>
+              )}
+              {mediaAssets.masterVideo.hasAsset && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClickCover}
+                    title={
+                      mediaAssets.masterVideo.fileName
+                        ? `มีคลิปหลังตัดเสร็จ: ${mediaAssets.masterVideo.fileName}${
+                            mediaAssets.masterVideo.sizeBytes
+                              ? ` (${formatMediaBytes(mediaAssets.masterVideo.sizeBytes)})`
+                              : ''
+                          }`
+                        : 'มีคลิปหลังตัดเสร็จใน Google Drive แล้ว'
+                    }
+                    className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-sans font-semibold cursor-pointer"
+                  >
+                    <Video className="w-3 h-3 text-emerald-500 shrink-0" />
+                    <span>คลิปตัดเสร็จแล้ว</span>
                   </button>
                 </>
               )}

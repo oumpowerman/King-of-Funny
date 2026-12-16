@@ -9,11 +9,6 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
 import { useDebouncedCloudSync } from '../../../hooks/useDebouncedCloudSync';
-import {
-  DriveAutoUploadConfig,
-  loadDriveAutoUploadConfig,
-  saveDriveAutoUploadConfig,
-} from '../../../services/socialDriveAutoUploadService';
 import type { Footage } from '../../../types/footage.types';
 import {
   buildFootageCatchphraseUpdate,
@@ -31,6 +26,7 @@ import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
 import { DateHierarchyFilterBar } from '../DateHierarchyFilterBar';
 import { DriveAutoUploadControlPanel } from './DriveAutoUploadControlPanel';
 import { QuickDriveLinkerRowCard } from './QuickDriveLinkerRowCard';
+import { useCloudDriveAutoUploadConfig } from './useCloudDriveAutoUploadConfig';
 import { useQuickDriveBatchUpload } from './useQuickDriveBatchUpload';
 
 interface QuickDriveLinkerModalProps {
@@ -50,13 +46,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     computedFootage,
     updateFootage,
     settings,
+    updateSettings,
     traceabilityFootageId,
     selectedEpisodeDetailId,
     isSourceSplitterModalOpen,
     previewFootageId,
   } = useCMS();
-  const { driveAccessToken, isGoogleDriveConnected, signInWithGoogle } =
-    useAuth();
+  const {
+    currentUser,
+    userProfile,
+    driveAccessToken,
+    isGoogleDriveConnected,
+    signInWithGoogle,
+  } = useAuth();
 
   const [scopeFilter, setScopeFilter] = useState<'SOCIAL_ONLY' | 'ALL_MISSING'>(
     'ALL_MISSING'
@@ -69,9 +71,27 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   // Keep track of IDs that were missing Drive when the modal opened so rows don't abruptly disappear mid-typing
   const [sessionTargetIds, setSessionTargetIds] = useState<string[]>([]);
 
-  // Auto-Uploader Configuration & State
-  const [autoUploadConfig, setAutoUploadConfig] =
-    useState<DriveAutoUploadConfig>(() => loadDriveAutoUploadConfig());
+  // Shared Supabase Drive Auto-Uploader Configuration & State
+  const {
+    autoUploadConfig,
+    savedFolders,
+    cloudSyncState,
+    cloudSyncError,
+    folderResolutionStatus,
+    folderResolutionMessage,
+    deletingFolderId,
+    handleUpdateConfig: handleUpdateAutoUploadConfig,
+    handleSelectSavedFolderPreset,
+    handleDeleteSavedFolderPreset,
+    handleRetryCloudSync,
+  } = useCloudDriveAutoUploadConfig({
+    isOpen,
+    settings,
+    updateSettings,
+    driveAccessToken,
+    userEmail: currentUser?.email || userProfile?.displayName,
+  });
+
   const [dragOverFootageId, setDragOverFootageId] = useState<string | null>(
     null
   );
@@ -93,14 +113,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     delayMs: DEBOUNCE_DELAY_MS,
     onCommit: updateFootage,
   });
-
-  const handleUpdateAutoUploadConfig = useCallback(
-    (next: DriveAutoUploadConfig) => {
-      const saved = saveDriveAutoUploadConfig(next);
-      setAutoUploadConfig(saved);
-    },
-    []
-  );
 
   const handleConnectGoogleDrive = useCallback(async () => {
     setIsSigningInDrive(true);
@@ -229,19 +241,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         .filter((ft) => !hasRealDriveLink(ft.driveFileUrl))
         .map((ft) => ft.id);
       setSessionTargetIds(missingIds);
-
-      const loaded = loadDriveAutoUploadConfig();
-      if (!loaded.rootParentFolderUrlOrId) {
-        const cmsSavedFirst = settings.savedDriveFolders?.[0];
-        if (cmsSavedFirst?.folderUrl) {
-          loaded.rootParentFolderUrlOrId = cmsSavedFirst.folderUrl;
-          loaded.rootParentFolderName = cmsSavedFirst.folderName;
-        } else if (settings.driveRootFolderUrl) {
-          loaded.rootParentFolderUrlOrId = settings.driveRootFolderUrl;
-          loaded.rootParentFolderName = 'โฟลเดอร์หลัก CMS';
-        }
-      }
-      setAutoUploadConfig(loaded);
       resetBatchState();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -407,7 +406,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       <DriveAutoUploadControlPanel
         config={autoUploadConfig}
         onUpdateConfig={handleUpdateAutoUploadConfig}
-        savedFolders={settings.savedDriveFolders || []}
+        savedFolders={savedFolders}
+        cloudSyncState={cloudSyncState}
+        cloudSyncError={cloudSyncError}
+        folderResolutionStatus={folderResolutionStatus}
+        folderResolutionMessage={folderResolutionMessage}
+        deletingFolderId={deletingFolderId}
+        onSelectSavedFolder={(preset) =>
+          void handleSelectSavedFolderPreset(preset)
+        }
+        onDeleteSavedFolder={(folderId) =>
+          void handleDeleteSavedFolderPreset(folderId)
+        }
+        onRetryCloudSync={handleRetryCloudSync}
         isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
         isSigningInDrive={isSigningInDrive}
         onConnectGoogleDrive={handleConnectGoogleDrive}

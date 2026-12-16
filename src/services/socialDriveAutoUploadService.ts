@@ -79,70 +79,31 @@ export interface DriveUploadCompletedResult {
   rapidApiQuota?: RapidApiQuotaSnapshot | null;
 }
 
-const AUTO_UPLOAD_CONFIG_STORAGE_KEY = 'rrl_drive_auto_upload_config_v1';
-const SAVED_FOLDERS_STORAGE_KEY = 'rrl_drive_saved_folders_v1';
-const LAST_FOLDER_URL_STORAGE_KEY = 'rrl_drive_last_folder_url_v1';
+export const DEFAULT_DRIVE_AUTO_UPLOAD_CONFIG: DriveAutoUploadConfig = {
+  rootParentFolderUrlOrId: '',
+  rootParentFolderName: '',
+  dateFolderMode: 'UPLOAD_DATE',
+  folderNamePrefix: '',
+  cobaltApiUrl: '',
+};
 
-function getDefaultSavedRootFolder(): { idOrUrl: string; name: string } {
-  try {
-    const raw = localStorage.getItem(SAVED_FOLDERS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Array<{
-        folderId?: string;
-        folderUrl?: string;
-        folderName?: string;
-        name?: string;
-      }>;
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]) {
-        return {
-          idOrUrl: parsed[0].folderUrl || parsed[0].folderId || '',
-          name: parsed[0].folderName || parsed[0].name || 'โฟลเดอร์หลักที่บันทึกไว้',
-        };
-      }
-    }
-    const lastUrl = localStorage.getItem(LAST_FOLDER_URL_STORAGE_KEY);
-    if (lastUrl && lastUrl.trim()) {
-      return {
-        idOrUrl: lastUrl.trim(),
-        name: 'โฟลเดอร์หลักล่าสุด',
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return { idOrUrl: '', name: '' };
-}
+const CLOUD_WARM_CACHE_KEY = 'rrl_drive_auto_upload_cloud_cache_v1';
 
 export function loadDriveAutoUploadConfig(): DriveAutoUploadConfig {
-  const fallbackFolder = getDefaultSavedRootFolder();
-  const defaults: DriveAutoUploadConfig = {
-    rootParentFolderUrlOrId: fallbackFolder.idOrUrl,
-    rootParentFolderName: fallbackFolder.name,
-    dateFolderMode: 'UPLOAD_DATE',
-    folderNamePrefix: '',
-    cobaltApiUrl: '',
-  };
-
   try {
-    const raw = localStorage.getItem(AUTO_UPLOAD_CONFIG_STORAGE_KEY);
-    if (!raw) return defaults;
+    const raw = localStorage.getItem(CLOUD_WARM_CACHE_KEY);
+    if (!raw) return { ...DEFAULT_DRIVE_AUTO_UPLOAD_CONFIG };
     const parsed = JSON.parse(raw) as Partial<DriveAutoUploadConfig>;
     return {
-      rootParentFolderUrlOrId:
-        parsed.rootParentFolderUrlOrId !== undefined
-          ? parsed.rootParentFolderUrlOrId
-          : defaults.rootParentFolderUrlOrId,
-      rootParentFolderName:
-        parsed.rootParentFolderName !== undefined
-          ? parsed.rootParentFolderName
-          : defaults.rootParentFolderName,
+      rootParentFolderUrlOrId: (parsed.rootParentFolderUrlOrId || '').trim(),
+      rootParentFolderName: (parsed.rootParentFolderName || '').trim(),
       dateFolderMode:
         parsed.dateFolderMode === 'CREATED_DATE' ? 'CREATED_DATE' : 'UPLOAD_DATE',
       folderNamePrefix: (parsed.folderNamePrefix || '').trim(),
       cobaltApiUrl: (parsed.cobaltApiUrl || '').trim(),
     };
   } catch {
-    return defaults;
+    return { ...DEFAULT_DRIVE_AUTO_UPLOAD_CONFIG };
   }
 }
 
@@ -157,7 +118,7 @@ export function saveDriveAutoUploadConfig(
     folderNamePrefix: (config.folderNamePrefix || '').trim(),
     cobaltApiUrl: (config.cobaltApiUrl || '').trim().replace(/\/+$/, ''),
   };
-  safeLocalStorageSet(AUTO_UPLOAD_CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+  safeLocalStorageSet(CLOUD_WARM_CACHE_KEY, JSON.stringify(normalized));
   return normalized;
 }
 

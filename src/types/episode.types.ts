@@ -43,6 +43,10 @@ export interface MasterVideoInfo {
   introFileName?: string; // ชื่อไฟล์ Intro มาตรฐานที่อัปโหลดเข้า Drive
   introSizeBytes?: number; // ขนาดไฟล์ Intro (bytes)
   introUpdatedAt?: string; // ISO 8601 timestamp อัปเดตไฟล์ Intro ล่าสุด
+  masterDriveFileId?: string; // Google Drive File ID ของคลิปหลังตัดเสร็จ (Master MP4)
+  masterVideoFileName?: string; // ชื่อไฟล์คลิปหลังตัดเสร็จจริงที่อัปโหลดเข้า Drive
+  masterSizeBytes?: number; // ขนาดไฟล์คลิปหลังตัดเสร็จ (bytes)
+  masterUpdatedAt?: string; // ISO 8601 timestamp อัปเดตคลิปหลังตัดเสร็จล่าสุด
   [key: string]: unknown;
 }
 

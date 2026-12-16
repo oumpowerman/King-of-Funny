@@ -548,7 +548,7 @@ export async function deleteEpisode(episodeId: string) {
   );
 }
 
-export async function saveSettings(settings: SystemSettings) {
+export async function saveSettings(settings: Partial<SystemSettings>) {
   const payload = sanitizeForFirestore({
     ...settings,
     updatedAt: new Date().toISOString(),
