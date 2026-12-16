@@ -29,18 +29,18 @@ const SwitchToggleRow: React.FC<SwitchToggleRowProps> = ({
     role="switch"
     aria-checked={checked}
     onClick={() => onChange(!checked)}
-    className="w-full flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E8DFD3] transition-colors cursor-pointer text-left"
+    className="w-full flex items-start justify-between gap-3 p-2.5 rounded-xl bg-sky-50/40 hover:bg-indigo-50/60 border border-indigo-100/90 transition-colors cursor-pointer text-left"
   >
     <div className="text-xs min-w-0 flex-1">
-      <span className="font-bold text-[#3D332A] block leading-snug">{title}</span>
-      <span className="text-[11px] text-[#7D6E61] leading-snug block mt-0.5">
+      <span className="font-bold text-slate-800 block leading-snug">{title}</span>
+      <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">
         {description}
       </span>
     </div>
 
     <span
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors mt-0.5 ${
-        checked ? 'bg-[#3B6845]' : 'bg-[#D5C9B8]'
+        checked ? 'bg-indigo-600' : 'bg-slate-300'
       }`}
     >
       <span
@@ -118,13 +118,13 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
           isOpen
-            ? 'bg-[#EEF5EE] text-[#1C4824] border-[#BAD8BF]'
-            : 'bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border-[#E2D5C4]'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-white hover:bg-indigo-50/50 text-slate-700 border-indigo-200/80'
         }`}
         aria-expanded={isOpen}
         title="ตั้งค่าการซิงก์ มุมมองตาราง และเครื่องมือเสริม"
       >
-        <Settings2 className="w-3.5 h-3.5 text-[#3B6845]" />
+        <Settings2 className="w-3.5 h-3.5 text-indigo-600" />
         <span>ตั้งค่า</span>
       </button>
 
@@ -135,16 +135,16 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-80 sm:w-96 p-3.5 rounded-2xl bg-[#FFFFFF] border border-[#E8DFD3] shadow-xl z-50 space-y-2.5 text-left"
+            className="absolute right-0 mt-2 w-80 sm:w-96 p-3.5 rounded-2xl bg-white border border-indigo-100/90 shadow-xl z-50 space-y-2.5 text-left"
           >
-            <div className="flex items-center justify-between border-b border-[#F2EBE0] pb-2">
-              <span className="text-xs font-extrabold text-[#3D332A]">
+            <div className="flex items-center justify-between border-b border-indigo-100/80 pb-2">
+              <span className="text-xs font-extrabold text-slate-800">
                 ตั้งค่าการซิงก์และเครื่องมือเสริม
               </span>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-[11px] font-semibold text-[#7D6E61] hover:text-[#3D332A] cursor-pointer"
+                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
               >
                 ปิด
               </button>
@@ -171,11 +171,11 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
               description={
                 <>
                   เช่น{' '}
-                  <span className="font-semibold text-[#254B2D]">
+                  <span className="font-semibold text-indigo-700">
                     5 อันดับพี่เสกสุดฮา EP.1
                   </span>{' '}
                   จะติด{' '}
-                  <span className="font-semibold text-[#254B2D]">
+                  <span className="font-semibold text-indigo-700">
                     #พี่เสกสุดฮา
                   </span>{' '}
                   เพิ่มให้ด้วย
@@ -184,27 +184,27 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
             />
 
             {/* Ranking Order */}
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD3]">
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-sky-50/40 border border-indigo-100/90">
               <div className="flex items-center gap-2 text-xs">
-                <ListOrdered className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+                <ListOrdered className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                 <div>
-                  <span className="font-bold text-[#3D332A] block">
+                  <span className="font-bold text-slate-800 block">
                     ลำดับแถวในชีท
                   </span>
-                  <span className="text-[11px] text-[#7D6E61]">
+                  <span className="text-[11px] text-slate-500">
                     แถวแรกของแต่ละ EP คืออันดับใด
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#EFE7DC] border border-[#E2D5C4] text-[11px] font-bold shrink-0">
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-indigo-100/70 border border-indigo-200/70 text-[11px] font-bold shrink-0">
                 <button
                   type="button"
                   onClick={() => onChangeRankingOrder('RANK_5_TO_1')}
                   className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     rankingOrder === 'RANK_5_TO_1'
-                      ? 'bg-white text-[#1C4824] shadow-2xs'
-                      : 'text-[#6E5F52] hover:text-[#3D332A]'
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-800'
                   }`}
                 >
                   5 ➔ 1
@@ -214,8 +214,8 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
                   onClick={() => onChangeRankingOrder('RANK_1_TO_5')}
                   className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     rankingOrder === 'RANK_1_TO_5'
-                      ? 'bg-white text-[#1C4824] shadow-2xs'
-                      : 'text-[#6E5F52] hover:text-[#3D332A]'
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-800'
                   }`}
                 >
                   1 ➔ 5
@@ -224,17 +224,17 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
             </div>
 
             {/* Consolidated Utility Actions */}
-            <div className="pt-2 border-t border-[#F2EBE0] space-y-1.5">
-              <div className="text-[11px] font-bold text-[#7D6E61] px-1">
+            <div className="pt-2 border-t border-indigo-100/80 space-y-1.5">
+              <div className="text-[11px] font-bold text-slate-500 px-1">
                 มุมมองและเครื่องมือจัดการ
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={onToggleRowDensity}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-[#E8DFD3] bg-[#FAF8F5] hover:bg-[#F2EBE0] text-xs font-semibold text-[#3D332A] transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-indigo-100/90 bg-sky-50/40 hover:bg-indigo-50/60 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
-                  <Rows3 className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+                  <Rows3 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   <span className="truncate">
                     แถว: {rowDensity === 'COMPACT' ? 'กระชับ' : 'ปกติ'}
                   </span>
@@ -246,12 +246,12 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
                     onToggleFullScreen();
                     setIsOpen(false);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-[#E8DFD3] bg-[#FAF8F5] hover:bg-[#F2EBE0] text-xs font-semibold text-[#3D332A] transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-indigo-100/90 bg-sky-50/40 hover:bg-indigo-50/60 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
                   {isFullScreen ? (
-                    <Minimize2 className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+                    <Minimize2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   ) : (
-                    <Maximize2 className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+                    <Maximize2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   )}
                   <span className="truncate">
                     {isFullScreen ? 'ย่อหน้าต่าง' : 'ขยายเต็มจอ'}
@@ -265,7 +265,7 @@ export const SheetSettingsPopover: React.FC<SheetSettingsPopoverProps> = ({
                       setIsOpen(false);
                       onOpenJunkTagCleanup();
                     }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-[#E8DFD3] bg-[#FAF8F5] hover:bg-[#FEF6E8] text-xs font-semibold text-[#8A4D1F] transition-colors cursor-pointer"
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-xs font-semibold text-amber-800 transition-colors cursor-pointer"
                   >
                     <Eraser className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">ล้างแท็กขยะ</span>

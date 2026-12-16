@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  CalendarClock,
   CheckCircle2,
   AlertCircle,
   Sparkles,
@@ -20,9 +19,7 @@ import {
 import { useCMS } from '../../../context/CMSContext';
 import { firestoreService } from '../../../firebase/firestoreService';
 import { Episode } from '../../../types/episode.types';
-import {
-  parseAndMatchYouTubeDateData,
-} from './youtubeDateSyncParser';
+import { parseAndMatchYouTubeDateData } from './youtubeDateSyncParser';
 
 type FilterTab = 'ALL' | 'MATCHED' | 'UNMATCHED';
 
@@ -40,7 +37,7 @@ export interface YouTubeDateSyncTabContentProps {
 
 export const YouTubeDateSyncTabContent: React.FC<
   YouTubeDateSyncTabContentProps
-> = ({ onClose, onSwitchToSheetTab, onGoToMasterEpisodes }) => {
+> = ({ onClose, onGoToMasterEpisodes }) => {
   const {
     episodes,
     computedFootageMap,
@@ -48,14 +45,12 @@ export const YouTubeDateSyncTabContent: React.FC<
     batchSyncFootageCreatedAtByMap,
   } = useCMS();
 
-  // Start completely blank (Clean Zero-State) just like Step 1
   const [pastedText, setPastedText] = useState<string>('');
   const [isPasteExpanded, setIsPasteExpanded] = useState<boolean>(true);
   const [isGuideExpanded, setIsGuideExpanded] = useState<boolean>(false);
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Per-row manual Episode override and custom date override
   const [manualEpisodeIdByRowIndex, setManualEpisodeIdByRowIndex] = useState<
     Record<number, string | null>
   >({});
@@ -66,7 +61,6 @@ export const YouTubeDateSyncTabContent: React.FC<
     new Set()
   );
 
-  // Sync option: also align sub-footage createdAt if it was bulk-imported later than the real publish date
   const [syncSubFootageCreatedAt, setSyncSubFootageCreatedAt] =
     useState<boolean>(true);
 
@@ -125,7 +119,6 @@ export const YouTubeDateSyncTabContent: React.FC<
     });
   }, [rows, filterTab, searchQuery]);
 
-  // Actionable matched rows that are checked
   const selectedMatchedRows = useMemo(
     () =>
       rows.filter(
@@ -135,7 +128,6 @@ export const YouTubeDateSyncTabContent: React.FC<
     [rows, excludedRowIndices]
   );
 
-  // Sort episodes for dropdown selection
   const sortedEpisodesForDropdown = useMemo(
     () =>
       [...episodes].sort((a, b) =>
@@ -247,8 +239,8 @@ export const YouTubeDateSyncTabContent: React.FC<
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FAF8F5]">
-      {/* 1. Clean Full-Canvas Paste Section (When empty) OR Collapsible Top Drawer (When editing existing paste) */}
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25">
+      {/* 1. Clean Full-Canvas Paste Section OR Collapsible Top Drawer */}
       <AnimatePresence initial={false}>
         {(!hasData || isPasteExpanded) && (
           <motion.div
@@ -258,36 +250,36 @@ export const YouTubeDateSyncTabContent: React.FC<
             transition={{ duration: 0.2 }}
             className={
               hasData
-                ? 'border-b border-[#E8DFD3] bg-[#FDFBF7] px-5 py-3.5 shadow-sm shrink-0 z-20'
-                : 'flex-1 min-h-0 flex flex-col p-4 sm:p-5 bg-[#FAF8F5]'
+                ? 'border-b border-indigo-100/90 bg-white/95 px-5 py-3.5 shadow-sm shrink-0 z-20'
+                : 'flex-1 min-h-0 flex flex-col p-4 sm:p-5'
             }
           >
             <div
               className={
                 hasData
                   ? 'space-y-2.5'
-                  : 'flex-1 min-h-0 flex flex-col rounded-2xl bg-[#FFFFFF] border border-[#E8DFD3] p-4 shadow-2xs gap-3'
+                  : 'flex-1 min-h-0 flex flex-col rounded-2xl bg-white/95 border border-indigo-100/90 p-4 shadow-2xs gap-3'
               }
             >
-              {/* Top Row: Collapsible Guide Trigger & Quick Actions */}
+              {/* Top Row */}
               <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setIsGuideExpanded((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#EEF5EE] hover:bg-[#E2EFE2] text-[#1C4824] border border-[#BAD8BF] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100/80 text-indigo-800 border border-indigo-200/80 transition-colors cursor-pointer"
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-[#3B6845]" />
-                    <span>คำอธิบายวิธีเตรียมข้อมูล 2 คอลัมน์ (วันที่ + ชื่อคลิป EP)</span>
+                    <HelpCircle className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>วิธีเตรียมข้อมูล 2 คอลัมน์ (วันที่ + ชื่อคลิป EP)</span>
                     {isGuideExpanded ? (
-                      <ChevronUp className="w-3.5 h-3.5 text-[#3B6845]" />
+                      <ChevronUp className="w-3.5 h-3.5 text-indigo-600" />
                     ) : (
-                      <ChevronDown className="w-3.5 h-3.5 text-[#3B6845]" />
+                      <ChevronDown className="w-3.5 h-3.5 text-indigo-600" />
                     )}
                   </button>
 
-                  <span className="text-xs text-[#7D6E61] hidden sm:inline">
-                    วางตาราง 2 คอลัมน์ (วันที่เผยแพร่ และ ชื่อคลิปหลัก EP) เพื่ออัปเดตวันลงจริงและคำนวณวันพักฟุตใหม่
+                  <span className="text-xs text-slate-500 hidden sm:inline">
+                    วางตาราง 2 คอลัมน์ (วันที่เผยแพร่ และ ชื่อคลิปหลัก EP) เพื่ออัปเดตวันลงจริง
                   </span>
                 </div>
 
@@ -296,7 +288,7 @@ export const YouTubeDateSyncTabContent: React.FC<
                     <button
                       type="button"
                       onClick={handleClearPaste}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#8C7B6C] hover:text-[#B44335] hover:bg-[#FDF4EB] transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       ล้างข้อมูล
                     </button>
@@ -306,7 +298,7 @@ export const YouTubeDateSyncTabContent: React.FC<
                     <button
                       type="button"
                       onClick={() => setIsPasteExpanded(false)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#3B6845] hover:bg-[#2D5236] text-white transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <span>ซ่อนช่องวางข้อมูล</span>
                       <X className="w-3.5 h-3.5" />
@@ -315,34 +307,34 @@ export const YouTubeDateSyncTabContent: React.FC<
                 </div>
               </div>
 
-              {/* Collapsible Guide (Collapsed by Default) */}
+              {/* Collapsible Guide */}
               <AnimatePresence initial={false}>
                 {isGuideExpanded && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: 'easeInOut' }}
+                    transition={{ duration: 0.2, ease: 'easeInOut' }}
                     className="overflow-hidden shrink-0"
                   >
-                    <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E8DFD3] grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs text-[#6E5F52]">
-                      <div className="p-2.5 rounded-lg bg-white border border-[#E8DFD3] space-y-1">
-                        <div className="font-bold text-[#1C4824] flex items-center gap-1.5">
-                          <span>📅 คอลัมน์ที่ 1: วันที่และเวลาเผยแพร่</span>
+                    <div className="p-3.5 rounded-xl bg-sky-50/45 border border-indigo-100/90 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs text-slate-600">
+                      <div className="space-y-1">
+                        <div className="font-bold text-indigo-800">
+                          คอลัมน์ที่ 1: วันที่และเวลาเผยแพร่
                         </div>
-                        <div className="text-[11px] text-[#524538] leading-relaxed">
-                          • รองรับรูปแบบ <code className="bg-[#FAF8F5] px-1 py-0.5 rounded text-[#254B2D] font-bold border border-[#E2D5C4]">DD/MM/YYYY HH:mm</code> หรือ <code className="bg-[#FAF8F5] px-1 py-0.5 rounded text-[#254B2D] font-bold border border-[#E2D5C4]">YYYY-MM-DD</code><br />
-                          • แปลงเวลาเป็นรอบเช้า (06:00) และรอบเย็น (18:00) ให้อัตโนมัติ
+                        <div className="text-[11px] text-slate-600 leading-relaxed">
+                          · รองรับ <code className="bg-white px-1 py-0.5 rounded text-indigo-700 font-bold border border-indigo-100">DD/MM/YYYY HH:mm</code> หรือ <code className="bg-white px-1 py-0.5 rounded text-indigo-700 font-bold border border-indigo-100">YYYY-MM-DD</code><br />
+                          · แปลงเวลาเป็นรอบเช้า (06:00) และรอบเย็น (18:00) อัตโนมัติ
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-white border border-[#E8DFD3] space-y-1">
-                        <div className="font-bold text-[#1E40AF] flex items-center gap-1.5">
-                          <span>🎬 คอลัมน์ที่ 2: ชื่อคลิปหลัก EP</span>
+                      <div className="space-y-1">
+                        <div className="font-bold text-sky-800">
+                          คอลัมน์ที่ 2: ชื่อคลิปหลัก EP
                         </div>
-                        <div className="text-[11px] text-[#524538] leading-relaxed">
-                          • เช่น <code className="bg-[#EEF5EE] px-1 py-0.5 rounded text-[#1C4824] font-bold border border-[#BAD8BF]">5 อันดับคลิปน้ำท่วมสุดฮา! EP.2 #ตลก #มีม</code><br />
-                          • ระบบตัด <code className="font-bold">#แฮชแท็ก</code> ท้ายชื่อคลิปและจับคู่กับ EP ในคลังให้อัตโนมัติ
+                        <div className="text-[11px] text-slate-600 leading-relaxed">
+                          · เช่น <code className="bg-white px-1 py-0.5 rounded text-sky-700 font-bold border border-sky-200">5 อันดับคลิปน้ำท่วมสุดฮา! EP.2 #ตลก</code><br />
+                          · ตัด <code className="font-bold">#แฮชแท็ก</code> ท้ายชื่อและจับคู่กับ EP ในคลังอัตโนมัติ
                         </div>
                       </div>
                     </div>
@@ -358,8 +350,8 @@ export const YouTubeDateSyncTabContent: React.FC<
                     : 'flex-1 min-h-0 flex flex-col gap-1.5'
                 }
               >
-                <label className="text-xs font-extrabold text-[#3D332A] flex items-center gap-1.5 shrink-0">
-                  <ClipboardPaste className="w-3.5 h-3.5 text-[#3B6845]" />
+                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5 shrink-0">
+                  <ClipboardPaste className="w-3.5 h-3.5 text-indigo-600" />
                   <span>
                     วางข้อมูลวันที่และชื่อคลิปจาก YouTube หรือตารางวันที่ที่นี่ (Ctrl+V / Cmd+V):
                   </span>
@@ -370,7 +362,7 @@ export const YouTubeDateSyncTabContent: React.FC<
                   value={pastedText}
                   onChange={(e) => handleChangePastedText(e.target.value)}
                   placeholder={`ก๊อปปี้ตาราง วันที่เผยแพร่ + ชื่อคลิป มาวางที่นี่ได้เลย เช่น:\n29/09/2026 06:06\t5 อันดับคลิปน้ำท่วมสุดฮา! EP.2 #ตลก #มีม #ฮาๆ\n29/09/2026 18:05\t5 อันดับแก๊งน้ำตาลตกสุดฮา! EP.1 #ตลก #funny #ฮาๆ`}
-                  className={`w-full p-3.5 rounded-xl border border-[#E3D8CB] bg-[#FDFBF7] text-xs font-mono text-[#3D332A] placeholder:text-[#A89B8D] focus:outline-none focus:ring-1.5 focus:ring-[#8FA892] focus:border-[#8FA892] transition-colors leading-relaxed scrollbar-thin ${
+                  className={`w-full p-3.5 rounded-xl border border-indigo-100/90 bg-slate-50/70 focus:bg-white text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-300/40 focus:border-indigo-400 transition-colors leading-relaxed scrollbar-thin ${
                     hasData ? 'resize-y max-h-44' : 'flex-1 min-h-[200px] resize-none'
                   }`}
                 />
@@ -380,24 +372,21 @@ export const YouTubeDateSyncTabContent: React.FC<
         )}
       </AnimatePresence>
 
-      {/* 2. Summary KPI Strip + Interactive Preview Table (Shown ONLY when data is pasted) */}
+      {/* 2. Summary KPI Strip + Interactive Preview Table */}
       {hasData && (
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-4">
-          {/* Completion Banner */}
           {completionSummary && (
-            <div className="p-4 rounded-2xl bg-[#EEF7EE] border border-[#A8D5AE] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-[#2E7D32] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="text-sm font-extrabold text-[#1C4824]">
-                    อัปเดตวันที่เผยแพร่จริงและคำนวณวันพัก (Cooldown) ใหม่สำเร็จ!
+                  <h4 className="text-sm font-bold text-emerald-950">
+                    อัปเดตวันที่เผยแพร่จริงและคำนวณวันพัก (Cooldown) ใหม่สำเร็จ
                   </h4>
-                  <p className="text-xs text-[#2E5A35] mt-0.5">
-                    อัปเดตคลิปหลัก <strong>{completionSummary.updatedEpisodesCount} ตอน</strong> ·
-                    คำนวณวันพัก (Cooldown 🔵 🟢 🟡 🔴) ใหม่ให้ฟุตเทจย่อยรวม{' '}
-                    <strong>{completionSummary.recalculatedFootagesCount} ช็อต</strong>
+                  <p className="text-xs text-emerald-800 mt-0.5 font-mono tabular-nums">
+                    อัปเดตคลิปหลัก {completionSummary.updatedEpisodesCount} ตอน · คำนวณวันพักใหม่ {completionSummary.recalculatedFootagesCount} ช็อต
                     {completionSummary.updatedFootagesCreatedAtCount > 0 &&
-                      ` (ปรับวันที่นำเข้าคลังย้อนหลัง ${completionSummary.updatedFootagesCreatedAtCount} ช็อต)`}
+                      ` (ปรับวันนำเข้าย้อนหลัง ${completionSummary.updatedFootagesCreatedAtCount} ช็อต)`}
                   </p>
                 </div>
               </div>
@@ -406,16 +395,16 @@ export const YouTubeDateSyncTabContent: React.FC<
                   <button
                     type="button"
                     onClick={onGoToMasterEpisodes}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3B6845] hover:bg-[#2C5235] text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
                   >
                     <Film className="w-3.5 h-3.5" />
-                    <span>เปิดดูคลังคลิปหลัก (EP) ➔</span>
+                    <span>เปิดดูคลังคลิปหลัก (EP)</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setCompletionSummary(null)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-[#E2EFE2] text-[#1C4824] border border-[#A8D5AE] transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-emerald-100/70 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer"
                 >
                   รับทราบ
                 </button>
@@ -424,15 +413,15 @@ export const YouTubeDateSyncTabContent: React.FC<
           )}
 
           {/* Summary KPI Strip & Filter Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#E8DFD3] shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/95 p-3.5 rounded-2xl border border-indigo-100/90 shadow-2xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFilterTab('ALL')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer tabular-nums ${
                   filterTab === 'ALL'
-                    ? 'bg-[#3D332A] text-white'
-                    : 'bg-[#FAF7F2] text-[#5C5349] hover:bg-[#F2ECE1]'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
                 }`}
               >
                 ทั้งหมด ({stats.totalRows})
@@ -440,43 +429,42 @@ export const YouTubeDateSyncTabContent: React.FC<
               <button
                 type="button"
                 onClick={() => setFilterTab('MATCHED')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer tabular-nums ${
                   filterTab === 'MATCHED'
-                    ? 'bg-[#2E7D32] text-white'
-                    : 'bg-[#EEF5EE] text-[#1C4824] hover:bg-[#E2EFE2]'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                 }`}
               >
-                จับคู่กับ EP สำเร็จ ({stats.matchedRowsCount})
+                จับคู่สำเร็จ ({stats.matchedRowsCount})
               </button>
               <button
                 type="button"
                 onClick={() => setFilterTab('UNMATCHED')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer tabular-nums ${
                   filterTab === 'UNMATCHED'
-                    ? 'bg-amber-700 text-white'
-                    : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
                 }`}
               >
-                ยังไม่พบคู่ในคลัง ({stats.unmatchedRowsCount})
+                ยังไม่พบคู่ ({stats.unmatchedRowsCount})
               </button>
 
-              <span className="text-xs text-[#6E5F52] ml-2">
-                ฟุตเทจย่อยที่จะคำนวณวันพักใหม่:{' '}
-                <strong className="font-mono font-extrabold text-[#1C4824]">
+              <span className="text-xs text-slate-500 ml-2">
+                คำนวณพักใหม่{' '}
+                <strong className="font-mono tabular-nums font-bold text-indigo-700">
                   {stats.uniqueAffectedFootagesCount} ช็อต
                 </strong>
               </span>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              {/* Toggle Paste Box Button */}
               <button
                 type="button"
                 onClick={() => setIsPasteExpanded((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF5EC] hover:bg-[#F2E8D8] text-[#5C4D3C] border border-[#E2D5C4] transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 transition-colors cursor-pointer shrink-0"
               >
-                <ClipboardPaste className="w-3.5 h-3.5 text-[#3B6845]" />
-                <span>{isPasteExpanded ? 'ย่อช่องวางข้อความ' : 'แก้ไขข้อมูลที่วาง'}</span>
+                <ClipboardPaste className="w-3.5 h-3.5 text-indigo-600" />
+                <span>{isPasteExpanded ? 'ย่อช่องวาง' : 'แก้ไขข้อมูลที่วาง'}</span>
                 {isPasteExpanded ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
@@ -487,46 +475,45 @@ export const YouTubeDateSyncTabContent: React.FC<
               <button
                 type="button"
                 onClick={handleClearPaste}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF7F2] hover:bg-[#FDF4EB] text-[#7D6E61] hover:text-[#B44335] border border-[#E2D5C4] transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 transition-colors cursor-pointer shrink-0"
                 title="ล้างข้อมูลที่วางทั้งหมด"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>ล้างข้อมูล</span>
+                <span>ล้าง</span>
               </button>
 
-              {/* Search input */}
               <div className="relative flex-1 sm:w-64">
-                <Search className="w-3.5 h-3.5 text-[#8C7E70] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ค้นหาชื่อคลิป หรือ วันที่..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#E2D5C4] text-xs text-[#2D2926] focus:outline-none focus:bg-white focus:border-[#3B6845]"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50/80 border border-indigo-100/90 text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-indigo-400"
                 />
               </div>
             </div>
           </div>
 
           {/* Interactive Preview Table */}
-          <div className="bg-white rounded-2xl border border-[#E8DFD3] overflow-hidden shadow-2xs">
+          <div className="bg-white/95 rounded-2xl border border-indigo-100/90 overflow-hidden shadow-2xs">
             <div className="overflow-x-auto scrollbar-thin">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-[#FAF7F2] text-[11px] font-bold text-[#6E5F52] border-b border-[#E8DFD3] sticky top-0 z-10">
+                <thead className="bg-indigo-50/55 text-[11px] font-bold text-slate-600 border-b border-indigo-100/90 sticky top-0 z-10">
                   <tr>
                     <th className="p-3 w-10 text-center">เลือก</th>
                     <th className="p-3 w-48">วันที่ & รอบเวลาจาก YouTube</th>
-                    <th className="p-3 min-w-[230px]">ชื่อคลิปจาก YouTube (ตัด #แท็ก อัตโนมัติ)</th>
-                    <th className="p-3 min-w-[250px]">จับคู่กับ EP ในระบบ (เลือกเปลี่ยนได้)</th>
+                    <th className="p-3 min-w-[230px]">ชื่อคลิปจาก YouTube</th>
+                    <th className="p-3 min-w-[250px]">จับคู่กับ EP ในระบบ</th>
                     <th className="p-3 w-52">การอัปเดตวันที่ & ฟุตเทจย่อย</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F0E9DE] text-xs">
+                <tbody className="divide-y divide-indigo-100/70 text-xs">
                   {filteredRows.length === 0 ? (
                     <tr>
                       <td
                         colSpan={5}
-                        className="p-8 text-center text-xs text-[#8C7E70]"
+                        className="p-8 text-center text-xs text-slate-400"
                       >
                         ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา
                       </td>
@@ -542,22 +529,20 @@ export const YouTubeDateSyncTabContent: React.FC<
                           key={row.rowIndex}
                           className={`transition-colors ${
                             isChecked
-                              ? 'bg-[#F6FAF6] hover:bg-[#EDF6ED]'
-                              : 'bg-white hover:bg-[#FAF8F5]'
+                              ? 'bg-sky-50/25 hover:bg-sky-50/55'
+                              : 'bg-white hover:bg-slate-50/80'
                           }`}
                         >
-                          {/* 1. Checkbox */}
                           <td className="p-3 text-center align-top">
                             <input
                               type="checkbox"
                               disabled={!isMatched}
                               checked={isChecked}
                               onChange={() => handleToggleRow(row.rowIndex)}
-                              className="w-4 h-4 rounded text-[#3B6845] focus:ring-[#8FA892] border-slate-300 cursor-pointer disabled:opacity-40"
+                              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-400 border-indigo-200 cursor-pointer disabled:opacity-40"
                             />
                           </td>
 
-                          {/* 2. Parsed Date & Slot */}
                           <td className="p-3 align-top">
                             <div className="flex items-center gap-1.5">
                               <input
@@ -569,35 +554,33 @@ export const YouTubeDateSyncTabContent: React.FC<
                                     [row.rowIndex]: e.target.value,
                                   }))
                                 }
-                                className="px-2 py-1 rounded-lg border border-[#E2D5C4] bg-white font-mono text-xs font-bold text-[#2D2926] focus:outline-none focus:border-[#3B6845]"
+                                className="px-2 py-1 rounded-lg border border-indigo-100/90 bg-white font-mono tabular-nums text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-400"
                               />
                             </div>
-                            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-[#6E5F52] font-mono">
+                            <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-500 font-mono tabular-nums">
                               {row.publishSlot === 'MORNING_0600' ? (
                                 <>
-                                  <Sun className="w-3 h-3 text-amber-600" />
+                                  <Sun className="w-3 h-3 text-amber-500" />
                                   <span>{row.publishTime} น. (รอบเช้า)</span>
                                 </>
                               ) : (
                                 <>
-                                  <Moon className="w-3 h-3 text-indigo-600" />
+                                  <Moon className="w-3 h-3 text-indigo-500" />
                                   <span>{row.publishTime} น. (รอบเย็น)</span>
                                 </>
                               )}
                             </div>
                           </td>
 
-                          {/* 3. YouTube Title */}
                           <td className="p-3 align-top">
-                            <div className="font-bold text-[#2D2926] leading-snug">
+                            <div className="font-bold text-slate-900 leading-snug">
                               {row.cleanTitleNoHashtags}
                             </div>
-                            <div className="text-[11px] text-[#8C7E70] truncate max-w-xs mt-0.5">
+                            <div className="text-[11px] text-slate-400 truncate max-w-xs mt-0.5">
                               ต้นฉบับ: {row.rawYouTubeTitle}
                             </div>
                           </td>
 
-                          {/* 4. Matched Episode Selector */}
                           <td className="p-3 align-top">
                             <select
                               value={row.matchedEpisode?.id || ''}
@@ -609,8 +592,8 @@ export const YouTubeDateSyncTabContent: React.FC<
                               }
                               className={`w-full px-2.5 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none ${
                                 row.matchedEpisode
-                                  ? 'bg-[#EEF5EE] border-[#A8D5AE] text-[#1C4824]'
-                                  : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                                  ? 'bg-emerald-50/75 border-emerald-200 text-emerald-900'
+                                  : 'bg-amber-50/80 border-amber-200 text-amber-900'
                               }`}
                             >
                               <option value="">
@@ -623,19 +606,19 @@ export const YouTubeDateSyncTabContent: React.FC<
                               ))}
                             </select>
 
-                            <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+                            <div className="mt-1 flex items-center gap-1.5 text-[10.5px]">
                               {row.matchConfidence === 'EXACT' && (
-                                <span className="text-[#2E7D32] font-semibold">
+                                <span className="text-emerald-700 font-semibold">
                                   ✓ ชื่อตรงกัน 100%
                                 </span>
                               )}
                               {row.matchConfidence === 'SERIES_EP' && (
-                                <span className="text-[#2E7D32] font-semibold">
+                                <span className="text-emerald-700 font-semibold">
                                   ✓ จับคู่จากชื่อซีรีส์ + EP.{row.extractedEpNo}
                                 </span>
                               )}
                               {row.matchConfidence === 'FUZZY_EP' && (
-                                <span className="text-teal-700 font-semibold">
+                                <span className="text-sky-700 font-semibold">
                                   ≈ จับคู่ใกล้เคียง + EP.{row.extractedEpNo}
                                 </span>
                               )}
@@ -647,30 +630,28 @@ export const YouTubeDateSyncTabContent: React.FC<
                               {row.matchConfidence === 'UNMATCHED' && (
                                 <span className="text-amber-700 flex items-center gap-1">
                                   <AlertCircle className="w-3 h-3" />
-                                  <span>ไม่พบชื่อ EP นี้ในคลัง (หากยังไม่ได้สร้าง EP ให้ทำขั้นที่ 1 ก่อน)</span>
+                                  <span>ไม่พบชื่อ EP นี้ในคลัง</span>
                                 </span>
                               )}
                             </div>
                           </td>
 
-                          {/* 5. Date Comparison & Sub-Footage Impact */}
                           <td className="p-3 align-top">
                             {row.matchedEpisode ? (
                               <div className="space-y-1">
-                                <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                                <div className="flex items-center gap-1.5 font-mono tabular-nums text-[11px]">
                                   <span className="text-slate-400 line-through">
                                     {row.matchedEpisode.publishDate}
                                   </span>
-                                  <ArrowRight className="w-3 h-3 text-[#3B6845]" />
-                                  <span className="font-bold text-[#1C4824]">
+                                  <ArrowRight className="w-3 h-3 text-indigo-500" />
+                                  <span className="font-bold text-emerald-700">
                                     {row.publishDate}
                                   </span>
                                 </div>
-                                <div className="text-[10px] text-[#5C5349] flex items-center gap-1">
-                                  <Film className="w-3 h-3 text-[#3B6845]" />
+                                <div className="text-[10.5px] text-slate-500 flex items-center gap-1 font-mono tabular-nums">
+                                  <Film className="w-3 h-3 text-indigo-500" />
                                   <span>
-                                    คำนวณ Cooldown ฟุตเทจย่อยใหม่{' '}
-                                    <strong>{row.affectedFootageIds.length} ช็อต</strong>
+                                    Cooldown ใหม่ {row.affectedFootageIds.length} ช็อต
                                   </span>
                                 </div>
                               </div>
@@ -689,51 +670,51 @@ export const YouTubeDateSyncTabContent: React.FC<
         </div>
       )}
 
-      {/* 3. Sticky Bottom Action Bar (Matches BaseModal Footer Aesthetic) */}
-      <div className="px-4 sm:px-6 py-3 bg-[#F6F1E9] border-t border-[#E6DDD0] shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 3. Sticky Bottom Action Bar */}
+      <div className="px-4 sm:px-6 py-3 bg-white/95 border-t border-indigo-100/90 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={isSyncing}
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border border-[#E2D5C4] transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition-colors cursor-pointer disabled:opacity-50"
           >
             ยกเลิก
           </button>
 
-          <label className="inline-flex items-center gap-2 text-xs text-[#4A4138] cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={syncSubFootageCreatedAt}
               onChange={(e) => setSyncSubFootageCreatedAt(e.target.checked)}
-              className="w-4 h-4 rounded text-[#3B6845] focus:ring-[#8FA892] border-slate-300 cursor-pointer"
+              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-400 border-indigo-200 cursor-pointer"
             />
             <span>
-              ปรับวันนำเข้าคลัง (<strong>createdAt</strong>) ของฟุตเทจย่อยใน EP ให้ตรงกับวันเผยแพร่จริงด้วย
+              ปรับวันนำเข้าคลัง (<strong>createdAt</strong>) ของฟุตเทจย่อยให้ตรงกับวันเผยแพร่จริงด้วย
             </span>
           </label>
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto">
           {isSyncing && (
-            <span className="text-xs font-bold text-[#2E7D32] animate-pulse">
+            <span className="text-xs font-bold text-indigo-700">
               {syncStatusText}
             </span>
           )}
           <button
             type="button"
             disabled={isSyncing || selectedMatchedRows.length === 0}
-            onClick={handleExecuteDateSync}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+            onClick={() => void handleExecuteDateSync()}
+            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
               selectedMatchedRows.length > 0 && !isSyncing
-                ? 'bg-[#3B6845] hover:bg-[#2D5236] text-white shadow-xs hover:shadow-md'
-                : 'bg-[#E5DED4] text-[#8E8174] border border-[#D8CFC3] cursor-not-allowed opacity-70'
+                ? 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            <span>
+            <span className="tabular-nums">
               {selectedMatchedRows.length > 0
-                ? `ยืนยันอัปเดตวันที่ & คำนวณวันพักฟุตเทจใหม่ (${selectedMatchedRows.length} ตอน) ➔`
+                ? `ยืนยันอัปเดตวันที่ (${selectedMatchedRows.length} ตอน)`
                 : 'กรุณาวางข้อมูลวันที่และชื่อคลิปเพื่อซิงค์'}
             </span>
           </button>

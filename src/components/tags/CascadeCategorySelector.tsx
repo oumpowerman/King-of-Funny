@@ -204,7 +204,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
     return (
       <div
         key={`picker-tier-${tier}`}
-        className="flex flex-col rounded-2xl border border-[#E5DED4] bg-white overflow-hidden shadow-2xs"
+        className="flex flex-col rounded-2xl border border-indigo-100/90 bg-white overflow-hidden shadow-2xs"
       >
         {/* Tier Column Header */}
         <div
@@ -222,7 +222,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                 {theme.title}
               </span>
               {selectedInThisTier > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#EEF5EE] text-[#1C4824] border border-[#BAD8BF]">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   เลือก {selectedInThisTier}
                 </span>
               )}
@@ -237,7 +237,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                 subCategoryOptions[0] || DEFAULT_UNCLASSIFIED_SUBCATEGORY
               )
             }
-            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-[#FAF7F2] text-[#3D332A] border border-[#D8C9B8] transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-indigo-50 text-slate-700 border border-indigo-200/80 transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-3 h-3" />
             <span>สร้างแท็ก</span>
@@ -252,7 +252,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               onSubmit={(e) => handleCreateQuickTag(e, tier)}
-              className="overflow-hidden border-b border-[#E5DED4] bg-[#FAF8F5]"
+              className="overflow-hidden border-b border-indigo-100/90 bg-sky-50/40"
             >
               <div className="p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -265,14 +265,14 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                     aria-invalid={Boolean(quickAddConflict)}
                     className={`flex-1 min-w-[120px] px-2 py-1 rounded-lg border text-xs focus:outline-none ${
                       quickAddConflict
-                        ? 'bg-[#FFF8F8] border-[#C94A4A] text-[#991B1B]'
-                        : 'bg-white border-[#D8C5A6] text-[#3D332A]'
+                        ? 'bg-rose-50 border-rose-400 text-rose-800'
+                        : 'bg-white border-indigo-200 text-slate-800'
                     }`}
                   />
                   <select
                     value={newTagSubCat}
                     onChange={(e) => setNewTagSubCat(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-white border border-[#D8C5A6] text-[11px] font-semibold text-[#3D332A]"
+                    className="px-2 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-semibold text-slate-700"
                   >
                     {subCategoryOptions.map((sc) => (
                       <option key={sc} value={sc}>
@@ -285,9 +285,9 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                   <div
                     role="alert"
                     aria-live="polite"
-                    className="flex items-start gap-1.5 px-2 py-1 rounded-lg bg-[#FDF2F2] border border-[#F2C4C4] text-[11px] font-semibold text-[#B91C1C]"
+                    className="flex items-start gap-1.5 px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700"
                   >
-                    <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
                     <span className="leading-snug">{quickAddConflict.message}</span>
                   </div>
                 )}
@@ -295,7 +295,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                   <button
                     type="button"
                     onClick={() => setAddingInTier(null)}
-                    className="px-2 py-0.5 text-[11px] text-[#7D6E61] cursor-pointer"
+                    className="px-2 py-0.5 text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     ยกเลิก
                   </button>
@@ -313,7 +313,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
         </AnimatePresence>
 
         {/* Sub-category Sections */}
-        <div className="p-2.5 space-y-2.5 lg:max-h-72 lg:overflow-y-auto scrollbar-thin bg-[#FAF8F5]">
+        <div className="p-2.5 space-y-2.5 lg:max-h-72 lg:overflow-y-auto scrollbar-thin bg-sky-50/25">
           {groups.map(({ subCategory, tags: subTags }) => {
             const subKey = `${tier}__${subCategory}`;
             const isCollapsed =
@@ -326,8 +326,8 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                 key={subKey}
                 className={`rounded-xl border overflow-hidden ${
                   isUnclassified
-                    ? 'bg-[#FFFDF8] border-[#E8D2AE]'
-                    : 'bg-white border-[#E5DED4]'
+                    ? 'bg-amber-50/40 border-amber-200'
+                    : 'bg-white border-indigo-100/90'
                 }`}
               >
                 <button
@@ -340,7 +340,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                   }
                   className={`w-full px-2.5 py-1.5 border-b flex items-center justify-between gap-1.5 text-left cursor-pointer ${
                     isUnclassified
-                      ? 'bg-[#FEF6E6] border-[#E8D2AE]'
+                      ? 'bg-amber-50 border-amber-200'
                       : `${theme.subHeaderBg} ${theme.subHeaderBorder}`
                   }`}
                 >
@@ -350,13 +350,13 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                       transition={{ duration: 0.18 }}
                       className="inline-flex shrink-0"
                     >
-                      <ChevronDown className="w-3.5 h-3.5 text-[#524538] shrink-0" />
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                     </motion.span>
-                    <span className="text-[11px] font-extrabold text-[#3D332A] truncate">
+                    <span className="text-[11px] font-extrabold text-slate-800 truncate">
                       {subCategory}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-white text-[#6E5F52] border border-black/10 tabular-nums shrink-0">
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-white text-slate-600 border border-indigo-100 tabular-nums shrink-0">
                     {subTags.length}
                   </span>
                 </button>
@@ -372,7 +372,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                     >
                       <div className="p-2">
                         {subTags.length === 0 ? (
-                          <p className="text-[11px] text-[#8C7B6C] italic text-center py-1">
+                          <p className="text-[11px] text-slate-400 italic text-center py-1">
                             ยังไม่มีแท็กในหมวดนี้
                           </p>
                         ) : (
@@ -386,14 +386,14 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                                   onClick={() => handleToggleTag(tag.id)}
                                   className={`text-xs px-2.5 py-1 rounded-xl font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                                     isSelected
-                                      ? 'bg-[#D5EBDA] text-[#144220] font-bold border border-[#AED7B7] shadow-2xs ring-1 ring-[#C5E6CD]'
-                                      : 'bg-[#FAF8F5] text-[#4A3F31] border border-[#DFD7CA] hover:bg-[#EDF6F0] hover:border-[#C5DFCC]'
+                                      ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-300 shadow-2xs ring-1 ring-indigo-200'
+                                      : 'bg-sky-50/40 text-slate-700 border border-indigo-100/90 hover:bg-indigo-50/70 hover:border-indigo-200'
                                   }`}
                                 >
                                   {isSelected ? (
-                                    <Check className="w-3 h-3 text-[#1B572A] shrink-0" />
+                                    <Check className="w-3 h-3 text-indigo-600 shrink-0" />
                                   ) : (
-                                    <Plus className="w-3 h-3 text-[#88A891] shrink-0" />
+                                    <Plus className="w-3 h-3 text-slate-400 shrink-0" />
                                   )}
                                   <span className="text-xs shrink-0">
                                     {getEntityIcon(tag)}
@@ -417,18 +417,18 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
   };
 
   return (
-    <div className="space-y-3 bg-[#FAF8F5] p-3 sm:p-4 rounded-2xl border border-[#E8E2D8] shadow-2xs">
+    <div className="space-y-3 bg-sky-50/40 p-3 sm:p-4 rounded-2xl border border-indigo-100/90 shadow-2xs">
       {!hideHeaderAndTray && (
         <>
           {/* Header bar with Studio Settings Link */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div>
-              <label className="text-sm font-bold text-[#3D3429] flex items-center gap-1.5">
-                <Tags className="w-4 h-4 text-[#7D5630] shrink-0" />
+              <label className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <Tags className="w-4 h-4 text-indigo-600 shrink-0" />
                 {label}
               </label>
               {helperText && (
-                <p className="text-xs text-[#706456] mt-0.5 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                   {helperText}
                 </p>
               )}
@@ -437,20 +437,20 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
             <button
               type="button"
               onClick={() => setIsThreeTierManagerOpen(true)}
-              className="text-xs font-bold text-[#5C4426] hover:text-[#382613] bg-[#F2EBD9] hover:bg-[#EAE0CB] border border-[#DFD4BE] px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
               title="เปิดสตูดิโอจัดการระบบแท็ก 3 ชั้นและหมวดหมู่ย่อย"
             >
-              <Settings className="w-3.5 h-3.5 text-[#7D5630]" />
+              <Settings className="w-3.5 h-3.5 text-indigo-600" />
               <span>สตูดิโอแท็ก 3 ชั้น</span>
             </button>
           </div>
 
           {/* Selected Tags Tray */}
-          <div className="bg-white rounded-xl p-3 border border-[#E5DED4] shadow-2xs space-y-2">
+          <div className="bg-white rounded-xl p-3 border border-indigo-100/90 shadow-2xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-bold text-[#3E3428] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#8C673B]" />
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
                   <span>ป้ายแท็กที่ติดกับคลิปนี้ ({realSelectedTagIds.length}):</span>
                 </span>
               </div>
@@ -459,7 +459,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                 <button
                   type="button"
                   onClick={handleSelectStagingDefault}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1 bg-[#FBF7F0] hover:bg-[#F3EBD9] text-[#735123] border border-[#E3D7BF]"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200"
                 >
                   <Inbox className="w-3 h-3" />
                   <span>ย้ายไปพื้นที่พัก</span>
@@ -468,8 +468,8 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
             </div>
 
             {isCurrentlyInStaging ? (
-              <div className="flex items-center gap-2 p-2 bg-[#FEF9F0] border border-[#F2E1C4] rounded-lg text-xs text-[#7E5522]">
-                <Inbox className="w-4 h-4 text-[#A67438] shrink-0" />
+              <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                <Inbox className="w-4 h-4 text-amber-600 shrink-0" />
                 <span className="font-medium">
                   ยังไม่ได้ติดแท็กจริง — คลิกเลือกป้ายแท็กด้านล่างได้เลย
                 </span>
@@ -497,19 +497,19 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
       {/* Fast Search Bar across all 3 Tiers (+ Studio link when header is hidden) */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 text-[#9C9183] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="ค้นหาแท็กด่วนข้ามทั้ง 3 ชั้น..."
-            className="w-full pl-9 pr-8 py-1.5 sm:py-2 text-xs sm:text-sm bg-white border border-[#DFD7CA] rounded-xl placeholder:text-[#9E9487] text-[#3A3125] focus:outline-hidden focus:ring-2 focus:ring-[#D5C2A5] focus:border-[#C2AE8F] transition-colors"
+            className="w-full pl-9 pr-8 py-1.5 sm:py-2 text-xs sm:text-sm bg-white border border-indigo-200/80 rounded-xl placeholder:text-slate-400 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9E9487] hover:text-[#524637] p-0.5 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -520,10 +520,10 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
           <button
             type="button"
             onClick={() => setIsThreeTierManagerOpen(true)}
-            className="text-xs font-bold text-[#5C4426] hover:text-[#382613] bg-[#F2EBD9] hover:bg-[#EAE0CB] border border-[#DFD4BE] px-2.5 py-1.5 sm:py-2 rounded-xl transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+            className="text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 sm:py-2 rounded-xl transition-colors flex items-center gap-1 cursor-pointer shrink-0"
             title="เปิดสตูดิโอจัดการระบบแท็ก 3 ชั้น"
           >
-            <Settings className="w-3.5 h-3.5 text-[#7D5630]" />
+            <Settings className="w-3.5 h-3.5 text-indigo-600" />
             <span className="hidden sm:inline">สตูดิโอแท็ก 3 ชั้น</span>
             <span className="sm:hidden">สตูดิโอ</span>
           </button>
@@ -531,7 +531,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
       </div>
 
       {/* Mobile Tier Switcher (< lg) */}
-      <div className="grid grid-cols-3 gap-1.5 lg:hidden bg-[#EFECE6] p-1 rounded-xl border border-[#DFD7CA]">
+      <div className="grid grid-cols-3 gap-1.5 lg:hidden bg-indigo-50/70 p-1 rounded-xl border border-indigo-100/90">
         {([1, 2, 3] as CategoryTier[]).map((t) => {
           const isActive = mobileActiveTier === t;
           const tConfig = TIER_THEME_CONFIGS[t];
@@ -550,16 +550,16 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
               className={`py-1.5 px-2 rounded-lg text-xs font-extrabold transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                 isActive
                   ? `${tConfig.badgeBg} ${tConfig.badgeTextCls} shadow-xs`
-                  : 'text-[#6A5D4F] hover:text-[#3D332A]'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <span>TIER {t}</span>
               {selectedCount > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
                     isActive
                       ? 'bg-white/25 text-white'
-                      : 'bg-[#D5EBDA] text-[#144220]'
+                      : 'bg-indigo-100 text-indigo-700'
                   }`}
                 >
                   {selectedCount}

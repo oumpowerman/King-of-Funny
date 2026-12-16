@@ -1,0 +1,700 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  AlertTriangle,
+  Check,
+  Clapperboard,
+  CloudUpload,
+  ExternalLink,
+  Link2,
+  Loader2,
+  Mic,
+  Play,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Episode, MasterVideoInfo } from '../../../types/episode.types';
+import { useAuth } from '../../../context/AuthContext';
+import { useCMS } from '../../../context/CMSContext';
+import { CoverChannelOption } from '../../../services/episodeCoverDriveService';
+import {
+  EpisodeMediaAssetInfo,
+  EpisodeMediaAssetKind,
+  EpisodeMediaUploadError,
+  EpisodeMediaUploadProgress,
+  fetchAuthenticatedDriveMediaBlobUrl,
+  formatMediaBytes,
+  parseManualMediaLink,
+  uploadEpisodeMediaToDrive,
+} from '../../../services/episodeMediaDriveService';
+
+interface EpisodeMediaAssetSlotProps {
+  episode: Episode;
+  kind: EpisodeMediaAssetKind;
+  asset: EpisodeMediaAssetInfo;
+  activeChannel: CoverChannelOption;
+  fallbackRootFolder: string;
+  onRequestOpenFolderConfig: () => void;
+}
+
+export const EpisodeMediaAssetSlot: React.FC<EpisodeMediaAssetSlotProps> = ({
+  episode,
+  kind,
+  asset,
+  activeChannel,
+  fallbackRootFolder,
+  onRequestOpenFolderConfig,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const { driveAccessToken, signInWithGoogle } = useAuth();
+  const { updateEpisodeMasterInfo } = useCMS();
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] =
+    useState<EpisodeMediaUploadProgress | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsDriveConnect, setNeedsDriveConnect] = useState(false);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  const [isManualLinkOpen, setIsManualLinkOpen] = useState(false);
+  const [manualLinkInput, setManualLinkInput] = useState('');
+
+  // On-demand inline media preview state
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const isVoiceover = kind === 'VOICEOVER';
+  const title = isVoiceover ? 'ไฟล์เสียงพากย์จริง' : 'Intro เปิดคลิป (MP4)';
+  const acceptAttr = isVoiceover
+    ? 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac'
+    : 'video/*,.mp4,.mov,.webm,.mkv,.m4v';
+  const formatHint = isVoiceover
+    ? 'MP3 · WAV · M4A · สูงสุด 100 MB'
+    : 'MP4 · MOV · WebM · สูงสุด 500 MB';
+
+  useEffect(() => {
+    setErrorMessage(null);
+    setNeedsDriveConnect(false);
+    setSuccessNotice(null);
+    setIsManualLinkOpen(false);
+    setManualLinkInput('');
+    setIsPreviewOpen(false);
+    setPreviewSrc(null);
+    setPreviewError(null);
+  }, [episode.id, asset.url, asset.driveFileId]);
+
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort();
+    };
+  }, []);
+
+  const persistAssetPatch = useCallback(
+    (payload: {
+      url: string;
+      driveFileId: string;
+      fileName: string;
+      sizeBytes?: number;
+      updatedAt: string;
+    }) => {
+      const patch: Partial<MasterVideoInfo> = isVoiceover
+        ? {
+            voiceoverUrl: payload.url,
+            voiceoverDriveFileId: payload.driveFileId,
+            voiceoverFileName: payload.fileName,
+            voiceoverSizeBytes: payload.sizeBytes ?? 0,
+            voiceoverUpdatedAt: payload.updatedAt,
+          }
+        : {
+            introVideoUrl: payload.url,
+            introDriveFileId: payload.driveFileId,
+            introFileName: payload.fileName,
+            introSizeBytes: payload.sizeBytes ?? 0,
+            introUpdatedAt: payload.updatedAt,
+          };
+      updateEpisodeMasterInfo(episode.id, patch);
+    },
+    [episode.id, isVoiceover, updateEpisodeMasterInfo]
+  );
+
+  const handleUploadFile = useCallback(
+    async (file: File) => {
+      if (isUploading) return;
+      setErrorMessage(null);
+      setNeedsDriveConnect(false);
+      setSuccessNotice(null);
+      setIsUploading(true);
+      setUploadProgress({ loadedBytes: 0, totalBytes: file.size, percent: 1 });
+
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+
+      try {
+        let token = driveAccessToken;
+        if (!token) {
+          try {
+            token = await signInWithGoogle();
+          } catch (authErr) {
+            setNeedsDriveConnect(true);
+            setErrorMessage(
+              authErr instanceof Error
+                ? authErr.message
+                : 'กรุณาเชื่อมต่อ Google Drive ก่อนอัปโหลดไฟล์'
+            );
+            return;
+          }
+        }
+
+        const result = await uploadEpisodeMediaToDrive({
+          accessToken: token,
+          episode,
+          file,
+          kind,
+          channelId: activeChannel.channelId,
+          channelName: activeChannel.channelName,
+          channelFolderConfig: activeChannel.folderConfig,
+          fallbackRootFolderUrlOrId: fallbackRootFolder,
+          signal: controller.signal,
+          onProgress: (p) => setUploadProgress(p),
+        });
+
+        persistAssetPatch({
+          url: result.webViewLink,
+          driveFileId: result.fileId,
+          fileName: result.fileName,
+          sizeBytes: result.sizeBytes,
+          updatedAt: new Date().toISOString(),
+        });
+
+        setSuccessNotice(`อัปโหลดเข้า ${result.targetFolderLabel} แล้ว`);
+        window.setTimeout(() => setSuccessNotice(null), 3500);
+      } catch (err) {
+        if (err instanceof EpisodeMediaUploadError) {
+          if (err.code === 'ABORTED') return;
+          if (
+            err.code === 'DRIVE_AUTH_REQUIRED' ||
+            err.code === 'DRIVE_AUTH_EXPIRED'
+          ) {
+            setNeedsDriveConnect(true);
+          }
+          if (err.code === 'FOLDER_NOT_CONFIGURED') {
+            onRequestOpenFolderConfig();
+          }
+          setErrorMessage(err.message);
+        } else {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : 'อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่'
+          );
+        }
+      } finally {
+        if (uploadAbortRef.current === controller) {
+          uploadAbortRef.current = null;
+        }
+        setIsUploading(false);
+        setUploadProgress(null);
+      }
+    },
+    [
+      isUploading,
+      driveAccessToken,
+      signInWithGoogle,
+      episode,
+      kind,
+      activeChannel,
+      fallbackRootFolder,
+      persistAssetPatch,
+      onRequestOpenFolderConfig,
+    ]
+  );
+
+  const handleDropFile = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) {
+      void handleUploadFile(dropped);
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (picked) {
+      void handleUploadFile(picked);
+    }
+  };
+
+  const handleSaveManualLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseManualMediaLink(manualLinkInput);
+    if (!parsed) {
+      setErrorMessage('กรุณาวางลิงก์ Google Drive หรือ URL ที่ขึ้นต้นด้วย https://');
+      return;
+    }
+
+    const fallbackName = isVoiceover
+      ? `${episode.id}_VOICEOVER.mp3`
+      : `${episode.id}_INTRO.mp4`;
+
+    persistAssetPatch({
+      url: parsed.url,
+      driveFileId: parsed.driveFileId || '',
+      fileName: asset.fileName || fallbackName,
+      sizeBytes: asset.sizeBytes || 0,
+      updatedAt: new Date().toISOString(),
+    });
+    setManualLinkInput('');
+    setIsManualLinkOpen(false);
+    setErrorMessage(null);
+    setSuccessNotice('บันทึกลิงก์ไฟล์แล้ว');
+    window.setTimeout(() => setSuccessNotice(null), 2500);
+  };
+
+  const handleRemoveAsset = () => {
+    persistAssetPatch({
+      url: '',
+      driveFileId: '',
+      fileName: '',
+      sizeBytes: 0,
+      updatedAt: '',
+    });
+    setIsPreviewOpen(false);
+    setPreviewSrc(null);
+    setPreviewError(null);
+    setErrorMessage(null);
+    setSuccessNotice(null);
+  };
+
+  const handleTogglePreview = async () => {
+    if (isPreviewOpen) {
+      setIsPreviewOpen(false);
+      return;
+    }
+
+    setIsPreviewOpen(true);
+    setPreviewError(null);
+    if (previewSrc) return;
+
+    if (asset.driveFileId) {
+      setIsLoadingPreview(true);
+      try {
+        let token = driveAccessToken;
+        if (!token) {
+          token = await signInWithGoogle();
+        }
+        const blobUrl = await fetchAuthenticatedDriveMediaBlobUrl(
+          asset.driveFileId,
+          token
+        );
+        if (!blobUrl) {
+          setPreviewError(
+            'โหลดพรีวิวจาก Drive ไม่สำเร็จ สามารถกดเปิดใน Drive แทนได้'
+          );
+        } else {
+          setPreviewSrc(blobUrl);
+        }
+      } catch (err) {
+        setPreviewError(
+          err instanceof Error
+            ? err.message
+            : 'กรุณาเชื่อมต่อ Google Drive เพื่อเล่นพรีวิวไฟล์นี้'
+        );
+      } finally {
+        setIsLoadingPreview(false);
+      }
+    } else if (asset.url) {
+      setPreviewSrc(asset.url);
+    }
+  };
+
+  const uploadFraction = uploadProgress
+    ? Math.min(1, Math.max(0.02, uploadProgress.percent / 100))
+    : 0;
+
+  return (
+    <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5 min-w-0">
+      {/* Sub-header */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+              isVoiceover
+                ? 'bg-sky-50 text-sky-600'
+                : 'bg-pink-50 text-pink-600'
+            }`}
+          >
+            {isVoiceover ? (
+              <Mic className="w-3.5 h-3.5" />
+            ) : (
+              <Clapperboard className="w-3.5 h-3.5" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <h5 className="text-xs font-bold text-slate-900 truncate">
+              {title}
+            </h5>
+            <div className="text-[10.5px] text-slate-400 font-mono tabular-nums truncate">
+              {formatHint}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsManualLinkOpen((prev) => !prev)}
+          aria-label={`วางลิงก์ ${title}`}
+          title="วางลิงก์ Google Drive เอง"
+          className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+            isManualLinkOpen
+              ? isVoiceover
+                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                : 'bg-pink-50 text-pink-700 border-pink-200'
+              : 'bg-white hover:bg-slate-50 text-slate-400 hover:text-slate-700 border-slate-200/80'
+          }`}
+        >
+          <Link2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Collapsible Manual Link Input */}
+      <AnimatePresence initial={false}>
+        {isManualLinkOpen && (
+          <motion.form
+            key="manual-media-link"
+            onSubmit={handleSaveManualLink}
+            initial={
+              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+            }
+            animate={{ opacity: 1, y: 0 }}
+            exit={
+              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+            }
+            transition={{ duration: 0.14 }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="url"
+              value={manualLinkInput}
+              onChange={(e) => setManualLinkInput(e.target.value)}
+              placeholder="วางลิงก์ไฟล์ Google Drive (https://...)"
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-50/80 focus:bg-white border border-indigo-100 rounded-xl focus:outline-hidden focus:border-indigo-300"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>ใช้ลิงก์</span>
+            </button>
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      {/* Hidden File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={acceptAttr}
+        onChange={handleFileInputChange}
+        className="hidden"
+      />
+
+      {/* Uploading / Populated / Empty Dropzone */}
+      {isUploading && uploadProgress ? (
+        <div
+          className={`rounded-xl p-2.5 space-y-2 ${
+            isVoiceover ? 'bg-sky-50/70' : 'bg-pink-50/70'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 min-w-0 truncate">
+              <Loader2
+                className={`w-3.5 h-3.5 animate-spin shrink-0 ${
+                  isVoiceover ? 'text-sky-600' : 'text-pink-600'
+                }`}
+              />
+              <span className="truncate">
+                กำลังอัปโหลดเข้า {activeChannel.channelName}...
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => uploadAbortRef.current?.abort()}
+              title="ยกเลิกการอัปโหลด"
+              aria-label="ยกเลิกการอัปโหลด"
+              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="w-full h-1.5 rounded-full bg-white/95 overflow-hidden">
+            <motion.div
+              initial={false}
+              animate={{ scaleX: uploadFraction }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: 'easeOut' }
+              }
+              className={`w-full h-full origin-left rounded-full ${
+                isVoiceover
+                  ? 'bg-gradient-to-r from-sky-500 to-indigo-500'
+                  : 'bg-gradient-to-r from-pink-500 to-indigo-500'
+              }`}
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+            <span className="font-bold text-slate-700">
+              {uploadProgress.percent}%
+            </span>
+            <span>
+              {formatMediaBytes(uploadProgress.loadedBytes)} /{' '}
+              {formatMediaBytes(uploadProgress.totalBytes)}
+            </span>
+          </div>
+        </div>
+      ) : asset.hasAsset ? (
+        <div className="space-y-2 min-w-0">
+          {/* Populated Soft-Tinted Strip (No nested border card) */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDragging(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDragging(false);
+            }}
+            onDrop={handleDropFile}
+            className={`rounded-xl px-3 py-2 transition-colors min-w-0 ${
+              isDragging
+                ? 'bg-indigo-50/85 ring-1 ring-inset ring-indigo-400'
+                : isVoiceover
+                ? 'bg-sky-50/50'
+                : 'bg-pink-50/50'
+            }`}
+          >
+            <div
+              className="font-mono text-[11.5px] font-semibold text-slate-800 truncate"
+              title={asset.fileName || asset.url || undefined}
+            >
+              {asset.fileName ||
+                (isVoiceover ? 'ไฟล์เสียงพากย์ประจำตอน' : 'ไฟล์ Intro ประจำตอน')}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+              {asset.sizeBytes ? (
+                <span>{formatMediaBytes(asset.sizeBytes)}</span>
+              ) : null}
+              {asset.sizeBytes && asset.updatedAt ? (
+                <span className="text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+              ) : null}
+              {asset.updatedAt ? (
+                <span>
+                  {new Date(asset.updatedAt).toLocaleDateString('th-TH')}
+                </span>
+              ) : null}
+              {(asset.sizeBytes || asset.updatedAt) && (
+                <span className="text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              <span className="text-emerald-600 font-sans font-semibold">
+                รวมใน ZIP แล้ว
+              </span>
+            </div>
+          </div>
+
+          {/* On-Demand Inline Audio / Video Preview */}
+          <AnimatePresence initial={false}>
+            {isPreviewOpen && (
+              <motion.div
+                key="media-inline-preview"
+                initial={
+                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                exit={
+                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+                }
+                transition={{ duration: 0.14 }}
+                className="rounded-xl bg-slate-50/90 p-2"
+              >
+                {isLoadingPreview ? (
+                  <div className="py-2.5 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                    <span>กำลังโหลดไฟล์จาก Google Drive...</span>
+                  </div>
+                ) : previewError ? (
+                  <div className="py-1.5 px-1 text-[11px] text-rose-600 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{previewError}</span>
+                  </div>
+                ) : previewSrc ? (
+                  isVoiceover ? (
+                    <audio
+                      src={previewSrc}
+                      controls
+                      preload="metadata"
+                      className="w-full h-9"
+                    />
+                  ) : (
+                    <video
+                      src={previewSrc}
+                      controls
+                      preload="metadata"
+                      className="w-full max-h-44 rounded-lg bg-slate-950"
+                    />
+                  )
+                ) : null}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      ) : (
+        /* Compact Horizontal Empty Dropzone */
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(false);
+          }}
+          onDrop={handleDropFile}
+          onClick={() => fileInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          aria-label={`ลากวางหรือเลือก ${title}`}
+          className={`flex-1 min-h-[68px] rounded-xl border border-dashed px-3 py-3 transition-colors cursor-pointer flex items-center justify-center gap-2 text-center ${
+            isDragging
+              ? 'border-indigo-500 bg-indigo-50/80'
+              : isVoiceover
+              ? 'border-sky-200/90 bg-sky-50/30 hover:border-sky-400 hover:bg-sky-50/55'
+              : 'border-pink-200/90 bg-pink-50/30 hover:border-pink-400 hover:bg-pink-50/55'
+          }`}
+        >
+          <CloudUpload
+            className={`w-4 h-4 shrink-0 ${
+              isVoiceover ? 'text-sky-500' : 'text-pink-500'
+            }`}
+          />
+          <span className="text-xs font-semibold text-slate-700">
+            {isVoiceover
+              ? 'ลากไฟล์เสียงมาวาง หรือคลิกเลือก'
+              : 'ลากไฟล์ Intro MP4 มาวาง หรือคลิกเลือก'}
+          </span>
+        </div>
+      )}
+
+      {/* Feedback Notices */}
+      {successNotice && (
+        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span className="truncate">{successNotice}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span className="break-words">{errorMessage}</span>
+          </span>
+          {needsDriveConnect && (
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              เชื่อม Drive
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Compact Action Footer */}
+      {asset.hasAsset && !isUploading && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleTogglePreview()}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+              isPreviewOpen
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : isVoiceover
+                ? 'bg-sky-50 hover:bg-sky-100/80 text-sky-700 border-sky-200/80'
+                : 'bg-pink-50 hover:bg-pink-100/80 text-pink-700 border-pink-200/80'
+            }`}
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>
+              {isPreviewOpen
+                ? 'ซ่อนตัวเล่น'
+                : isVoiceover
+                ? 'ฟังเสียง'
+                : 'ดูตัวอย่าง'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-indigo-100 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <CloudUpload className="w-3.5 h-3.5" />
+            <span>เปลี่ยนไฟล์</span>
+          </button>
+
+          {asset.externalUrl && (
+            <a
+              href={asset.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`เปิด ${title} ใน Google Drive`}
+              title="เปิดใน Google Drive"
+              className="p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border border-indigo-100 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={handleRemoveAsset}
+            aria-label={`ลบ ${title}`}
+            title={`ลบ ${title} ออกจากตอนนี้`}
+            className="p-1.5 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer ml-auto"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

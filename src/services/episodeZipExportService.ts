@@ -10,11 +10,14 @@ import {
   resolveSlotScriptValues,
 } from '../utils/episodeScriptGenerator';
 import { getEpisodeCoverPreviewUrls } from './episodeCoverDriveService';
+import { getEpisodeMediaAssetsInfo } from './episodeMediaDriveService';
 
 export type EpisodeZipExportPhase =
   | 'PREPARING'
   | 'FETCHING_VIDEOS'
   | 'FETCHING_COVER'
+  | 'FETCHING_VOICEOVER'
+  | 'FETCHING_INTRO'
   | 'PACKING_SCRIPTS'
   | 'FINALIZING'
   | 'DONE'
@@ -44,6 +47,8 @@ export interface EpisodeZipExportResult {
   zipSizeBytes: number;
   includedVideosCount: number;
   includedCover: boolean;
+  includedVoiceover: boolean;
+  includedIntro: boolean;
   includedScriptsCount: number;
   warnings: EpisodeZipExportWarning[];
 }
@@ -88,6 +93,11 @@ function extractExtensionFromNameOrMime(
     }
   }
   const mime = (mimeType || '').toLowerCase();
+  if (mime.includes('mpeg') || mime.includes('mp3')) return 'mp3';
+  if (mime.includes('wav')) return 'wav';
+  if (mime.includes('aac') || mime.includes('audio/mp4')) return 'm4a';
+  if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('flac')) return 'flac';
   if (mime.includes('quicktime')) return 'mov';
   if (mime.includes('webm')) return 'webm';
   if (mime.includes('x-matroska')) return 'mkv';
@@ -228,7 +238,6 @@ async function streamDriveFileIntoZip(params: {
 function addTextEntryToZip(zip: Zip, entryPath: string, content: string): void {
   const entry = new ZipPassThrough(entryPath);
   zip.add(entry);
-  // Prefix UTF-8 BOM so Windows Notepad / Premiere / Thai text editors render Thai cleanly
   entry.push(strToU8('\uFEFF' + content), true);
 }
 
@@ -272,7 +281,7 @@ function triggerBlobDownload(blob: Blob, fileName: string): void {
 
 /**
  * Downloads 5 footage videos from Google Drive (Ranks 5 -> 1), editor & voiceover scripts,
- * and episode cover image (if present) into a single uncompressed (STORE mode) ZIP archive.
+ * episode cover image, real voiceover audio, and intro MP4 (if present) into a single STORE-mode ZIP.
  */
 export async function exportEpisodeProductionZip(params: {
   episode: Episode;
@@ -301,6 +310,7 @@ export async function exportEpisodeProductionZip(params: {
   const warnings: EpisodeZipExportWarning[] = [];
   const shortDate = formatThaiShortDateDDMMYY(episode.publishDate);
   const epNo = episode.categoryEpisodeNo || 1;
+  const mediaAssets = getEpisodeMediaAssetsInfo(episode.masterVideoInfo);
 
   // 1. Inspect the 5 ranking slots (Rank 5 -> 1)
   interface PlannedVideo {
@@ -363,7 +373,7 @@ export async function exportEpisodeProductionZip(params: {
     percent: 4,
   });
 
-  // 2. Fetch metadata for planned videos so we get exact extensions & total estimated bytes
+  // 2. Fetch metadata for planned videos + optional voiceover & intro so progress bar reflects total bytes
   let totalEstimatedBytes = 0;
   const readyVideos: PlannedVideo[] = [];
 
@@ -395,9 +405,33 @@ export async function exportEpisodeProductionZip(params: {
     }
   }
 
-  // 3. Setup streaming fflate Zip (STORE mode via ZipPassThrough = zero CPU freeze for MP4s)
+  let voiceoverMeta: DriveFileMeta | null = null;
+  if (mediaAssets.voiceover.driveFileId) {
+    voiceoverMeta = await fetchDriveFileMetadata(
+      mediaAssets.voiceover.driveFileId,
+      accessToken,
+      signal
+    ).catch(() => null);
+    totalEstimatedBytes +=
+      voiceoverMeta?.sizeBytes || mediaAssets.voiceover.sizeBytes || 0;
+  }
+
+  let introMeta: DriveFileMeta | null = null;
+  if (mediaAssets.intro.driveFileId) {
+    introMeta = await fetchDriveFileMetadata(
+      mediaAssets.intro.driveFileId,
+      accessToken,
+      signal
+    ).catch(() => null);
+    totalEstimatedBytes += introMeta?.sizeBytes || mediaAssets.intro.sizeBytes || 0;
+  }
+
+  // 3. Setup streaming fflate Zip (STORE mode via ZipPassThrough = zero CPU freeze)
   const outputChunks: BlobPart[] = [];
   let zipTotalSize = 0;
+  let includedCoverResult = false;
+  let includedVoiceoverResult = false;
+  let includedIntroResult = false;
 
   const zipPromise = new Promise<Blob>((resolve, reject) => {
     const zip = new Zip((err, data, final) => {
@@ -421,6 +455,14 @@ export async function exportEpisodeProductionZip(params: {
         let bytesLoaded = 0;
         let includedVideosCount = 0;
 
+        const computeStreamPercent = (fallbackPercent: number) => {
+          if (totalEstimatedBytes <= 0) return fallbackPercent;
+          return Math.min(
+            96,
+            Math.max(8, Math.round(8 + (bytesLoaded / totalEstimatedBytes) * 86))
+          );
+        };
+
         // 3A. Stream videos sequentially (Ranks 5 -> 1) into 01_Videos/
         for (let i = 0; i < readyVideos.length; i++) {
           if (signal?.aborted) {
@@ -438,11 +480,9 @@ export async function exportEpisodeProductionZip(params: {
           const entryPath = `01_Videos/${fileName}`;
 
           const emitVideoProgress = () => {
-            const videoRatio =
-              totalEstimatedBytes > 0
-                ? Math.min(1, bytesLoaded / totalEstimatedBytes)
-                : (i + 0.5) / Math.max(1, readyVideos.length);
-            const percent = Math.min(90, Math.max(8, Math.round(8 + videoRatio * 80)));
+            const fallback = Math.round(
+              8 + ((i + 0.5) / Math.max(1, readyVideos.length)) * 68
+            );
             onProgress?.({
               phase: 'FETCHING_VIDEOS',
               statusLabel: `กำลังดึงคลิป ${i + 1}/${readyVideos.length} (อันดับ #${item.rank})`,
@@ -450,7 +490,7 @@ export async function exportEpisodeProductionZip(params: {
               totalVideos: readyVideos.length,
               bytesLoaded,
               totalEstimatedBytes,
-              percent,
+              percent: computeStreamPercent(fallback),
               currentFileName: fileName,
             });
           };
@@ -493,7 +533,7 @@ export async function exportEpisodeProductionZip(params: {
           totalVideos: readyVideos.length,
           bytesLoaded,
           totalEstimatedBytes,
-          percent: 92,
+          percent: computeStreamPercent(80),
         });
 
         const editorScript = generateEditorTemplateScript(
@@ -514,7 +554,6 @@ export async function exportEpisodeProductionZip(params: {
         addTextEntryToZip(zip, `02_Scripts/${voiceoverFileName}`, voiceoverScript);
 
         // 3C. Include Episode Cover Image (if present) into 03_Cover/
-        let includedCover = false;
         const coverInfo = getEpisodeCoverPreviewUrls(episode.masterVideoInfo);
 
         if (coverInfo.hasCover) {
@@ -525,7 +564,7 @@ export async function exportEpisodeProductionZip(params: {
             totalVideos: readyVideos.length,
             bytesLoaded,
             totalEstimatedBytes,
-            percent: 95,
+            percent: computeStreamPercent(84),
           });
 
           try {
@@ -541,8 +580,10 @@ export async function exportEpisodeProductionZip(params: {
                 'png'
               );
               const coverBaseName = sanitizeZipSegment(
-                episode.masterVideoInfo?.coverFileName?.replace(/\.[a-z0-9]{2,5}$/i, '') ||
-                  `${episode.id}_Cover`,
+                episode.masterVideoInfo?.coverFileName?.replace(
+                  /\.[a-z0-9]{2,5}$/i,
+                  ''
+                ) || `${episode.id}_Cover`,
                 52
               );
               await streamDriveFileIntoZip({
@@ -555,11 +596,13 @@ export async function exportEpisodeProductionZip(params: {
                   bytesLoaded += delta;
                 },
               });
-              includedCover = true;
+              includedCoverResult = true;
             } else if (coverInfo.primaryUrl) {
               const res = await fetch(coverInfo.primaryUrl, { signal });
               if (!res.ok) {
-                throw new Error(`โหลดรูปปกจากลิงก์ภายนอกไม่สำเร็จ (HTTP ${res.status})`);
+                throw new Error(
+                  `โหลดรูปปกจากลิงก์ภายนอกไม่สำเร็จ (HTTP ${res.status})`
+                );
               }
               const buf = new Uint8Array(await res.arrayBuffer());
               const coverExt = extractExtensionFromNameOrMime(
@@ -573,7 +616,7 @@ export async function exportEpisodeProductionZip(params: {
               zip.add(coverEntry);
               coverEntry.push(buf, true);
               bytesLoaded += buf.byteLength;
-              includedCover = true;
+              includedCoverResult = true;
             }
           } catch (err) {
             if (err instanceof EpisodeZipExportError) throw err;
@@ -591,7 +634,161 @@ export async function exportEpisodeProductionZip(params: {
           }
         }
 
-        // 3D. Attach README if any clip/cover was missing or blocked
+        // 3D. Include Real Voiceover Audio (if present) into 04_Voiceover/
+        if (mediaAssets.voiceover.hasAsset) {
+          const emitVoiceoverProgress = () => {
+            onProgress?.({
+              phase: 'FETCHING_VOICEOVER',
+              statusLabel: 'กำลังดึงไฟล์เสียงพากย์จริง...',
+              completedVideos: includedVideosCount,
+              totalVideos: readyVideos.length,
+              bytesLoaded,
+              totalEstimatedBytes,
+              percent: computeStreamPercent(89),
+              currentFileName: mediaAssets.voiceover.fileName || undefined,
+            });
+          };
+          emitVoiceoverProgress();
+
+          try {
+            if (mediaAssets.voiceover.driveFileId) {
+              const voExt = extractExtensionFromNameOrMime(
+                mediaAssets.voiceover.fileName || voiceoverMeta?.name,
+                voiceoverMeta?.mimeType,
+                'mp3'
+              );
+              const voBaseName = sanitizeZipSegment(
+                (mediaAssets.voiceover.fileName || voiceoverMeta?.name || `${episode.id}_VOICEOVER`).replace(
+                  /\.[a-z0-9]{2,5}$/i,
+                  ''
+                ),
+                56
+              );
+              await streamDriveFileIntoZip({
+                zip,
+                entryPath: `04_Voiceover/${voBaseName}.${voExt}`,
+                fileId: mediaAssets.voiceover.driveFileId,
+                accessToken,
+                signal,
+                onChunkBytes: (delta) => {
+                  bytesLoaded += delta;
+                  emitVoiceoverProgress();
+                },
+              });
+              includedVoiceoverResult = true;
+            } else if (mediaAssets.voiceover.url) {
+              const res = await fetch(mediaAssets.voiceover.url, { signal });
+              if (!res.ok) {
+                throw new Error(`โหลดไฟล์เสียงพากย์ไม่สำเร็จ (HTTP ${res.status})`);
+              }
+              const buf = new Uint8Array(await res.arrayBuffer());
+              const voExt = extractExtensionFromNameOrMime(
+                mediaAssets.voiceover.fileName || undefined,
+                res.headers.get('content-type') || undefined,
+                'mp3'
+              );
+              const voEntry = new ZipPassThrough(
+                `04_Voiceover/${episode.id}_VOICEOVER.${voExt}`
+              );
+              zip.add(voEntry);
+              voEntry.push(buf, true);
+              bytesLoaded += buf.byteLength;
+              includedVoiceoverResult = true;
+            }
+          } catch (err) {
+            if (err instanceof EpisodeZipExportError) throw err;
+            if (err instanceof DOMException && err.name === 'AbortError') {
+              throw new EpisodeZipExportError('ยกเลิกการดาวน์โหลดแล้ว', 'ABORTED');
+            }
+            warnings.push({
+              label: 'ไฟล์เสียงพากย์จริง (Voiceover)',
+              reason:
+                err instanceof Error
+                  ? err.message
+                  : 'ไม่สามารถดึงไฟล์เสียงพากย์เข้าชุด ZIP ได้',
+              driveUrl: mediaAssets.voiceover.externalUrl || undefined,
+            });
+          }
+        }
+
+        // 3E. Include Intro Video MP4 (if present) into 05_Intro/
+        if (mediaAssets.intro.hasAsset) {
+          const emitIntroProgress = () => {
+            onProgress?.({
+              phase: 'FETCHING_INTRO',
+              statusLabel: 'กำลังดึงไฟล์วิดีโอ Intro เปิดคลิป...',
+              completedVideos: includedVideosCount,
+              totalVideos: readyVideos.length,
+              bytesLoaded,
+              totalEstimatedBytes,
+              percent: computeStreamPercent(94),
+              currentFileName: mediaAssets.intro.fileName || undefined,
+            });
+          };
+          emitIntroProgress();
+
+          try {
+            if (mediaAssets.intro.driveFileId) {
+              const introExt = extractExtensionFromNameOrMime(
+                mediaAssets.intro.fileName || introMeta?.name,
+                introMeta?.mimeType,
+                'mp4'
+              );
+              const introBaseName = sanitizeZipSegment(
+                (mediaAssets.intro.fileName || introMeta?.name || `${episode.id}_INTRO`).replace(
+                  /\.[a-z0-9]{2,5}$/i,
+                  ''
+                ),
+                56
+              );
+              await streamDriveFileIntoZip({
+                zip,
+                entryPath: `05_Intro/${introBaseName}.${introExt}`,
+                fileId: mediaAssets.intro.driveFileId,
+                accessToken,
+                signal,
+                onChunkBytes: (delta) => {
+                  bytesLoaded += delta;
+                  emitIntroProgress();
+                },
+              });
+              includedIntroResult = true;
+            } else if (mediaAssets.intro.url) {
+              const res = await fetch(mediaAssets.intro.url, { signal });
+              if (!res.ok) {
+                throw new Error(`โหลดไฟล์ Intro ไม่สำเร็จ (HTTP ${res.status})`);
+              }
+              const buf = new Uint8Array(await res.arrayBuffer());
+              const introExt = extractExtensionFromNameOrMime(
+                mediaAssets.intro.fileName || undefined,
+                res.headers.get('content-type') || undefined,
+                'mp4'
+              );
+              const introEntry = new ZipPassThrough(
+                `05_Intro/${episode.id}_INTRO.${introExt}`
+              );
+              zip.add(introEntry);
+              introEntry.push(buf, true);
+              bytesLoaded += buf.byteLength;
+              includedIntroResult = true;
+            }
+          } catch (err) {
+            if (err instanceof EpisodeZipExportError) throw err;
+            if (err instanceof DOMException && err.name === 'AbortError') {
+              throw new EpisodeZipExportError('ยกเลิกการดาวน์โหลดแล้ว', 'ABORTED');
+            }
+            warnings.push({
+              label: 'ไฟล์ Intro เปิดคลิป (MP4)',
+              reason:
+                err instanceof Error
+                  ? err.message
+                  : 'ไม่สามารถดึงไฟล์ Intro เข้าชุด ZIP ได้',
+              driveUrl: mediaAssets.intro.externalUrl || undefined,
+            });
+          }
+        }
+
+        // 3F. Attach README if any clip/asset was missing or blocked
         if (warnings.length > 0) {
           addTextEntryToZip(
             zip,
@@ -625,14 +822,20 @@ export async function exportEpisodeProductionZip(params: {
 
   const includedVideosCount =
     readyVideos.length -
-    warnings.filter((w) => w.rank !== undefined && readyVideos.some((r) => r.rank === w.rank)).length;
-  const hasCoverSuccess =
-    getEpisodeCoverPreviewUrls(episode.masterVideoInfo).hasCover &&
-    !warnings.some((w) => w.label.includes('รูปปกคลิป'));
+    warnings.filter(
+      (w) =>
+        w.rank !== undefined && readyVideos.some((r) => r.rank === w.rank)
+    ).length;
+
+  const extraParts: string[] = [];
+  if (includedCoverResult) extraParts.push('ปก');
+  if (includedVoiceoverResult) extraParts.push('เสียงพากย์');
+  if (includedIntroResult) extraParts.push('Intro');
+  const extraLabel = extraParts.length > 0 ? ` + ${extraParts.join(' + ')}` : '';
 
   onProgress?.({
     phase: 'DONE',
-    statusLabel: `ดาวน์โหลดเสร็จสมบูรณ์ (${includedVideosCount}/${readyVideos.length} คลิป + สคริปต์ 2 ไฟล์)`,
+    statusLabel: `ดาวน์โหลดเสร็จสมบูรณ์ (${includedVideosCount}/${readyVideos.length} คลิป + สคริปต์ 2 ไฟล์${extraLabel})`,
     completedVideos: includedVideosCount,
     totalVideos: readyVideos.length,
     bytesLoaded: zipTotalSize,
@@ -645,7 +848,9 @@ export async function exportEpisodeProductionZip(params: {
     zipFileName,
     zipSizeBytes: zipBlob.size,
     includedVideosCount,
-    includedCover: hasCoverSuccess,
+    includedCover: includedCoverResult,
+    includedVoiceover: includedVoiceoverResult,
+    includedIntro: includedIntroResult,
     includedScriptsCount: 2,
     warnings,
   };

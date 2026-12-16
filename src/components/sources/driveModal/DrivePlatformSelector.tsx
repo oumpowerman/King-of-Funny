@@ -29,7 +29,7 @@ const PLATFORMS: {
     id: 'TIKTOK',
     label: 'TikTok',
     iconPlatform: 'TIKTOK',
-    activeClass: 'bg-stone-100 text-stone-900 border-stone-400 ring-2 ring-stone-900/15 shadow-xs',
+    activeClass: 'bg-slate-100 text-slate-900 border-slate-300 ring-2 ring-indigo-500/15 shadow-xs',
   },
   {
     id: 'INSTAGRAM',
@@ -67,7 +67,7 @@ export const DrivePlatformSelector: React.FC<DrivePlatformSelectorProps> = ({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
               isSelected
                 ? p.activeClass
-                : 'bg-white hover:bg-stone-50 text-stone-600 border-stone-200/90'
+                : 'bg-white hover:bg-sky-50/50 text-slate-600 border-indigo-100/90'
             }`}
           >
             <PlatformIcon platform={p.iconPlatform} className="w-3.5 h-3.5 shrink-0" />

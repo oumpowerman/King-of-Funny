@@ -447,45 +447,45 @@ export const SheetTagImportModal: React.FC = () => {
 
   const modalFooter =
     activeMainSyncTab === 'SHEET_SYNC' && !successReport && !isProcessing ? (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-xs text-[#6E5F52] min-w-0 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+        <div className="flex items-center gap-3 text-xs text-slate-500 min-w-0 flex-wrap">
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 rounded-xl font-semibold bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border border-[#E2D5C4] transition-colors cursor-pointer shrink-0"
+            className="px-4 py-2 rounded-xl font-bold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition-colors cursor-pointer shrink-0"
           >
             ยกเลิก
           </button>
 
           {hasData && (
-            <div className="hidden sm:flex items-center gap-1.5 flex-wrap tabular-nums">
-              <span>พร้อมซิงก์:</span>
-              <strong className="text-[#1C4824]">
+            <div className="hidden sm:flex items-center gap-1.5 flex-wrap font-mono tabular-nums">
+              <span>พร้อมซิงก์</span>
+              <strong className="text-emerald-700">
                 อัปเดตคลัง {matchedActiveCount.toLocaleString()} คลิป
               </strong>
               {newClipsActiveCount > 0 && (
                 <>
-                  <span>+</span>
-                  <strong className="text-[#734B17]">
+                  <span className="text-slate-300">·</span>
+                  <strong className="text-sky-700">
                     คลิปใหม่ {newClipsActiveCount.toLocaleString()}
                   </strong>
                 </>
               )}
               {activeNewTagsCount > 0 && (
                 <>
-                  <span className="text-[#C5B49E]">·</span>
-                  <strong className="text-[#1E40AF]">
+                  <span className="text-slate-300">·</span>
+                  <strong className="text-indigo-700">
                     แท็กใหม่ +{activeNewTagsCount.toLocaleString()}
                   </strong>
                 </>
               )}
-              <span className="text-[#C5B49E]">·</span>
+              <span className="text-slate-300">·</span>
               {syncEpisodesFromColD && episodeGroups.length > 0 ? (
-                <strong className="text-[#3D332A]">
+                <strong className="text-slate-800">
                   {activeEpisodeGroups.length.toLocaleString()} EP
                 </strong>
               ) : (
-                <span className="text-[#7A6E60]">ไม่สร้าง EP</span>
+                <span className="text-slate-400">ไม่สร้าง EP</span>
               )}
             </div>
           )}
@@ -498,7 +498,7 @@ export const SheetTagImportModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActivePreviewTab('EPISODE_GROUPS')}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FEF6E8] hover:bg-[#FAEBD0] text-[#734B17] border border-[#EAD5AE] transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-colors cursor-pointer whitespace-nowrap tabular-nums"
               >
                 ดูพรีวิวจัดอันดับ & วันที่ {activeEpisodeGroups.length.toLocaleString()} EP
               </button>
@@ -508,18 +508,18 @@ export const SheetTagImportModal: React.FC = () => {
             type="button"
             onClick={handleExecuteImport}
             disabled={actionableClipsCount === 0 || isAnalyzingPaste}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
               actionableClipsCount > 0 && !isAnalyzingPaste
-                ? 'bg-[#3B6845] hover:bg-[#2D5236] text-white shadow-xs hover:shadow-md active:scale-98'
-                : 'bg-[#E5DED4] text-[#8E8174] border border-[#D8CFC3] cursor-not-allowed opacity-70'
+                ? 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>
               {actionableClipsCount > 0
                 ? syncEpisodesFromColD && activeEpisodeGroups.length > 0
-                  ? `ยืนยันซิงก์ ${actionableClipsCount.toLocaleString()} แถว + ${activeEpisodeGroups.length.toLocaleString()} EP ➔`
-                  : `ยืนยันซิงก์แท็กฟุตเทจ (${actionableClipsCount.toLocaleString()} รายการ) ➔`
+                  ? `ยืนยันซิงก์ ${actionableClipsCount.toLocaleString()} แถว + ${activeEpisodeGroups.length.toLocaleString()} EP`
+                  : `ยืนยันซิงก์แท็กฟุตเทจ (${actionableClipsCount.toLocaleString()} รายการ)`
                 : 'กรุณาวางข้อมูลหรือติ๊กเลือกรายการเพื่อซิงก์'}
             </span>
           </button>
@@ -539,9 +539,9 @@ export const SheetTagImportModal: React.FC = () => {
         heightClass="h-[94dvh] sm:h-[92vh]"
         icon={
           activeMainSyncTab === 'YOUTUBE_DATE_SYNC' ? (
-            <CalendarClock className="w-5 h-5 text-[#3B6845]" />
+            <CalendarClock className="w-5 h-5 text-indigo-600" />
           ) : (
-            <FileSpreadsheet className="w-5 h-5 text-[#3B6845]" />
+            <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
           )
         }
         title={
@@ -553,15 +553,15 @@ export const SheetTagImportModal: React.FC = () => {
         }
         subtitle={
           activeMainSyncTab === 'YOUTUBE_DATE_SYNC'
-            ? 'วางตาราง วันที่ลงคลิป + ชื่อคลิปหลัก EP เพื่ออัปเดตเฉพาะวันเผยแพร่จริงและคำนวณวันพักฟุต (Cooldown) ใหม่'
+            ? 'วางตาราง วันที่ลงคลิป + ชื่อคลิปหลัก EP เพื่ออัปเดตวันเผยแพร่จริงและคำนวณวันพักฟุตใหม่'
             : !hasData
-            ? 'วางตาราง 10 คอลัมน์จาก Google Sheets เพื่อจับคู่คลังฟุตเทจ แท็ก 3 ชั้น คำสร้อย และจัดกลุ่ม EP ครบในครั้งเดียว'
+            ? 'วางตาราง 10 คอลัมน์จาก Google Sheets เพื่อจับคู่คลังฟุตเทจ แท็ก 3 ชั้น และจัดกลุ่ม EP'
             : undefined
         }
         headerRight={modalHeaderRight}
         headerContent={modalHeaderSubNav}
         footer={modalFooter}
-        bodyClassName="p-0 bg-[#FAF8F5] flex flex-col overflow-hidden"
+        bodyClassName="p-0 bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25 flex flex-col overflow-hidden"
       >
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative w-full h-full">
           <AnimatePresence mode="wait" custom={tabDirection} initial={false}>

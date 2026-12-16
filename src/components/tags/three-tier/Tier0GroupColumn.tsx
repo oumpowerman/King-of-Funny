@@ -120,16 +120,16 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
   const isDraggingAny = draggingTagIds.length > 0;
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#faf8f5] overflow-hidden">
-      <div className="p-2.5 sm:p-3 border-b border-[#e5ded4] flex items-center justify-between bg-white shrink-0 gap-1">
+    <div className="flex flex-col h-full min-h-0 bg-sky-50/35 overflow-hidden">
+      <div className="p-2.5 sm:p-3 border-b border-indigo-100/90 flex items-center justify-between bg-white shrink-0 gap-1">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="w-5 h-5 rounded-md bg-[#eedbc0] text-[#523715] text-[11px] font-bold flex items-center justify-center shrink-0">
+          <span className="w-5 h-5 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-bold flex items-center justify-center shrink-0">
             1
           </span>
-          <span className="text-xs font-bold text-[#3e3427] truncate">
+          <span className="text-xs font-bold text-slate-800 truncate">
             {isCompactRail ? 'มิติปลายทาง' : 'มิติกลุ่มแท็ก (Dimensions)'}
           </span>
-          <span className="text-[10px] font-mono bg-[#eee7dc] text-[#635749] px-1.5 py-0.2 rounded-full tabular-nums shrink-0">
+          <span className="text-[10px] font-mono bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded-full tabular-nums shrink-0">
             {categoryGroups.length}
           </span>
         </div>
@@ -137,7 +137,7 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
           <button
             type="button"
             onClick={onOpenAddGroup}
-            className="text-[11px] font-semibold text-[#614524] hover:text-[#3d2912] bg-[#f5ede0] hover:bg-[#ebdcc8] px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
+            className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
           >
             <Plus className="w-3 h-3" />
             <span>เพิ่มมิติ</span>
@@ -155,8 +155,8 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
             transition={{ duration: 0.15 }}
             className="overflow-hidden shrink-0"
           >
-            <div className="px-2.5 py-1.5 bg-[#EEF5EE] border-b border-[#BAD8BF] text-[10px] text-[#1C4824] font-semibold flex items-center gap-1.5">
-              <ArrowDownToDot className="w-3.5 h-3.5 text-[#3B6845] shrink-0" />
+            <div className="px-2.5 py-1.5 bg-emerald-50 border-b border-emerald-200 text-[10px] text-emerald-800 font-semibold flex items-center gap-1.5">
+              <ArrowDownToDot className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span className="leading-snug">
                 {isDraggingAny
                   ? `ปล่อยที่มิติใดก็ได้เพื่อย้าย ${draggingTagIds.length} แท็ก`
@@ -177,23 +177,23 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             onSubmit={onSaveGroup}
-            className="p-3 bg-[#faf5eb] border-b border-[#e3d3ba] space-y-2.5 shrink-0"
+            className="p-3 bg-indigo-50/50 border-b border-indigo-100/90 space-y-2.5 shrink-0"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#453119]">
+              <span className="text-xs font-bold text-indigo-900">
                 {editingGroupId ? 'แก้ไขมิติกลุ่มแท็ก' : 'สร้างมิติกลุ่มแท็กใหม่'}
               </span>
               <button
                 type="button"
                 onClick={() => setIsEditingGroup(false)}
-                className="text-xs text-[#8c8072] hover:text-[#3d3429] cursor-pointer"
+                className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#5a4224] block mb-0.5">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">
                 ชื่อมิติ (เช่น มิติตัวละคร, ลีลามุก/แกล้ง, ธีมและสถานการณ์):
               </label>
               <input
@@ -202,15 +202,15 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                 onChange={(e) => setGroupFormName(e.target.value)}
                 placeholder="ชื่อมิติ..."
                 autoFocus
-                className="w-full bg-white border border-[#d8c5a6] rounded-md px-2.5 py-1 text-xs text-[#3e3427] focus:outline-hidden focus:ring-1 focus:ring-[#9e7c4f]"
+                className="w-full bg-white border border-indigo-200 rounded-md px-2.5 py-1 text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-indigo-400"
               />
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#5a4224] block mb-1">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-1">
                 ไอคอนมิติ (เลือก Vector Icon):
               </label>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 p-1.5 bg-white/90 rounded-xl border border-[#d8c5a6]">
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 p-1.5 bg-white/95 rounded-xl border border-indigo-100/90">
                 {GROUP_ICON_OPTIONS.map((opt) => {
                   const IconComp = opt.icon;
                   const currentResolved = resolveIconKey(groupFormIcon);
@@ -223,8 +223,8 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                       onClick={() => setGroupFormIcon(opt.key)}
                       className={`h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                         isOptSelected
-                          ? 'bg-[#eedbc0] text-[#4f3414] shadow-2xs ring-2 ring-[#dfc6a3]'
-                          : 'bg-[#faf8f5] hover:bg-[#f3ebd9] text-[#695d4f] hover:text-[#3d3122] border border-[#e8e2d8]'
+                          ? 'bg-indigo-100 text-indigo-700 shadow-2xs ring-2 ring-indigo-300'
+                          : 'bg-sky-50/40 hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border border-indigo-100/80'
                       }`}
                     >
                       <IconComp className="w-4 h-4" />
@@ -235,7 +235,7 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#5a4224] block mb-0.5">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">
                 คำอธิบายมิติ (ไม่บังคับ):
               </label>
               <input
@@ -243,7 +243,7 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                 value={groupFormDesc}
                 onChange={(e) => setGroupFormDesc(e.target.value)}
                 placeholder="รายละเอียด เช่น มิติสำหรับจัดกลุ่มตามคนดัง..."
-                className="w-full bg-white border border-[#d8c5a6] rounded-md px-2.5 py-1 text-xs text-[#3e3427] focus:outline-hidden"
+                className="w-full bg-white border border-indigo-200 rounded-md px-2.5 py-1 text-xs text-slate-800 focus:outline-hidden"
               />
             </div>
 
@@ -251,14 +251,14 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
               <button
                 type="submit"
                 disabled={!groupFormName.trim()}
-                className="bg-[#78593a] hover:bg-[#62462a] disabled:opacity-50 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors"
+                className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors"
               >
                 บันทึกมิติ
               </button>
               <button
                 type="button"
                 onClick={() => setIsEditingGroup(false)}
-                className="text-xs text-[#7d7162] hover:text-[#3d3429] px-2 py-1"
+                className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1"
               >
                 ยกเลิก
               </button>
@@ -271,10 +271,10 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-2 space-y-1.5">
         {categoryGroups.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-            <div className="w-10 h-10 rounded-2xl bg-[#f5ede0] border border-[#e8dbc6] text-[#8c673b] flex items-center justify-center mb-2">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mb-2">
               <FolderPlus className="w-4 h-4" />
             </div>
-            <p className="text-xs font-bold text-[#453728] mb-1">
+            <p className="text-xs font-bold text-slate-700 mb-1">
               ยังไม่มีมิติกลุ่มแท็ก
             </p>
           </div>
@@ -299,10 +299,10 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                   isCompactRail ? 'p-2' : 'p-2.5'
                 } rounded-xl border transition-all cursor-pointer flex flex-col gap-1 ${
                   isDragOver
-                    ? 'bg-[#EEF5EE] text-[#1C4824] border-2 border-[#3B6845] ring-2 ring-[#BAD8BF] shadow-sm scale-[1.01]'
+                    ? 'bg-emerald-50 text-emerald-800 border-2 border-emerald-500 ring-2 ring-emerald-200 shadow-sm scale-[1.01]'
                     : isSelected
-                    ? 'bg-[#f0e4d2] text-[#3d2912] border-[#dcbe93] shadow-2xs font-semibold ring-1 ring-[#e5cdab]'
-                    : 'bg-white hover:bg-[#faf7f2] border-[#e8e2d8] text-[#4d4133] font-medium'
+                    ? 'bg-indigo-50/90 text-indigo-900 border-indigo-300 shadow-2xs font-semibold ring-1 ring-indigo-200'
+                    : 'bg-white hover:bg-sky-50/50 border-indigo-100/80 text-slate-700 font-medium'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -312,10 +312,10 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                         isCompactRail ? 'w-6 h-6' : 'w-7 h-7'
                       } rounded-lg flex items-center justify-center shrink-0 ${
                         isDragOver
-                          ? 'bg-[#3B6845] text-white'
+                          ? 'bg-emerald-600 text-white'
                           : isSelected
-                          ? 'bg-[#e5d0b1] text-[#3f2a11]'
-                          : 'bg-[#f5eee3] text-[#755938] border border-[#e6dbc9]'
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-indigo-50 text-indigo-600 border border-indigo-100'
                       }`}
                     >
                       <CategoryGroupIcon
@@ -329,10 +329,10 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                         <span
                           className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono tabular-nums shrink-0 ${
                             isDragOver
-                              ? 'bg-[#BAD8BF] text-[#1C4824]'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : isSelected
-                              ? 'bg-[#dfc5a0] text-[#3d2912]'
-                              : 'bg-[#eee7dc] text-[#695d4f]'
+                              ? 'bg-indigo-100 text-indigo-700'
+                              : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {isCompactRail ? catCount : `${catCount} แท็กหลัก`}
@@ -341,7 +341,7 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                       {!isCompactRail && group.description && (
                         <p
                           className={`text-[10px] truncate ${
-                            isSelected ? 'text-[#614524]' : 'text-[#8c8072]'
+                            isSelected ? 'text-indigo-700/80' : 'text-slate-400'
                           }`}
                         >
                           {group.description}
@@ -362,7 +362,7 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                             targetGroupId: group.id,
                           });
                         }}
-                        className="px-1.5 py-0.5 rounded-lg text-[10px] font-bold bg-[#EEF5EE] hover:bg-[#3B6845] text-[#1C4824] hover:text-white border border-[#BAD8BF] transition-colors flex items-center gap-0.5 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 transition-colors flex items-center gap-0.5 cursor-pointer"
                         title={`ย้าย ${selectedTagIds.length} แท็กที่เลือกเข้าสู่มิติ "${group.name}"`}
                       >
                         <FolderInput className="w-3 h-3" />
@@ -381,8 +381,8 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                           onClick={(e) => onOpenEditGroup(group, e)}
                           className={`p-1 rounded-md transition-colors cursor-pointer ${
                             isSelected
-                              ? 'text-[#614524] hover:text-[#382613] hover:bg-[#e4d0b1]'
-                              : 'text-[#8c8072] hover:text-[#3d3429] hover:bg-[#eee7dc]'
+                              ? 'text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100'
+                              : 'text-slate-400 hover:text-slate-700 hover:bg-indigo-50'
                           }`}
                           title="แก้ไขมิตินี้"
                         >
@@ -396,8 +396,8 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                           }}
                           className={`p-1 rounded-md transition-colors cursor-pointer ${
                             isSelected
-                              ? 'text-[#8a3c31] hover:text-[#612117] hover:bg-[#f8deda]'
-                              : 'text-[#8c8072] hover:text-[#8a3c31] hover:bg-[#faeae8]'
+                              ? 'text-rose-600 hover:text-rose-800 hover:bg-rose-100'
+                              : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
                           }`}
                           title="ลบมิตินี้"
                         >
@@ -408,15 +408,15 @@ export const Tier0GroupColumn: React.FC<Tier0GroupColumnProps> = ({
                     <ChevronRight
                       className={`w-3.5 h-3.5 transition-transform ${
                         isSelected
-                          ? 'text-[#5a3f1f] translate-x-0.5'
-                          : 'text-[#c7bdb0]'
+                          ? 'text-indigo-600 translate-x-0.5'
+                          : 'text-slate-300'
                       }`}
                     />
                   </div>
                 </div>
 
                 {isDragOver && (
-                  <div className="px-2 py-1 rounded-lg bg-[#3B6845] text-white text-[10px] font-bold flex items-center justify-center gap-1">
+                  <div className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center gap-1">
                     <ArrowDownToDot className="w-3 h-3" />
                     <span className="truncate">
                       ปล่อยเพื่อย้าย {draggingTagIds.length || 1} แท็กเข้า &ldquo;

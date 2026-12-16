@@ -9,6 +9,8 @@ import {
   Play,
   Film,
   Loader2,
+  Mic,
+  Clapperboard,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useCMS } from '../../../../context/CMSContext';
@@ -22,6 +24,7 @@ import {
   resolveFallbackDriveRootFolder,
   uploadEpisodeCoverToDrive,
 } from '../../../../services/episodeCoverDriveService';
+import { getEpisodeMediaAssetsInfo } from '../../../../services/episodeMediaDriveService';
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
@@ -167,6 +170,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
           const completeness = evaluateEpisodeCompleteness(ep);
           const coverPreview = getEpisodeCoverPreviewUrls(ep.masterVideoInfo, 480);
+          const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
           const isDropTarget = dragHoverEpId === ep.id;
           const isUploadingCover = uploadingCoverEpId === ep.id;
           const epCoverErr =
@@ -349,6 +353,26 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     <TagPill tag={tagMap[ep.mainCategoryTagId]} />
                     {ep.targetSubcategoryId && tagMap[ep.targetSubcategoryId] && (
                       <TagPill tag={tagMap[ep.targetSubcategoryId]} />
+                    )}
+                    {mediaAssets.voiceover.hasAsset && (
+                      <span
+                        title={`มีไฟล์เสียงพากย์: ${mediaAssets.voiceover.fileName || 'พร้อมรวมใน ZIP'}`}
+                        aria-label="มีไฟล์เสียงพากย์"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 ml-1"
+                      >
+                        <Mic className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                        <span>เสียง</span>
+                      </span>
+                    )}
+                    {mediaAssets.intro.hasAsset && (
+                      <span
+                        title={`มีไฟล์ Intro: ${mediaAssets.intro.fileName || 'พร้อมรวมใน ZIP'}`}
+                        aria-label="มีไฟล์ Intro MP4"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-pink-700 ml-0.5"
+                      >
+                        <Clapperboard className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+                        <span>Intro</span>
+                      </span>
                     )}
                   </div>
 

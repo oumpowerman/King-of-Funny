@@ -257,11 +257,11 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
         </span>
       }
       subtitle="ระบบตรวจจับแท็กที่ตรงกับชื่อคลิป, มีคำว่า EP./อันดับ, หรือเป็นประโยคยาวที่เผลอถูกสร้างตอนซิงก์จาก Sheet"
-      bodyClassName="p-0 bg-[#FAF8F5] flex flex-col overflow-hidden"
+      bodyClassName="p-0 bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25 flex flex-col overflow-hidden"
       footer={
         !successReport && (
           <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-            <div className="text-xs text-[#6E5F52]">
+            <div className="text-xs text-slate-600">
               เลือกที่จะลบ:{' '}
               <strong className="font-mono tabular-nums text-rose-700 font-extrabold text-sm">
                 {selectedCount.toLocaleString()}
@@ -277,7 +277,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                 type="button"
                 onClick={onClose}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#6E5F52] hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-indigo-50/70 transition-colors cursor-pointer"
               >
                 ปิดหน้าต่าง
               </button>
@@ -288,7 +288,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                 className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                   selectedCount > 0 && !isDeleting
                     ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs hover:shadow-md active:scale-98'
-                    : 'bg-[#E5DED4] text-[#8E8174] border border-[#D8CFC3] cursor-not-allowed opacity-70'
+                    : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-70'
                 }`}
               >
                 <Trash2 className="w-4 h-4" />
@@ -311,16 +311,16 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-extrabold text-[#2D241E]">
+            <h3 className="text-base font-extrabold text-slate-800">
               ลบแท็กชื่อคลิป/แท็กขยะเรียบร้อยแล้ว!
             </h3>
-            <p className="text-xs text-[#6E5F52]">
+            <p className="text-xs text-slate-600">
               ลบแท็กออกจากระบบทั้งหมด{' '}
-              <strong className="text-emerald-700 font-mono text-sm">
+              <strong className="text-emerald-700 font-mono tabular-nums text-sm">
                 {successReport.deletedCount}
               </strong>{' '}
               แท็ก และปรับปรุงฟุตเทจ{' '}
-              <strong className="text-emerald-700 font-mono text-sm">
+              <strong className="text-emerald-700 font-mono tabular-nums text-sm">
                 {successReport.updatedFootagesCount}
               </strong>{' '}
               คลิป ซิงก์ขึ้น Cloud (Firestore) เรียบร้อยแล้ว
@@ -331,7 +331,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
             onClick={() => {
               setSuccessReport(null);
             }}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-[#3B6845] hover:bg-[#2D5236] text-white cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white cursor-pointer"
           >
             สแกนตรวจสอบต่อ
           </button>
@@ -339,17 +339,17 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
       ) : (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {/* Top Search & Filter Toolbar */}
-          <div className="p-3 bg-white border-b border-[#E8DFD3] shrink-0 space-y-2.5">
+          <div className="p-3 bg-white/95 border-b border-indigo-100/90 shrink-0 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               {/* Category Pills */}
-              <div className="flex flex-wrap items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E8DFD3] text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 bg-indigo-50/70 p-1 rounded-xl border border-indigo-100/90 text-xs">
                 <button
                   type="button"
                   onClick={() => setFilterType('ALL_JUNK')}
                   className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                     filterType === 'ALL_JUNK'
-                      ? 'bg-white text-rose-800 shadow-xs'
-                      : 'text-[#6E5F52] hover:text-[#2D241E]'
+                      ? 'bg-white text-rose-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   ทั้งหมด ({analyzedJunkTags.length})
@@ -360,7 +360,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                   className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                     filterType === 'MATCHES_CLIP_OR_EP'
                       ? 'bg-rose-50 text-rose-800 shadow-xs font-bold'
-                      : 'text-[#6E5F52] hover:text-rose-800'
+                      : 'text-slate-600 hover:text-rose-700'
                   }`}
                 >
                   ตรงกับชื่อคลิป/EP ({countsByCategory.MATCHES_CLIP_OR_EP})
@@ -371,7 +371,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                   className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                     filterType === 'CONTAINS_EP_OR_RANK'
                       ? 'bg-rose-50 text-rose-800 shadow-xs font-bold'
-                      : 'text-[#6E5F52] hover:text-rose-800'
+                      : 'text-slate-600 hover:text-rose-700'
                   }`}
                 >
                   มีคำว่า EP./อันดับ ({countsByCategory.CONTAINS_EP_OR_RANK})
@@ -382,7 +382,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                   className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                     filterType === 'ZERO_USAGE'
                       ? 'bg-rose-50 text-rose-800 shadow-xs font-bold'
-                      : 'text-[#6E5F52] hover:text-rose-800'
+                      : 'text-slate-600 hover:text-rose-700'
                   }`}
                 >
                   ไม่ได้ใช้งาน (0 คลิป) ({countsByCategory.ZERO_USAGE})
@@ -397,7 +397,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ค้นหาชื่อแท็ก..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E3D8CB] bg-[#FAF8F5] text-xs focus:outline-none focus:ring-1 focus:ring-rose-400"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-indigo-200/80 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-400"
                 />
               </div>
             </div>
@@ -434,16 +434,16 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                 <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div className="text-xs font-bold text-[#2D241E]">
+                <div className="text-xs font-bold text-slate-800">
                   ไม่พบแท็กที่เป็นชื่อคลิปหรือแท็กต้องสงสัยในเงื่อนไขนี้
                 </div>
-                <div className="text-[11px] text-[#8E8174]">
+                <div className="text-[11px] text-slate-500">
                   หมวดหมู่ในคลังคลิปสะอาดเรียบร้อยดี
                 </div>
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
-                <thead className="bg-[#FAF7F2] text-[11px] font-bold text-[#6E5F52] border-b border-[#E8DFD3] sticky top-0 z-10 select-none">
+                <thead className="bg-sky-50/80 text-[11px] font-bold text-slate-600 border-b border-indigo-100/90 sticky top-0 z-10 select-none">
                   <tr>
                     <th className="p-3 text-center w-10">
                       <input
@@ -493,7 +493,7 @@ export const JunkTagCleanupModal: React.FC<JunkTagCleanupModalProps> = ({
                           />
                         </td>
                         <td className="p-3">
-                          <div className="font-extrabold text-[#2D241E] flex items-center gap-1.5">
+                          <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
                             <Tag className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                             <span>#{item.tag.name}</span>
                           </div>

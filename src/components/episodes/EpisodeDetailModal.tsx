@@ -27,7 +27,9 @@ import { EpisodeMasterLinksForm } from './detail/EpisodeMasterLinksForm';
 import { EpisodeDeleteConfirmModal } from './detail/EpisodeDeleteConfirmModal';
 import { FootagePickerSubModal } from './detail/FootagePickerSubModal';
 import { EpisodeDeepLinkFallbackModal } from './detail/EpisodeDeepLinkFallbackModal';
-import { EpisodeCoverManagerPanel } from './cover/EpisodeCoverManagerPanel';
+import { EpisodeProductionAssetsHub } from './cover/EpisodeProductionAssetsHub';
+import { getEpisodeCoverPreviewUrls } from '../../services/episodeCoverDriveService';
+import { getEpisodeMediaAssetsInfo } from '../../services/episodeMediaDriveService';
 import { EpisodeZipActionButton } from './archive/components/EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkButton';
 import type { EpisodeRankingSlot, PublishSlot } from '../../types/episode.types';
@@ -322,6 +324,13 @@ export const EpisodeDetailModal: React.FC = () => {
     (s) => s.rank === pickerTargetRank
   );
 
+  const coverPreviewInfo = getEpisodeCoverPreviewUrls(episode.masterVideoInfo);
+  const mediaAssetsInfo = getEpisodeMediaAssetsInfo(episode.masterVideoInfo);
+  const attachedAssetsCount =
+    (coverPreviewInfo.hasCover ? 1 : 0) +
+    (mediaAssetsInfo.voiceover.hasAsset ? 1 : 0) +
+    (mediaAssetsInfo.intro.hasAsset ? 1 : 0);
+
   const detailTabs: Array<{
     id: EpisodeDetailTab;
     label: string;
@@ -342,7 +351,8 @@ export const EpisodeDetailModal: React.FC = () => {
     },
     {
       id: 'COVER_LINKS',
-      label: 'ปกและลิงก์',
+      label: 'ปกและไฟล์',
+      countLabel: `${attachedAssetsCount}/3`,
       icon: <ImagePlus className="w-3.5 h-3.5 shrink-0" />,
     },
   ];
@@ -547,7 +557,7 @@ export const EpisodeDetailModal: React.FC = () => {
 
                   {activeTab === 'COVER_LINKS' && (
                     <div className="space-y-4">
-                      <EpisodeCoverManagerPanel episode={episode} />
+                      <EpisodeProductionAssetsHub episode={episode} />
 
                       <EpisodeMasterLinksForm
                         masterDriveUrl={masterDriveUrl}

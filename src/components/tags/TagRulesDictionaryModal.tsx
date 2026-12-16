@@ -100,12 +100,12 @@ export const TagRulesDictionaryModal: React.FC<
 
   const getTierBadgeStyle = (tier: CategoryTier) => {
     if (tier === 1) {
-      return 'bg-[#EEF5FB] text-[#184366] border-[#C5DCEF]';
+      return 'bg-sky-50 text-sky-700 border-sky-200';
     }
     if (tier === 2) {
-      return 'bg-[#FEF6E8] text-[#6B4415] border-[#E8CFA6]';
+      return 'bg-amber-50 text-amber-700 border-amber-200';
     }
-    return 'bg-[#EDF6F0] text-[#1D4D2B] border-[#BFE0C8]';
+    return 'bg-pink-50 text-pink-700 border-pink-200';
   };
 
   const getTierTitleText = (tier: CategoryTier) => {
@@ -120,13 +120,13 @@ export const TagRulesDictionaryModal: React.FC<
       onClose={isReorganizing ? () => {} : onClose}
       maxWidthClass="max-w-5xl"
       heightClass="h-[90dvh] sm:h-[88vh]"
-      icon={<BookOpen className="w-5 h-5 text-[#3B6845]" />}
+      icon={<BookOpen className="w-5 h-5 text-indigo-600" />}
       title="คลังข้อตกลงระบบ Tag 3 Tiers (Tagging Rules & Data Dictionary)"
       subtitle="แหล่งอ้างอิงหลัก (Source of Truth) สำหรับทีมงานและระบบจัดระเบียบป้ายกำกับอัตโนมัติ"
-      bodyClassName="p-0 bg-[#FAF8F5] flex flex-col overflow-hidden"
+      bodyClassName="p-0 bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25 flex flex-col overflow-hidden"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-          <div className="text-xs text-[#6E5F52]">
+          <div className="text-xs text-slate-600">
             ระบบตัดคำว่า &ldquo;ฮา / ฮาๆ / สุดฮา&rdquo; และยุบรวมคำพ้องเข้าแท็กหลักตามตารางนี้ให้อัตโนมัติ
           </div>
           <div className="flex items-center gap-2">
@@ -135,7 +135,7 @@ export const TagRulesDictionaryModal: React.FC<
                 type="button"
                 disabled={isReorganizing}
                 onClick={handleTriggerReorganize}
-                className="px-3.5 py-2 rounded-xl bg-[#EEF5EE] hover:bg-[#DFEFE0] text-[#1C4824] border border-[#BAD8BF] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
               >
                 <RefreshCw
                   className={`w-4 h-4 ${isReorganizing ? 'animate-spin' : ''}`}
@@ -150,7 +150,7 @@ export const TagRulesDictionaryModal: React.FC<
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-[#3B6845] hover:bg-[#2D5236] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
             >
               ปิดหน้าต่าง
             </button>
@@ -160,10 +160,10 @@ export const TagRulesDictionaryModal: React.FC<
     >
       {/* Top Action & Reorganization Report Banner */}
       {reorgReport && (
-        <div className="mx-4 mt-3 p-3 rounded-2xl bg-[#EDF7ED] border border-[#B7DFB9] text-xs text-[#1E4620] flex flex-col gap-1.5 shrink-0">
+        <div className="mx-4 mt-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex flex-col gap-1.5 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 font-extrabold">
-              <CheckCircle2 className="w-4 h-4 text-[#2E7D32] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
                 จัดระเบียบแท็กตามโครงสร้าง Data Dictionary และย้ายป้ายในคลิปเรียบร้อยแล้ว!
               </span>
@@ -171,7 +171,7 @@ export const TagRulesDictionaryModal: React.FC<
             <button
               type="button"
               onClick={() => setReorgReport(null)}
-              className="text-[#2E7D32] hover:text-[#1B5E20] cursor-pointer"
+              className="text-emerald-600 hover:text-emerald-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -179,7 +179,7 @@ export const TagRulesDictionaryModal: React.FC<
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium">
             <span>
               • เพิ่ม/ซิงก์แท็กมาตรฐาน:{' '}
-              <strong>
+              <strong className="font-mono tabular-nums">
                 {(
                   reorgReport.addedStandardTagsCount +
                   reorgReport.updatedTagsCount
@@ -189,19 +189,19 @@ export const TagRulesDictionaryModal: React.FC<
             </span>
             <span>
               • ยุบรวมคำพ้องเข้าแท็กหลัก:{' '}
-              <strong>{reorgReport.mergedAliasTagsCount.toLocaleString()}</strong>{' '}
+              <strong className="font-mono tabular-nums">{reorgReport.mergedAliasTagsCount.toLocaleString()}</strong>{' '}
               แท็ก
             </span>
             <span>
               • ย้ายป้ายในคลิปฟุตเทจอัตโนมัติ:{' '}
-              <strong>
+              <strong className="font-mono tabular-nums">
                 {reorgReport.migratedFootagesCount.toLocaleString()}
               </strong>{' '}
               คลิป
             </span>
           </div>
           {reorgReport.mergedExamples.length > 0 && (
-            <div className="text-[11px] text-[#2B582E] bg-white/70 px-2.5 py-1.5 rounded-xl border border-[#CBE7CC]">
+            <div className="text-[11px] text-emerald-800 bg-white/80 px-2.5 py-1.5 rounded-xl border border-emerald-200">
               <span className="font-bold">ตัวอย่างการยุบรวม: </span>
               {reorgReport.mergedExamples.join(' · ')}
             </div>
@@ -210,18 +210,18 @@ export const TagRulesDictionaryModal: React.FC<
       )}
 
       {/* Navigation Tabs */}
-      <div className="px-4 sm:px-6 pt-3 pb-2.5 bg-[#F5EFE6] border-b border-[#E2D5C4] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#EAE2D5] border border-[#DDD3C4]">
+      <div className="px-4 sm:px-6 pt-3 pb-2.5 bg-white/90 border-b border-indigo-100/90 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-indigo-50/80 border border-indigo-100/90">
           <button
             type="button"
             onClick={() => setActiveTab('DICTIONARY')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
               activeTab === 'DICTIONARY'
-                ? 'bg-white text-[#2D241C] shadow-2xs'
-                : 'text-[#5C4E41] hover:text-[#2D241C]'
+                ? 'bg-white text-indigo-700 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 text-[#3B6845]" />
+            <Layers className="w-3.5 h-3.5 text-indigo-600" />
             <span>ตาราง Data Dictionary ({STANDARD_DICTIONARY_TAGS.length})</span>
           </button>
 
@@ -230,11 +230,11 @@ export const TagRulesDictionaryModal: React.FC<
             onClick={() => setActiveTab('GOLDEN_RULES')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
               activeTab === 'GOLDEN_RULES'
-                ? 'bg-white text-[#2D241C] shadow-2xs'
-                : 'text-[#5C4E41] hover:text-[#2D241C]'
+                ? 'bg-white text-amber-700 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ShieldAlert className="w-3.5 h-3.5 text-[#B85D19]" />
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
             <span>กฎเหล็ก 5 ข้อ & คำศัพท์</span>
           </button>
 
@@ -243,11 +243,11 @@ export const TagRulesDictionaryModal: React.FC<
             onClick={() => setActiveTab('USE_CASES')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
               activeTab === 'USE_CASES'
-                ? 'bg-white text-[#2D241C] shadow-2xs'
-                : 'text-[#5C4E41] hover:text-[#2D241C]'
+                ? 'bg-white text-sky-700 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-[#2C5378]" />
+            <FileText className="w-3.5 h-3.5 text-sky-600" />
             <span>ตัวอย่างการใช้งานจริง (4 เคส)</span>
           </button>
         </div>
@@ -255,7 +255,7 @@ export const TagRulesDictionaryModal: React.FC<
         {activeTab === 'DICTIONARY' && (
           <div className="flex flex-wrap items-center gap-2">
             {/* Tier Filter */}
-            <div className="flex items-center gap-1 bg-white px-1.5 py-1 rounded-xl border border-[#E2D5C4] text-[11px] font-bold">
+            <div className="flex items-center gap-1 bg-white px-1.5 py-1 rounded-xl border border-indigo-100/90 text-[11px] font-bold">
               {(['ALL', 1, 2, 3] as const).map((tierOpt) => (
                 <button
                   key={String(tierOpt)}
@@ -263,8 +263,8 @@ export const TagRulesDictionaryModal: React.FC<
                   onClick={() => setSelectedTierFilter(tierOpt)}
                   className={`px-2 py-0.5 rounded-lg cursor-pointer transition-colors ${
                     selectedTierFilter === tierOpt
-                      ? 'bg-[#3B6845] text-white'
-                      : 'text-[#5C4E41] hover:bg-[#FAF7F2]'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 hover:bg-indigo-50/70'
                   }`}
                 >
                   {tierOpt === 'ALL' ? 'ทั้งหมด' : `Tier ${tierOpt}`}
@@ -274,19 +274,19 @@ export const TagRulesDictionaryModal: React.FC<
 
             {/* Search Input */}
             <div className="relative w-56 sm:w-64">
-              <Search className="w-3.5 h-3.5 text-[#8C7B6C] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาแท็ก, ความหมาย, คำพ้อง..."
-                className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white border border-[#E2D5C4] text-xs text-[#3D332A] placeholder:text-[#A39485] focus:outline-none focus:border-[#3B6845]"
+                className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white border border-indigo-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C7B6C] hover:text-[#3D332A] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -301,16 +301,16 @@ export const TagRulesDictionaryModal: React.FC<
         {activeTab === 'DICTIONARY' && (
           <>
             {groupedSpecs.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl bg-white border border-[#E8DFD3] text-sm text-[#7D6E61]">
+              <div className="p-8 text-center rounded-2xl bg-white border border-indigo-100/90 text-sm text-slate-500">
                 ไม่พบแท็กหรือคำพ้องที่ตรงกับ &ldquo;{searchQuery}&rdquo;
               </div>
             ) : (
               groupedSpecs.map((group) => (
                 <div
                   key={`${group.tier}-${group.subCategory}`}
-                  className="rounded-2xl bg-white border border-[#E5DACE] overflow-hidden shadow-2xs"
+                  className="rounded-2xl bg-white border border-indigo-100/90 overflow-hidden shadow-2xs"
                 >
-                  <div className="px-4 py-2.5 bg-[#FAF6F0] border-b border-[#EAE0D5] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-4 py-2.5 bg-sky-50/60 border-b border-indigo-100/80 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${getTierBadgeStyle(
@@ -319,20 +319,20 @@ export const TagRulesDictionaryModal: React.FC<
                       >
                         {getTierTitleText(group.tier)}
                       </span>
-                      <span className="text-xs font-bold text-[#4D3A24]">
+                      <span className="text-xs font-bold text-slate-700">
                         หมวดย่อย: {group.subCategory}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-[#7D6E61]">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-500">
                       {group.items.length} แท็กหลัก
                     </span>
                   </div>
 
-                  <div className="divide-y divide-[#F0E8DE]">
+                  <div className="divide-y divide-indigo-50">
                     {group.items.map((spec) => (
                       <div
                         key={spec.id}
-                        className="px-4 py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 hover:bg-[#FCFBF9] transition-colors"
+                        className="px-4 py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 hover:bg-sky-50/30 transition-colors"
                       >
                         <div className="space-y-1 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -343,7 +343,7 @@ export const TagRulesDictionaryModal: React.FC<
                             >
                               #{spec.name}
                             </span>
-                            <span className="text-xs text-[#3D332A] font-medium">
+                            <span className="text-xs text-slate-700 font-medium">
                               {spec.description}
                             </span>
                           </div>
@@ -351,13 +351,13 @@ export const TagRulesDictionaryModal: React.FC<
 
                         {spec.aliases.length > 0 && (
                           <div className="sm:max-w-xs md:max-w-sm shrink-0 flex flex-wrap items-center gap-1">
-                            <span className="text-[10px] font-bold text-[#8C7B6C] mr-0.5">
+                            <span className="text-[10px] font-bold text-slate-500 mr-0.5">
                               แท็กย่อยที่สร้างแยกเดี่ยวได้:
                             </span>
                             {spec.aliases.map((alias) => (
                               <span
                                 key={alias}
-                                className="px-1.5 py-0.5 rounded-md bg-[#F4EFE8] text-[#5C4E41] border border-[#E5DACE] text-[10px] font-mono"
+                                className="px-1.5 py-0.5 rounded-md bg-indigo-50/70 text-indigo-700 border border-indigo-100 text-[10px] font-mono"
                               >
                                 #{alias}
                               </span>
@@ -376,25 +376,25 @@ export const TagRulesDictionaryModal: React.FC<
         {activeTab === 'GOLDEN_RULES' && (
           <div className="space-y-4">
             {/* Terminology Card */}
-            <div className="p-4 rounded-2xl bg-white border border-[#E5DACE] space-y-3 shadow-2xs">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#3D332A]">
-                <Sparkles className="w-4 h-4 text-[#A67438]" />
+            <div className="p-4 rounded-2xl bg-white border border-indigo-100/90 space-y-3 shadow-2xs">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
+                <Sparkles className="w-4 h-4 text-indigo-600" />
                 <span>คำศัพท์ที่ต้องเข้าใจตรงกัน (Terminology)</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#EEF5FB] border border-[#C5DCEF] text-[#184366] space-y-1">
+                <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 space-y-1">
                   <div className="font-extrabold">
                     1. ฟุตเทจ (Footage) = วัตถุดิบ
                   </div>
-                  <p className="text-[#2B5478]">
+                  <p className="text-sky-700">
                     คลิปวิดีโอเหตุการณ์ตลก 1 เหตุการณ์ ที่สามารถติดป้ายกำกับผสมกันได้ทั้ง Tier 1, Tier 2 และ Tier 3 อย่างอิสระ
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-[#EDF6F0] border border-[#BFE0C8] text-[#1D4D2B] space-y-1">
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1">
                   <div className="font-extrabold">
                     2. คลิป (Clip / Episode) = ผลงานจัดอันดับ 5 อันดับ
                   </div>
-                  <p className="text-[#275C37]">
+                  <p className="text-emerald-700">
                     วิดีโอตัวเต็มที่นำ &ldquo;ฟุตเทจ&rdquo; จำนวน 5 อัน มาจัดอันดับและมัดรวมกัน เช่น &ldquo;5 อันดับสัมภาษณ์ข่าวพูดผิดสุดฮา&rdquo;
                   </p>
                 </div>
@@ -402,25 +402,25 @@ export const TagRulesDictionaryModal: React.FC<
             </div>
 
             {/* 5 Golden Rules */}
-            <div className="p-4 rounded-2xl bg-white border border-[#E5DACE] space-y-3 shadow-2xs">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#3D332A]">
-                <ShieldAlert className="w-4 h-4 text-[#B85D19]" />
+            <div className="p-4 rounded-2xl bg-white border border-indigo-100/90 space-y-3 shadow-2xs">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
+                <ShieldAlert className="w-4 h-4 text-amber-600" />
                 <span>กฎเหล็กในการติด Tag ทั้ง 5 ข้อ (Tagging Rules)</span>
               </div>
               <div className="space-y-2.5">
                 {TAGGING_GOLDEN_RULES.map((rule) => (
                   <div
                     key={rule.ruleNo}
-                    className="p-3 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] flex items-start gap-3"
+                    className="p-3 rounded-xl bg-sky-50/40 border border-indigo-100/90 flex items-start gap-3"
                   >
-                    <span className="w-6 h-6 rounded-lg bg-[#3B6845] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                       {rule.ruleNo}
                     </span>
                     <div className="space-y-0.5 text-xs">
-                      <div className="font-extrabold text-[#3D332A]">
+                      <div className="font-extrabold text-slate-800">
                         {rule.title}
                       </div>
-                      <div className="text-[#6E5F52]">{rule.description}</div>
+                      <div className="text-slate-600">{rule.description}</div>
                     </div>
                   </div>
                 ))}
@@ -434,22 +434,22 @@ export const TagRulesDictionaryModal: React.FC<
             {DATA_DICTIONARY_USE_CASES.map((uc) => (
               <div
                 key={uc.id}
-                className="p-4 rounded-2xl bg-white border border-[#E5DACE] space-y-3 shadow-2xs flex flex-col justify-between"
+                className="p-4 rounded-2xl bg-white border border-indigo-100/90 space-y-3 shadow-2xs flex flex-col justify-between"
               >
                 <div className="space-y-2.5">
-                  <div className="text-sm font-extrabold text-[#3D332A]">
+                  <div className="text-sm font-extrabold text-slate-800">
                     {uc.title}
                   </div>
 
                   <div className="space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-[#184366] w-14 shrink-0">
+                      <span className="font-bold text-sky-700 w-14 shrink-0">
                         Tier 1:
                       </span>
                       {uc.tier1.map((t) => (
                         <span
                           key={t}
-                          className="px-2 py-0.5 rounded-lg bg-[#EEF5FB] text-[#184366] border border-[#C5DCEF] font-bold"
+                          className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold"
                         >
                           {t}
                         </span>
@@ -457,13 +457,13 @@ export const TagRulesDictionaryModal: React.FC<
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-[#6B4415] w-14 shrink-0">
+                      <span className="font-bold text-amber-700 w-14 shrink-0">
                         Tier 2:
                       </span>
                       {uc.tier2.map((t) => (
                         <span
                           key={t}
-                          className="px-2 py-0.5 rounded-lg bg-[#FEF6E8] text-[#6B4415] border border-[#E8CFA6] font-bold"
+                          className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold"
                         >
                           {t}
                         </span>
@@ -471,18 +471,18 @@ export const TagRulesDictionaryModal: React.FC<
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-[#1D4D2B] w-14 shrink-0">
+                      <span className="font-bold text-pink-700 w-14 shrink-0">
                         Tier 3:
                       </span>
                       {uc.tier3.length === 0 ? (
-                        <span className="text-[#8C7B6C] italic">
+                        <span className="text-slate-400 italic">
                           (เว้นว่าง ไม่มีชื่อคนดัง/รายการ)
                         </span>
                       ) : (
                         uc.tier3.map((t) => (
                           <span
                             key={t}
-                            className="px-2 py-0.5 rounded-lg bg-[#EDF6F0] text-[#1D4D2B] border border-[#BFE0C8] font-bold"
+                            className="px-2 py-0.5 rounded-lg bg-pink-50 text-pink-700 border border-pink-200 font-bold"
                           >
                             {t}
                           </span>
@@ -492,8 +492,8 @@ export const TagRulesDictionaryModal: React.FC<
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-[#EFE7DC] text-xs text-[#524538]">
-                  <strong className="text-[#3B6845]">การนำไปใช้จัดอันดับ: </strong>
+                <div className="pt-2.5 border-t border-indigo-100/70 text-xs text-slate-600">
+                  <strong className="text-indigo-700">การนำไปใช้จัดอันดับ: </strong>
                   {uc.rankingNote}
                 </div>
               </div>

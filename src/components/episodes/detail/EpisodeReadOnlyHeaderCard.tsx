@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Clapperboard,
   Copy,
   FileVideo,
+  Mic,
   Moon,
   Repeat,
   Sparkles,
@@ -14,6 +16,7 @@ import { CategoryTag } from '../../../types/tag.types';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
 import { copyTextToClipboard } from '../../../utils/episodeShareUrl';
 import { getEpisodeCoverPreviewUrls } from '../../../services/episodeCoverDriveService';
+import { getEpisodeMediaAssetsInfo } from '../../../services/episodeMediaDriveService';
 import { EpisodeCoverImage } from '../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from '../archive/components/EpisodeCompletenessBadge';
 
@@ -41,6 +44,7 @@ export const EpisodeReadOnlyHeaderCard: React.FC<
   const [copiedFileName, setCopiedFileName] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const coverPreview = getEpisodeCoverPreviewUrls(episode.masterVideoInfo, 480);
+  const mediaAssets = getEpisodeMediaAssetsInfo(episode.masterVideoInfo);
 
   useEffect(() => {
     return () => {
@@ -162,6 +166,38 @@ export const EpisodeReadOnlyHeaderCard: React.FC<
                   ซ้ำหลาย EP {multiUsedCount}/{filledCount}
                 </span>
               </span>
+              {mediaAssets.voiceover.hasAsset && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClickCover}
+                    title={mediaAssets.voiceover.fileName || 'มีไฟล์เสียงพากย์จริง'}
+                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-sans font-semibold cursor-pointer"
+                  >
+                    <Mic className="w-3 h-3 text-sky-500 shrink-0" />
+                    <span>เสียงพากย์</span>
+                  </button>
+                </>
+              )}
+              {mediaAssets.intro.hasAsset && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClickCover}
+                    title={mediaAssets.intro.fileName || 'มีไฟล์ Intro MP4'}
+                    className="inline-flex items-center gap-1 text-pink-700 hover:text-pink-900 font-sans font-semibold cursor-pointer"
+                  >
+                    <Clapperboard className="w-3 h-3 text-pink-500 shrink-0" />
+                    <span>Intro</span>
+                  </button>
+                </>
+              )}
             </div>
 
             {episode.masterVideoInfo?.masterFileName && (

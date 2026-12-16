@@ -70,8 +70,8 @@ export const SheetHeaderUtilityActions: React.FC<
           }
           className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             isInputExpanded
-              ? 'bg-[#EEF5EE] text-[#1C4824] border-[#BAD8BF]'
-              : 'bg-[#FAF7F2] hover:bg-[#F2EBE0] text-[#524538] border-[#E2D5C4]'
+              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+              : 'bg-white hover:bg-indigo-50/50 text-slate-700 border-indigo-200/80'
           }`}
         >
           <ClipboardPaste className="w-3.5 h-3.5" />
@@ -115,9 +115,9 @@ export const SheetHeaderSubNavBar: React.FC<SheetHeaderSubNavBarProps> = ({
   onChangeMainSyncTab,
 }) => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-2 pb-0.5 border-t border-[#EFE7DC]">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-2 pb-0.5 border-t border-indigo-100/80">
       <div
-        className="inline-flex p-1 rounded-2xl bg-[#EFE8DC]/80 border border-[#E3D8CB]/80 shadow-2xs backdrop-blur-xs select-none"
+        className="inline-flex p-1 rounded-2xl bg-indigo-50/80 border border-indigo-100/90 shadow-2xs backdrop-blur-xs select-none"
         role="tablist"
         aria-label="เลือกโหมดการซิงก์"
       >
@@ -128,15 +128,15 @@ export const SheetHeaderSubNavBar: React.FC<SheetHeaderSubNavBarProps> = ({
           onClick={() => onChangeMainSyncTab('SHEET_SYNC')}
           className={`relative px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-2 ${
             activeMainSyncTab === 'SHEET_SYNC'
-              ? 'text-[#1C4824]'
-              : 'text-[#7D6E61] hover:text-[#3D332A]'
+              ? 'text-indigo-700'
+              : 'text-slate-500 hover:text-slate-800'
           }`}
         >
           {activeMainSyncTab === 'SHEET_SYNC' && (
             <motion.div
               layoutId="sheetUnifiedSegmentCapsule"
               transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-              className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-[#DFD3C4]/60 z-0"
+              className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-indigo-200/70 z-0"
             />
           )}
           <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -152,15 +152,15 @@ export const SheetHeaderSubNavBar: React.FC<SheetHeaderSubNavBarProps> = ({
           onClick={() => onChangeMainSyncTab('YOUTUBE_DATE_SYNC')}
           className={`relative px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-2 ${
             activeMainSyncTab === 'YOUTUBE_DATE_SYNC'
-              ? 'text-[#1C4824]'
-              : 'text-[#7D6E61] hover:text-[#3D332A]'
+              ? 'text-indigo-700'
+              : 'text-slate-500 hover:text-slate-800'
           }`}
         >
           {activeMainSyncTab === 'YOUTUBE_DATE_SYNC' && (
             <motion.div
               layoutId="sheetUnifiedSegmentCapsule"
               transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-              className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-[#DFD3C4]/60 z-0"
+              className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-indigo-200/70 z-0"
             />
           )}
           <span className="relative z-10 inline-flex items-center gap-1.5">

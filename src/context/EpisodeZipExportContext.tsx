@@ -106,7 +106,9 @@ export const EpisodeZipExportProvider: React.FC<{
               result.warnings.length > 0
                 ? `บันทึก ZIP แล้ว (${result.includedVideosCount} คลิป · มีหมายเหตุ ${result.warnings.length} รายการ)`
                 : `บันทึก ZIP ครบชุดแล้ว (${result.includedVideosCount} คลิป + สคริปต์ 2 ไฟล์${
-                    result.includedCover ? ' + ปกคลิป' : ''
+                    result.includedCover ? ' + ปก' : ''
+                  }${result.includedVoiceover ? ' + เสียงพากย์' : ''}${
+                    result.includedIntro ? ' + Intro' : ''
                   })`,
             completedVideos: result.includedVideosCount,
             totalVideos: result.includedVideosCount,

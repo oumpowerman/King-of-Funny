@@ -80,7 +80,7 @@ export const BatchAssignCategoryModal: React.FC = () => {
             );
           } else {
             setChunkProgressText(
-              `บันทึกครบ ${chunkProg.totalChunks}/${chunkProg.totalChunks} ก้อน (${chunkProg.totalOps.toLocaleString()} คลิป)!`
+              `บันทึกครบ ${chunkProg.totalChunks}/${chunkProg.totalChunks} ก้อน (${chunkProg.totalOps.toLocaleString()} คลิป)`
             );
           }
         }
@@ -110,16 +110,15 @@ export const BatchAssignCategoryModal: React.FC = () => {
       closeOnBackdropClick={!isSubmitting}
       closeOnEsc={!isSubmitting}
       maxWidthClass="max-w-3xl"
-      heightClass="max-h-[92vh]"
-      icon={<Tag className="w-5 h-5 text-[#6e491c]" />}
+      heightClass="max-h-[90dvh]"
+      icon={<Tag className="w-5 h-5" />}
       title="จัดแท็กแบบกลุ่ม (Batch Multi-Tagging)"
-      badge={
-        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#eaf4ec] text-[#245233] border border-[#c6e1cb] font-bold">
-          {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจ
+      subtitle={
+        <span className="font-mono tabular-nums text-xs text-slate-500">
+          เลือกไว้ {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจ
         </span>
       }
-      subtitle="เลือกป้ายแท็กหลายมิติเพื่ออัปเดตให้กับฟุตเทจที่เลือกพร้อมกันทั้งหมด และซิงก์ขึ้น Cloud ครบทุกก้อน"
-      bodyClassName="p-6 bg-[#FAF8F5] overflow-y-auto scrollbar-thin space-y-5"
+      bodyClassName="p-4 sm:p-5 bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25 overflow-y-auto scrollbar-thin space-y-4"
       footer={
         !isSuccess ? (
           <div className="flex flex-wrap items-center justify-between gap-3 w-full">
@@ -127,35 +126,31 @@ export const BatchAssignCategoryModal: React.FC = () => {
               type="button"
               onClick={handleClose}
               disabled={isSubmitting}
-              className={`px-4 py-2 rounded-xl border text-xs font-bold transition-colors ${
-                isSubmitting
-                  ? 'bg-[#EFECE6] text-[#A39688] border-[#dfd7ca] cursor-not-allowed opacity-60'
-                  : 'bg-white border-[#dfd7ca] text-[#5c5042] hover:bg-[#f4eee5] cursor-pointer'
-              }`}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
             >
               ยกเลิก
             </button>
 
             <button
               type="button"
-              onClick={handleApplyBatchTags}
+              onClick={() => void handleApplyBatchTags()}
               disabled={
                 isSubmitting || !hasRealTagSelected || selectedFootageIdsForBatch.length === 0
               }
-              className="px-5 py-2.5 rounded-xl bg-[#3B6845] hover:bg-[#2D5236] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
             >
               {isSubmitting ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-white" />
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     {chunkProgressText || 'กำลังบันทึกขึ้น Cloud...'}
                   </span>
                 </>
               ) : (
                 <>
-                  <Tag className="w-3.5 h-3.5 text-[#E8F5E9]" />
-                  <span>
-                    ยืนยันติดแท็ก {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจพร้อมกัน
+                  <Tag className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">
+                    ยืนยันติดแท็ก {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจ
                   </span>
                 </>
               )}
@@ -166,50 +161,51 @@ export const BatchAssignCategoryModal: React.FC = () => {
     >
       {isSuccess ? (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="py-12 text-center space-y-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl"
+          className="py-12 text-center space-y-3 bg-emerald-50/75 border border-emerald-200 rounded-2xl"
         >
           <div className="w-14 h-14 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <h4 className="text-base font-bold text-emerald-950">
-            จัดหมวดหมู่ให้ {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจขึ้น Cloud สำเร็จ 100%!
+            จัดหมวดหมู่ให้ {selectedFootageIdsForBatch.length.toLocaleString()} ฟุตเทจขึ้น Cloud สำเร็จ
           </h4>
           <p className="text-xs text-emerald-700">
-            ฟุตเทจถูกย้ายเข้าสู่หมวดหมู่ที่เลือก และนำไปคำนวณโควตาทำคลิปเรียบร้อย
+            ฟุตเทจถูกอัปเดตเข้าสู่หมวดหมู่ที่เลือกเรียบร้อยแล้ว
           </p>
         </motion.div>
       ) : (
         <>
           {/* Summary Strip of Selected Clips */}
-          <div className="bg-white border border-[#E8DFD3] rounded-2xl p-4 space-y-2.5">
+          <div className="bg-white/95 border border-indigo-100/90 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#3D332A] flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#3B6845]" />
-                <span>รายการคลิปที่เลือก ({targetFootages.length.toLocaleString()} รายการ):</span>
+              <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                <span>รายการคลิปที่เลือก ({targetFootages.length.toLocaleString()} รายการ)</span>
               </span>
               {stagingCount > 0 && (
-                <span className="text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="text-[11px] font-semibold text-amber-700 flex items-center gap-1 font-mono tabular-nums">
                   <Inbox className="w-3 h-3 text-amber-600" />
-                  <span>{stagingCount.toLocaleString()} รายการอยู่ในพื้นที่พัก</span>
+                  <span>{stagingCount.toLocaleString()} ในพื้นที่พัก</span>
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin p-1 bg-[#FAF8F5] rounded-xl border border-[#EFE7DC]">
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin p-1.5 bg-sky-50/35 rounded-xl border border-indigo-100/80">
               {targetFootages.slice(0, 120).map((ft) => (
                 <span
                   key={ft.id}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white text-[#3D332A] border border-[#E2D5C4] max-w-xs truncate"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white text-slate-800 border border-indigo-100/90 max-w-xs truncate"
                   title={ft.title}
                 >
-                  <span className="font-mono font-bold text-[#1C4824] shrink-0">{ft.id}</span>
+                  <span className="font-mono font-bold text-indigo-700 shrink-0">{ft.id}</span>
                   <span className="truncate">{ft.title}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveOneFromBatch(ft.id)}
-                    className="text-[#8E8174] hover:text-rose-600 cursor-pointer ml-0.5"
+                    aria-label={`เอา ${ft.id} ออกจากชุด`}
+                    className="text-slate-400 hover:text-rose-600 cursor-pointer ml-0.5"
                     title="เอาออกจากชุดนี้"
                   >
                     <X className="w-3 h-3" />
@@ -217,7 +213,7 @@ export const BatchAssignCategoryModal: React.FC = () => {
                 </span>
               ))}
               {targetFootages.length > 120 && (
-                <span className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-[#EEF5EE] text-[#1C4824] border border-[#BAD8BF]">
+                <span className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
                   +อีก {(targetFootages.length - 120).toLocaleString()} รายการ
                 </span>
               )}
@@ -226,24 +222,24 @@ export const BatchAssignCategoryModal: React.FC = () => {
 
           {/* Mode Selection */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#3D332A]">
-              วิธีการอัปเดตหมวดหมู่:
+            <label className="block text-xs font-bold text-slate-800">
+              วิธีการอัปเดตหมวดหมู่
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setUpdateMode('REPLACE')}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                   updateMode === 'REPLACE'
-                    ? 'bg-[#EEF5EE] border-[#86BF92] ring-2 ring-[#C5E2CA] font-bold text-[#1C4824]'
-                    : 'bg-white border-[#E8DFD3] hover:bg-[#FAF7F2] text-[#524538]'
+                    ? 'bg-indigo-50/90 border-indigo-300 ring-1 ring-indigo-200 font-bold text-indigo-950'
+                    : 'bg-white/95 border-indigo-100/90 hover:bg-sky-50/40 text-slate-700'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span>แทนที่หมวดเดิมทั้งหมด (แนะนำ)</span>
-                  {updateMode === 'REPLACE' && <Check className="w-4 h-4 text-[#2E7D32]" />}
+                  {updateMode === 'REPLACE' && <Check className="w-4 h-4 text-indigo-600" />}
                 </div>
-                <p className="text-[11px] font-normal text-[#7D6E61] mt-1">
+                <p className="text-[11px] font-normal text-slate-500 mt-1">
                   ย้ายออกจากพื้นที่พักทันที และใช้เฉพาะหมวดหมู่ใหม่ที่เลือก
                 </p>
               </button>
@@ -251,17 +247,17 @@ export const BatchAssignCategoryModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUpdateMode('APPEND')}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                   updateMode === 'APPEND'
-                    ? 'bg-[#FEF8ED] border-[#DFC08E] ring-2 ring-[#F2DFBE] font-bold text-[#734B17]'
-                    : 'bg-white border-[#E8DFD3] hover:bg-[#FAF7F2] text-[#524538]'
+                    ? 'bg-sky-50/90 border-sky-300 ring-1 ring-sky-200 font-bold text-sky-950'
+                    : 'bg-white/95 border-indigo-100/90 hover:bg-sky-50/40 text-slate-700'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span>เพิ่มแท็กเหล่านี้เข้าไป (คงแท็กเดิมไว้)</span>
-                  {updateMode === 'APPEND' && <Check className="w-4 h-4 text-[#8A5A22]" />}
+                  {updateMode === 'APPEND' && <Check className="w-4 h-4 text-sky-600" />}
                 </div>
-                <p className="text-[11px] font-normal text-[#7D6E61] mt-1">
+                <p className="text-[11px] font-normal text-slate-500 mt-1">
                   คงป้ายแท็กที่มีอยู่เดิมไว้ และเพิ่มแท็กใหม่เข้าไปพร้อมกัน
                 </p>
               </button>
@@ -269,21 +265,21 @@ export const BatchAssignCategoryModal: React.FC = () => {
           </div>
 
           {/* Cascade Category Selector */}
-          <div className="border border-[#E8DFD3] rounded-2xl p-4 bg-white space-y-3">
+          <div className="border border-indigo-100/90 rounded-2xl p-4 bg-white/95 space-y-3">
             <CascadeCategorySelector
               selectedTagIds={selectedTagIds}
               onChange={setSelectedTagIds}
-              label="เลือกป้ายแท็กที่จะกำหนดให้กับคลิปทั้งหมด (แท็กหลายมิติ):"
-              helperText="เลือกมิติกลุ่มแท็ก ➔ ป้ายแท็กหลัก ➔ ป้ายแท็กย่อย / คุณลักษณะ (เลือกได้หลายแท็กอิสระ)"
+              label="เลือกป้ายแท็กที่จะกำหนดให้กับคลิปทั้งหมด (แท็กหลายมิติ)"
+              helperText="เลือกกลุ่มแท็ก → แท็กหลัก → แท็กย่อย (เลือกได้หลายแท็กอิสระ)"
               allowMultipleSubcategories={true}
             />
           </div>
 
           {/* Selected Categories Preview */}
           {selectedTagIds.length > 0 && (
-            <div className="bg-white border border-[#E8DFD3] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white/95 border border-indigo-100/90 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-bold text-[#3D332A]">ป้ายแท็กที่จะได้รับ:</span>
+                <span className="font-bold text-slate-800">ป้ายแท็กที่จะได้รับ:</span>
                 {selectedTagIds.map((tid) => {
                   const tag = tagMap[tid];
                   return (

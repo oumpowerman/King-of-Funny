@@ -439,7 +439,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+              className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-indigo-50/70 rounded-xl transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
@@ -447,7 +447,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
               type="button"
               disabled={totalDiscoveredVideos === 0 || isScanning}
               onClick={handleConfirmImport}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 rounded-xl transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 disabled:opacity-40 rounded-xl transition-all shadow-xs cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>ยืนยันสร้างไลฟ์ ({totalDiscoveredVideos} ช็อต)</span>
@@ -458,13 +458,13 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
     >
       <div className="space-y-3.5">
         {/* Step 1 Card: Folder Mapping & Source Details */}
-        <div className="bg-[#FAF8F5] border border-[#E8DFD3] rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div className="bg-sky-50/40 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3">
           {/* Section 1 Header */}
           <div className="flex items-center gap-2">
             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
               1
             </span>
-            <span className="text-xs sm:text-sm font-bold text-stone-900">
+            <span className="text-xs sm:text-sm font-bold text-slate-800">
               เลือกรูปแบบโครงสร้างโฟลเดอร์ & ข้อมูลไลฟ์
             </span>
           </div>
@@ -476,15 +476,15 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
               onClick={() => setImportMode('SINGLE_SOURCE')}
               className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 importMode === 'SINGLE_SOURCE'
-                  ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20 shadow-xs'
-                  : 'border-stone-200/90 hover:border-stone-300 bg-white'
+                  ? 'border-indigo-400 bg-indigo-50/80 ring-2 ring-indigo-500/20 shadow-xs'
+                  : 'border-indigo-100/90 hover:border-indigo-200 bg-white'
               }`}
             >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-stone-900">
+              <div className="flex items-center gap-1.5 font-bold text-xs text-slate-800">
                 <FolderGit2 className="w-4 h-4 text-indigo-600 shrink-0" />
                 <span>โหมด A: 1 โฟลเดอร์ = 1 ไลฟ์ (1:N)</span>
               </div>
-              <p className="text-[11px] text-stone-600 mt-1 leading-snug">
+              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
                 เหมาะกับโฟลเดอร์ไลฟ์ 1 ตอน ที่หั่นไฟล์คลิปย่อยใส่ไว้ข้างใน (สร้าง 1 SRC + N ฟุตย่อย)
               </p>
             </button>
@@ -494,15 +494,15 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
               onClick={() => setImportMode('MULTI_SUBFOLDER')}
               className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 importMode === 'MULTI_SUBFOLDER'
-                  ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
-                  : 'border-stone-200/90 hover:border-stone-300 bg-white'
+                  ? 'border-sky-400 bg-sky-50/80 ring-2 ring-sky-500/20 shadow-xs'
+                  : 'border-indigo-100/90 hover:border-indigo-200 bg-white'
               }`}
             >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-stone-900">
-                <FolderTree className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="flex items-center gap-1.5 font-bold text-xs text-slate-800">
+                <FolderTree className="w-4 h-4 text-sky-600 shrink-0" />
                 <span>โหมด B: หลายโฟลเดอร์ย่อย = หลายไลฟ์</span>
               </div>
-              <p className="text-[11px] text-stone-600 mt-1 leading-snug">
+              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
                 เหมาะกับโฟลเดอร์ใหญ่ที่แยกแต่ละไลฟ์เป็น Subfolder (สร้างหลาย SRC ตามโฟลเดอร์ย่อย)
               </p>
             </button>
@@ -510,7 +510,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
 
           {/* Platform Selector */}
           <div className="pt-0.5">
-            <label className="text-[11px] font-bold text-stone-700 block mb-1.5">
+            <label className="text-[11px] font-bold text-slate-700 block mb-1.5">
               ช่องทาง / แพลตฟอร์มต้นทาง
             </label>
             <DrivePlatformSelector platform={platform} onChange={setPlatform} />
@@ -519,13 +519,13 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
           {/* Source Info Fields Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
             <div>
-              <label className="text-[11px] font-bold text-stone-700 block mb-1">
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 หมวดหมู่หลัก {importMode === 'MULTI_SUBFOLDER' ? '(ค่าเริ่มต้น)' : ''}
               </label>
               <select
                 value={selectedTagId}
                 onChange={(e) => setSelectedTagId(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-stone-200/90 rounded-xl font-medium text-stone-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                className="w-full px-3 py-2 text-xs bg-white border border-indigo-200/80 rounded-xl font-medium text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               >
                 {tags.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -536,7 +536,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-stone-700 block mb-1">
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 ความยาวไลฟ์โดยประมาณ (HH:MM:SS)
               </label>
               <input
@@ -544,27 +544,27 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
                 value={totalDuration}
                 onChange={(e) => setTotalDuration(e.target.value)}
                 placeholder="01:30:00"
-                className="w-full px-3 py-2 text-xs font-mono bg-white border border-stone-200/90 rounded-xl text-stone-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-white border border-indigo-200/80 rounded-xl text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
 
             {importMode === 'SINGLE_SOURCE' && (
               <div>
-                <label className="text-[11px] font-bold text-stone-700 block mb-1">
-                  ชื่อไลฟ์สดต้นฉบับ <span className="text-stone-400 font-normal">(เว้นว่างเพื่อใช้ชื่อโฟลเดอร์)</span>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  ชื่อไลฟ์สดต้นฉบับ <span className="text-slate-400 font-normal">(เว้นว่างเพื่อใช้ชื่อโฟลเดอร์)</span>
                 </label>
                 <input
                   type="text"
                   value={customSourceTitle}
                   onChange={(e) => setCustomSourceTitle(e.target.value)}
                   placeholder="เช่น ไลฟ์สดพี่แจ๊ส ช็อตฮาคัดเน้นๆ"
-                  className="w-full px-3 py-2 text-xs bg-white border border-stone-200/90 rounded-xl text-stone-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                  className="w-full px-3 py-2 text-xs bg-white border border-indigo-200/80 rounded-xl text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
                 />
               </div>
             )}
 
             <div className={importMode === 'SINGLE_SOURCE' ? '' : 'sm:col-span-2'}>
-              <label className="text-[11px] font-bold text-stone-700 block mb-1">
+              <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 ชื่อช่อง / ครีเอเตอร์ต้นทาง
               </label>
               <input
@@ -572,28 +572,28 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
                 value={channelOrCreator}
                 onChange={(e) => setChannelOrCreator(e.target.value)}
                 placeholder="เช่น โหนกระแส Official / แป้ง zbing z."
-                className="w-full px-3 py-2 text-xs bg-white border border-stone-200/90 rounded-xl text-stone-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                className="w-full px-3 py-2 text-xs bg-white border border-indigo-200/80 rounded-xl text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
           </div>
         </div>
 
         {/* Step 2 Card: Connect & Scan Google Drive */}
-        <div className="bg-[#FAF8F5] border border-[#E8DFD3] rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div className="bg-sky-50/40 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3">
           {/* Section 2 Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                 2
               </span>
-              <span className="text-xs sm:text-sm font-bold text-stone-900">
+              <span className="text-xs sm:text-sm font-bold text-slate-800">
                 เชื่อมต่อสิทธิ์ & วางลิงก์โฟลเดอร์ Google Drive
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
               {driveAccessToken ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span>เชื่อมต่อ OAuth แล้ว</span>
                 </span>
@@ -613,11 +613,11 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
                 onClick={() => setShowApiKeyInput((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
                   showApiKeyInput || fallbackApiKey
-                    ? 'bg-amber-50 text-amber-900 border-amber-300'
-                    : 'bg-white hover:bg-stone-100 text-stone-600 border-stone-200'
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-white hover:bg-indigo-50 text-slate-600 border-indigo-200/80'
                 }`}
               >
-                <KeyRound className="w-3 h-3 text-amber-700" />
+                <KeyRound className="w-3 h-3 text-amber-600" />
                 <span>API Key สำรอง</span>
               </button>
             </div>
@@ -640,17 +640,17 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
               value={driveFolderUrl}
               onChange={(e) => setDriveFolderUrl(e.target.value)}
               placeholder="วางลิงก์ https://drive.google.com/drive/folders/... ที่เก็บไฟล์ช็อตย่อย"
-              className="flex-1 px-3.5 py-2.5 text-xs bg-white border border-stone-200/90 rounded-xl focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/15 text-stone-900 placeholder:text-stone-400"
+              className="flex-1 px-3.5 py-2.5 text-xs bg-white border border-indigo-200/80 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 text-slate-800 placeholder:text-slate-400"
             />
             <button
               type="button"
               disabled={isScanning}
               onClick={handleScanFolder}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 disabled:opacity-50 rounded-xl shrink-0 cursor-pointer transition-colors shadow-2xs"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shrink-0 cursor-pointer transition-colors shadow-2xs"
             >
               {isScanning ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+                  <Loader2 className="w-4 h-4 animate-spin text-sky-200" />
                   <span>กำลังสแกน...</span>
                 </>
               ) : (
@@ -678,7 +678,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
           )}
 
           {importSuccessMsg && (
-            <div className="flex items-center gap-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-bold">
+            <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-bold">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>{importSuccessMsg}</span>
             </div>
@@ -686,12 +686,12 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
 
           {/* Discovered Folders & Videos Preview */}
           {discoveredBuckets.length > 0 && (
-            <div className="border border-stone-200 rounded-xl p-3 space-y-2 max-h-48 overflow-y-auto bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-stone-800 border-b border-stone-100 pb-1.5">
+            <div className="border border-indigo-100/90 rounded-xl p-3 space-y-2 max-h-48 overflow-y-auto scrollbar-thin bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-slate-800 border-b border-indigo-50 pb-1.5">
                 <span>
                   ผลการสแกน "{rootFolderName}": {discoveredBuckets.length} โฟลเดอร์ · รวม {totalDiscoveredVideos} ไฟล์
                 </span>
-                <span className="text-indigo-700 font-mono">
+                <span className="text-indigo-700 font-mono tabular-nums">
                   {importMode === 'SINGLE_SOURCE'
                     ? `จะสร้าง 1 ไลฟ์ + ${totalDiscoveredVideos} ช็อต`
                     : `จะสร้าง ${discoveredBuckets.length} ไลฟ์ + ${totalDiscoveredVideos} ช็อต`}
@@ -701,15 +701,15 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
                 {discoveredBuckets.map((b) => (
                   <div
                     key={b.folderId}
-                    className="flex items-center justify-between text-xs bg-stone-50 px-2.5 py-1.5 rounded-lg border border-stone-200/70"
+                    className="flex items-center justify-between text-xs bg-sky-50/40 px-2.5 py-1.5 rounded-lg border border-indigo-100/80"
                   >
                     <div className="flex items-center gap-2 truncate">
                       <Video className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="font-medium text-stone-800 truncate text-[11px]">
+                      <span className="font-medium text-slate-700 truncate text-[11px]">
                         {b.folderPath}
                       </span>
                     </div>
-                    <span className="font-mono font-bold text-stone-700 shrink-0 text-[11px] pl-2">
+                    <span className="font-mono tabular-nums font-bold text-slate-700 shrink-0 text-[11px] pl-2">
                       {b.files.length} ช็อต
                     </span>
                   </div>

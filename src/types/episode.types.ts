@@ -33,6 +33,16 @@ export interface MasterVideoInfo {
   coverChannelId?: string; // รหัสช่องทาง (Channel ID) ที่ผูกกับปกคลิปนี้
   coverChannelName?: string; // ชื่อช่องทางที่แสดงคู่กับปกคลิป
   coverUpdatedAt?: string; // ISO 8601 timestamp อัปเดตปกคลิปล่าสุด
+  voiceoverUrl?: string; // ลิงก์ไฟล์เสียงพากย์จริง (Google Drive หรือ URL)
+  voiceoverDriveFileId?: string; // Google Drive File ID ของไฟล์เสียงพากย์จริง
+  voiceoverFileName?: string; // ชื่อไฟล์เสียงพากย์มาตรฐานที่อัปโหลดเข้า Drive
+  voiceoverSizeBytes?: number; // ขนาดไฟล์เสียงพากย์ (bytes)
+  voiceoverUpdatedAt?: string; // ISO 8601 timestamp อัปเดตไฟล์เสียงพากย์ล่าสุด
+  introVideoUrl?: string; // ลิงก์ไฟล์ Intro เปิดคลิป MP4 (Google Drive หรือ URL)
+  introDriveFileId?: string; // Google Drive File ID ของไฟล์ Intro MP4
+  introFileName?: string; // ชื่อไฟล์ Intro มาตรฐานที่อัปโหลดเข้า Drive
+  introSizeBytes?: number; // ขนาดไฟล์ Intro (bytes)
+  introUpdatedAt?: string; // ISO 8601 timestamp อัปเดตไฟล์ Intro ล่าสุด
   [key: string]: unknown;
 }
 

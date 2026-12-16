@@ -11,11 +11,14 @@ import {
   ArrowDown,
   Play,
   Film,
+  Mic,
+  Clapperboard,
 } from 'lucide-react';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import { getEpisodeMediaAssetsInfo } from '../../../../services/episodeMediaDriveService';
 import { TagPill } from '../../../ui/TagPill';
 import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
@@ -159,6 +162,7 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 const mix = getEpisodeFootageMix(ep);
                 const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
                 const completeness = evaluateEpisodeCompleteness(ep);
+                const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
 
                 return (
                   <tr
@@ -190,8 +194,28 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover:text-indigo-700 transition-colors">
-                            {ep.title}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover:text-indigo-700 transition-colors">
+                              {ep.title}
+                            </span>
+                            {mediaAssets.voiceover.hasAsset && (
+                              <span
+                                title={`เสียงพากย์: ${mediaAssets.voiceover.fileName || 'พร้อมรวมใน ZIP'}`}
+                                aria-label="มีไฟล์เสียงพากย์"
+                                className="inline-flex items-center text-sky-500 shrink-0"
+                              >
+                                <Mic className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                            {mediaAssets.intro.hasAsset && (
+                              <span
+                                title={`Intro: ${mediaAssets.intro.fileName || 'พร้อมรวมใน ZIP'}`}
+                                aria-label="มีไฟล์ Intro MP4"
+                                className="inline-flex items-center text-pink-500 shrink-0"
+                              >
+                                <Clapperboard className="w-3.5 h-3.5" />
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         {ep.rankings.map((slot) => {

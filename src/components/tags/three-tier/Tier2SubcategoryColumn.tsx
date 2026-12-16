@@ -196,30 +196,30 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
       onDragLeave={handleColumnDragLeave}
       onDrop={handleColumnDrop}
       className={`flex flex-col h-full min-h-0 overflow-hidden transition-colors ${
-        isDragOverColumn ? 'bg-[#EEF5EE]' : 'bg-[#faf8f5]'
+        isDragOverColumn ? 'bg-emerald-50/70' : 'bg-sky-50/35'
       }`}
     >
       {/* Column Header */}
-      <div className="p-2.5 sm:p-3 border-b border-[#e5ded4] flex flex-wrap items-center justify-between bg-white shrink-0 gap-1.5">
+      <div className="p-2.5 sm:p-3 border-b border-indigo-100/90 flex flex-wrap items-center justify-between bg-white shrink-0 gap-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="w-5 h-5 rounded-md bg-[#d8eedc] text-[#194523] text-[11px] font-bold flex items-center justify-center shrink-0">
+          <span className="w-5 h-5 rounded-md bg-pink-100 text-pink-700 text-[11px] font-bold flex items-center justify-center shrink-0">
             3
           </span>
-          <span className="text-xs font-bold text-[#3e3427] truncate">
+          <span className="text-xs font-bold text-slate-800 truncate">
             {isCompactRail ? (
-              <span className="text-[#255431]">
+              <span className="text-pink-700">
                 ย่อยใต้ #{activeMainCat?.name || '-'}
               </span>
             ) : (
               <>
                 ป้ายแท็กย่อยใต้:{' '}
-                <span className="text-[#255431]">
+                <span className="text-pink-700">
                   #{activeMainCat?.name || 'แท็กนี้'}
                 </span>
               </>
             )}
           </span>
-          <span className="text-[10px] font-mono bg-[#eee7dc] text-[#635749] px-1.5 py-0.2 rounded-full shrink-0 tabular-nums">
+          <span className="text-[10px] font-mono bg-pink-50 text-pink-700 px-1.5 py-0.2 rounded-full shrink-0 tabular-nums">
             {subcategoriesInActiveCat.length}
           </span>
         </div>
@@ -235,7 +235,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                   targetParentTagId: activeMainCat.id,
                 })
               }
-              className="text-[10px] font-bold bg-[#EEF5EE] hover:bg-[#3B6845] text-[#1C4824] hover:text-white border border-[#BAD8BF] px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 cursor-pointer"
+              className="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 cursor-pointer"
               title={`ย้าย ${selectedTagIds.length} แท็กที่เลือกมาเป็นแท็กย่อยใต้ #${activeMainCat.name}`}
             >
               <CornerDownRight className="w-3 h-3" />
@@ -251,7 +251,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
             <button
               type="button"
               onClick={onOpenAddSubCat}
-              className="text-[11px] font-semibold text-[#22502f] hover:text-[#13371e] bg-[#edf6ef] hover:bg-[#dfefe2] border border-[#b8d6be] px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 shrink-0 cursor-pointer"
+              className="text-[11px] font-semibold text-pink-700 hover:text-pink-900 bg-pink-50 hover:bg-pink-100 border border-pink-200 px-2 py-1 rounded-md transition-colors flex items-center gap-0.5 shrink-0 cursor-pointer"
               title="เพิ่มป้ายแท็กย่อยใหม่"
             >
               <Plus className="w-3 h-3" />
@@ -265,8 +265,8 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
               onClick={onToggleExpandColumn}
               className={`text-[11px] font-bold px-2 py-1 rounded-md border transition-colors flex items-center gap-1 cursor-pointer ${
                 isExpandedGrid
-                  ? 'bg-[#2D5D39] text-white border-[#2D5D39] shadow-2xs'
-                  : 'bg-[#FAF5EB] hover:bg-[#EFE4D2] text-[#523715] border-[#DFC9A8]'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
               }`}
               title={
                 isExpandedGrid
@@ -292,17 +292,17 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
 
       {/* Column 3 Search Filter & Multi-Select Toolbar */}
       {activeMainCat && subcategoriesInActiveCat.length > 0 && (
-        <div className="px-2.5 py-2 bg-[#FDFBF7] border-b border-[#E8DFD3] flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="px-2.5 py-2 bg-white/90 border-b border-indigo-100/80 flex flex-wrap items-center gap-1.5 shrink-0">
           {!isCompactRail && (
             <button
               type="button"
               onClick={() => onToggleSelectAllVisible(visibleOrderIds)}
               className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors flex items-center gap-1 cursor-pointer shrink-0 ${
                 isAllVisibleSelected
-                  ? 'bg-[#2D5D39] text-white border-[#2D5D39]'
+                  ? 'bg-indigo-600 text-white border-indigo-600'
                   : selectedInVisibleCount > 0
-                  ? 'bg-[#EEF5EE] text-[#1C4824] border-[#BAD8BF]'
-                  : 'bg-white hover:bg-[#F5EFE6] text-[#524538] border-[#E2D5C4]'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  : 'bg-white hover:bg-indigo-50/70 text-slate-600 border-indigo-100'
               }`}
               title="เลือกหรือยกเลิกการเลือกแท็กย่อยทั้งหมดในรายการนี้"
             >
@@ -320,7 +320,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
           )}
 
           <div className="relative flex-1 min-w-[110px]">
-            <Search className="w-3.5 h-3.5 text-[#8C7B6C] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={tier2SearchQuery}
@@ -330,13 +330,13 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                   ? 'กรองแท็กย่อย...'
                   : `กรองแท็กย่อยใต้ #${activeMainCat.name}...`
               }
-              className="w-full pl-7 pr-6 py-1 rounded-lg bg-white border border-[#E3D8CB] text-xs text-[#3D332A] placeholder:text-[#A39485] focus:outline-none focus:border-[#5B9569]"
+              className="w-full pl-7 pr-6 py-1 rounded-lg bg-white border border-indigo-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-pink-400"
             />
             {tier2SearchQuery && (
               <button
                 type="button"
                 onClick={() => setTier2SearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C7B6C] hover:text-[#3D332A] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -347,7 +347,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
 
       {/* Drop Zone Indicator Banner when dragging over Column 3 */}
       {isDragOverColumn && activeMainCat && (
-        <div className="mx-2 mt-2 px-2.5 py-2 rounded-xl bg-[#3B6845] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs shrink-0">
+        <div className="mx-2 mt-2 px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs shrink-0">
           <ArrowDownToDot className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">
             ปล่อยที่นี่เพื่อย้ายเป็นย่อยใต้ &ldquo;#{activeMainCat.name}&rdquo;
@@ -363,10 +363,10 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             onSubmit={onSaveSubCat}
-            className="p-3 bg-[#f2f8f3] border-b border-[#c8dfce] space-y-2.5 shrink-0 overflow-hidden"
+            className="p-3 bg-pink-50/50 border-b border-pink-200/80 space-y-2.5 shrink-0 overflow-hidden"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#1a4725]">
+              <span className="text-xs font-bold text-pink-900">
                 {editingSubCatId
                   ? 'แก้ไขป้ายแท็กย่อย & ประเภท'
                   : `เพิ่มป้ายแท็กย่อยใต้ #${activeMainCat?.name}`}
@@ -374,14 +374,14 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditingSubCat(false)}
-                className="text-xs text-[#8c8072] hover:text-[#3d3429] cursor-pointer"
+                className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#255431] block mb-0.5">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">
                 ชื่อบุคคล / คุณลักษณะ (เช่น พี่แจ๊ส, เอก HRK, คอร์กี้, หมูกระทะ):
               </label>
               <input
@@ -390,12 +390,12 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                 onChange={(e) => setSubCatFormName(e.target.value)}
                 placeholder="ชื่อบุคคลหรือคุณลักษณะ..."
                 autoFocus
-                className="w-full bg-white border border-[#b8d6be] rounded-md px-2.5 py-1 text-xs text-[#3e3427] focus:outline-hidden focus:ring-1 focus:ring-[#5b9569]"
+                className="w-full bg-white border border-pink-200 rounded-md px-2.5 py-1 text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-pink-400"
               />
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#255431] block mb-0.5">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">
                 ประเภทข้อมูล (Entity Type):
               </label>
               <select
@@ -403,7 +403,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                 onChange={(e) =>
                   setSubCatFormType(e.target.value as EntitySubtype)
                 }
-                className="w-full bg-white border border-[#b8d6be] rounded-md px-2 py-1 text-xs text-[#3e3427] focus:outline-hidden"
+                className="w-full bg-white border border-pink-200 rounded-md px-2 py-1 text-xs text-slate-800 focus:outline-hidden"
               >
                 <option value="PERSON">บุคคล / สตรีมเมอร์ / ดารา</option>
                 <option value="ANIMAL">สัตว์</option>
@@ -414,7 +414,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[#255431] block mb-0.5">
+              <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">
                 คำอธิบาย (ไม่บังคับ):
               </label>
               <input
@@ -422,7 +422,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                 value={subCatFormDesc}
                 onChange={(e) => setSubCatFormDesc(e.target.value)}
                 placeholder="สไตล์มุกหรือจุดเด่น..."
-                className="w-full bg-white border border-[#b8d6be] rounded-md px-2.5 py-1 text-xs text-[#3e3427] focus:outline-hidden"
+                className="w-full bg-white border border-pink-200 rounded-md px-2.5 py-1 text-xs text-slate-800 focus:outline-hidden"
               />
             </div>
 
@@ -430,14 +430,14 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
               <button
                 type="submit"
                 disabled={!subCatFormName.trim()}
-                className="bg-[#2d5d39] hover:bg-[#1d4327] disabled:opacity-50 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors"
+                className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors"
               >
                 บันทึกแท็กย่อย
               </button>
               <button
                 type="button"
                 onClick={() => setIsEditingSubCat(false)}
-                className="text-xs text-[#7d7162] hover:text-[#3d3429] px-2 py-1 cursor-pointer"
+                className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1 cursor-pointer"
               >
                 ยกเลิก
               </button>
@@ -465,32 +465,32 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
           >
             {!activeMainCat ? (
               <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-                <div className="w-10 h-10 rounded-2xl bg-[#edf4fa] border border-[#d2e3f2] text-[#2f557b] flex items-center justify-center mb-2">
+                <div className="w-10 h-10 rounded-2xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center mb-2">
                   <MousePointerClick className="w-4 h-4" />
                 </div>
-                <p className="text-xs font-bold text-[#453728] mb-1">
+                <p className="text-xs font-bold text-slate-700 mb-1">
                   ยังไม่ได้เลือกป้ายแท็กหลัก
                 </p>
-                <p className="text-[11px] text-[#7d7162] max-w-[200px] leading-relaxed">
+                <p className="text-[11px] text-slate-500 max-w-[200px] leading-relaxed">
                   คลิกป้ายแท็กหลักเพื่อดูหรือลากแท็กอื่นมาวางเป็นแท็กย่อยที่นี่
                 </p>
               </div>
             ) : subcategoriesInActiveCat.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-                <div className="w-10 h-10 rounded-2xl bg-[#edf6ef] border border-[#cae4d0] text-[#2d5d39] flex items-center justify-center mb-2">
+                <div className="w-10 h-10 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center mb-2">
                   <Tags className="w-4 h-4" />
                 </div>
-                <p className="text-xs font-bold text-[#453728] mb-1">
+                <p className="text-xs font-bold text-slate-700 mb-1">
                   ยังไม่มีแท็กย่อยใต้ &quot;#{activeMainCat.name}&quot;
                 </p>
-                <p className="text-[11px] text-[#7d7162] max-w-[210px] leading-relaxed mb-3">
+                <p className="text-[11px] text-slate-500 max-w-[210px] leading-relaxed mb-3">
                   ลากแท็กหลักมาวางในช่องนี้เพื่อแปลงเป็นแท็กย่อยใต้ #{activeMainCat.name} ได้ทันที
                 </p>
                 {!isEditingSubCat && (
                   <button
                     type="button"
                     onClick={onOpenAddSubCat}
-                    className="text-xs font-semibold text-[#22502f] bg-[#edf6ef] hover:bg-[#dfefe2] border border-[#b8d6be] px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-semibold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>เพิ่มป้ายแท็กย่อยรายการแรก</span>
@@ -499,13 +499,13 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
               </div>
             ) : filteredSubcategoriesInActiveCat.length === 0 ? (
               <div className="p-6 text-center space-y-2 col-span-full">
-                <p className="text-xs font-bold text-[#453728]">
+                <p className="text-xs font-bold text-slate-700">
                   ไม่พบแท็กย่อยที่ตรงกับ &ldquo;{tier2SearchQuery}&rdquo;
                 </p>
                 <button
                   type="button"
                   onClick={() => setTier2SearchQuery('')}
-                  className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#FAF7F2] hover:bg-[#EFE7DC] text-[#524538] border border-[#E2D5C4] cursor-pointer"
+                  className="px-3 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-600 border border-indigo-200 cursor-pointer"
                 >
                   ล้างคำค้นหา
                 </button>
@@ -534,17 +534,17 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                     }}
                     className={`group p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                       isBeingDragged
-                        ? 'opacity-50 bg-[#EEF5EE] border-dashed border-[#3B6845]'
+                        ? 'opacity-50 bg-indigo-50 border-dashed border-indigo-400'
                         : isChecked
-                        ? 'bg-[#EEF5EE] text-[#1C4824] border-[#3B6845] ring-1 ring-[#BAD8BF] shadow-2xs'
-                        : 'border-[#e8e2d8] bg-white hover:bg-[#faf7f2] text-[#3e3427]'
+                        ? 'bg-indigo-50 text-indigo-900 border-indigo-400 ring-1 ring-indigo-200 shadow-2xs'
+                        : 'border-indigo-100/80 bg-white hover:bg-sky-50/40 text-slate-800'
                     }`}
                   >
                     {/* DECK 1: Drag + Checkbox + Entity Icon + Full 2-Line Tag Name (or Inline Rename Input) */}
                     <div className="flex items-start gap-2 min-w-0">
                       <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
                         <span
-                          className="text-[#B8AB9C] group-hover:text-[#6E5F52] cursor-grab active:cursor-grabbing"
+                          className="text-slate-300 group-hover:text-slate-500 cursor-grab active:cursor-grabbing"
                           title="คลิกค้างเพื่อลากไปวางที่มิติในคอลัมน์ 1 (เพื่อเลื่อนขั้นเป็นแท็กหลัก) หรือวางที่แท็กหลักอื่น"
                         >
                           <GripVertical className="w-3.5 h-3.5" />
@@ -562,8 +562,8 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                           }}
                           className={`w-4 h-4 rounded flex items-center justify-center transition-colors cursor-pointer ${
                             isChecked
-                              ? 'bg-[#3B6845] text-white'
-                              : 'bg-white border border-[#C7BDB0] hover:border-[#3B6845] text-transparent'
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-white border border-slate-300 hover:border-indigo-500 text-transparent'
                           }`}
                           title="ติ๊กเลือกเพื่อแก้ไข/ย้าย/ลบหลายรายการพร้อมกัน (กด Shift+คลิก เพื่อเลือกเป็นช่วง)"
                         >
@@ -600,12 +600,12 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                                 }
                               }}
                               autoFocus
-                              className="w-full bg-white border border-[#2D5D39] rounded-md px-2 py-0.5 text-xs font-bold text-[#2D241E] focus:outline-none focus:ring-2 focus:ring-[#5B9569]"
+                              className="w-full bg-white border border-indigo-400 rounded-md px-2 py-0.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                             />
                             <button
                               type="button"
                               onClick={() => onCommitInlineRename(sub.id)}
-                              className="p-1 rounded-md bg-[#3B6845] text-white hover:bg-[#2C5235] cursor-pointer shrink-0"
+                              className="p-1 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shrink-0"
                               title="บันทึกชื่อใหม่ (Enter)"
                             >
                               <Check className="w-3 h-3" />
@@ -613,7 +613,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                             <button
                               type="button"
                               onClick={onCancelInlineRename}
-                              className="p-1 rounded-md bg-[#FAF7F2] text-[#6E5F52] hover:bg-[#EFE7DC] border border-[#E2D5C4] cursor-pointer shrink-0"
+                              className="p-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200 cursor-pointer shrink-0"
                               title="ยกเลิก (Esc)"
                             >
                               <X className="w-3 h-3" />
@@ -627,14 +627,14 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                               }
                             }}
                             title={`#${sub.name} (ดับเบิลคลิกเพื่อแก้ไขชื่อด่วน)`}
-                            className="text-[13px] font-extrabold leading-snug text-[#2D241E] line-clamp-2 break-words"
+                            className="text-[13px] font-extrabold leading-snug text-slate-800 line-clamp-2 break-words"
                           >
                             #{sub.name}
                           </div>
                         )}
 
                         {sub.description && !isCompactRail && (
-                          <p className="text-[10px] text-[#8c8072] mt-0.5 line-clamp-1">
+                          <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
                             {sub.description}
                           </p>
                         )}
@@ -642,13 +642,13 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                     </div>
 
                     {/* DECK 2: Statistics + Direct Action Buttons (Rename, Edit Type/Details, Delete) */}
-                    <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#EFE9E0]">
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono tabular-nums text-[#6E5F52]">
+                    <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-indigo-50">
+                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono tabular-nums text-slate-500">
                         <span
                           className={
                             subTotal > 0
-                              ? 'font-bold text-[#1C4824]'
-                              : 'text-[#8C7B6C]'
+                              ? 'font-bold text-indigo-700'
+                              : 'text-slate-400'
                           }
                         >
                           {subTotal} คลิป
@@ -662,7 +662,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                         {canSoloEp && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#1C4824] font-bold">
+                            <span className="text-emerald-700 font-bold">
                               Solo EP พร้อม!
                             </span>
                           </>
@@ -673,7 +673,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                         <button
                           type="button"
                           onClick={(e) => onOpenEditSubCat(sub, e)}
-                          className="p-1 rounded-md text-[#7D6E61] hover:text-[#1A4725] hover:bg-[#EDF6EF] transition-colors cursor-pointer"
+                          className="p-1 rounded-md text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
                           title="แก้ไขชื่อ ประเภท และรายละเอียดแท็กย่อย (หรือดับเบิลคลิกที่ชื่อเพื่อแก้ชื่อด่วน)"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -685,7 +685,7 @@ export const Tier2SubcategoryColumn: React.FC<Tier2SubcategoryColumnProps> = ({
                             e.stopPropagation();
                             onRequestDeleteTag(sub.id);
                           }}
-                          className="p-1 rounded-md text-[#8C7B6C] hover:text-[#8A3C31] hover:bg-[#FDF2F0] transition-colors cursor-pointer"
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                           title="ลบแท็กย่อยนี้"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

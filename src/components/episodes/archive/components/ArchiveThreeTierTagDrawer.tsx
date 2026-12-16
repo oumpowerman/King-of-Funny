@@ -192,7 +192,7 @@ export const ArchiveThreeTierTagDrawer: React.FC<
           }}
           className="overflow-hidden"
         >
-          <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl shadow-2xs overflow-hidden">
+          <div className="bg-gradient-to-b from-white via-sky-50/30 to-pink-50/20 border border-indigo-100/90 rounded-2xl shadow-2xs overflow-hidden">
             {/* Active Selected Footage Tags Strip */}
             <AnimatePresence initial={false}>
               {hasSelectedTags && (
@@ -219,10 +219,10 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                   }}
                   className="overflow-hidden"
                 >
-                  <div className="px-3.5 py-2 bg-[#EEF6F0] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3.5 py-2 bg-indigo-50/70 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-[#1F4828] flex items-center gap-1">
-                        <Sparkles className="w-3.5 h-3.5 text-[#2D623C]" />
+                      <span className="text-xs font-extrabold text-indigo-900 flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
                         <span className="tabular-nums">
                           ({selectedFootageTagIds.length})
                         </span>
@@ -234,7 +234,7 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                         return (
                           <React.Fragment key={tid}>
                             {idx > 0 && (
-                              <span className="text-[11px] font-mono font-extrabold text-[#2D623C] px-0.5">
+                              <span className="text-[11px] font-mono font-extrabold text-indigo-600 px-0.5">
                                 {footageTagMatchMode === 'AND' ? '+' : 'หรือ'}
                               </span>
                             )}
@@ -249,13 +249,13 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-mono font-bold text-[#1F4828] tabular-nums">
+                      <span className="text-xs font-mono font-bold text-indigo-900 tabular-nums">
                         พบ {matchedEpisodesCount} ตอน
                       </span>
                       <button
                         type="button"
                         onClick={onClearFootageTags}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-[#8E3B3B] bg-white border border-[#F5D0D0] rounded-lg hover:bg-[#FDF2F2] cursor-pointer transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-rose-700 bg-white border border-rose-200 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors whitespace-nowrap"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>ล้าง</span>
@@ -293,13 +293,13 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                   className="overflow-hidden"
                 >
                   <div
-                    className={`p-3.5 space-y-3 bg-[#FAF8F5] ${
-                      hasSelectedTags ? 'border-t border-[#E5DED4]' : ''
+                    className={`p-3.5 space-y-3 bg-sky-50/35 ${
+                      hasSelectedTags ? 'border-t border-indigo-100/90' : ''
                     }`}
                   >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
-                  <Search className="w-3.5 h-3.5 text-[#8C7B6C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={tagSearch}
@@ -308,7 +308,7 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                       setTagSearch(e.target.value);
                     }}
                     placeholder="ค้นหาแท็ก 3 ชั้น..."
-                    className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white border border-[#DED3C5] text-xs text-[#3D332A] placeholder:text-[#A39485] focus:outline-none focus:border-[#3B6845]"
+                    className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white border border-indigo-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
                   />
                   {tagSearch && (
                     <button
@@ -317,7 +317,7 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                         setCascadeTier(null);
                         setTagSearch('');
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8C7B6C] hover:text-[#3D332A] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                       aria-label="ล้างคำค้นหาแท็ก"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -326,14 +326,14 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white border border-[#DED3C5]">
+                  <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white border border-indigo-200/80">
                     <button
                       type="button"
                       onClick={() => onChangeFootageTagMatchMode('AND')}
                       className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
                         footageTagMatchMode === 'AND'
-                          ? 'bg-[#3B6845] text-white shadow-2xs'
-                          : 'text-[#524538] hover:bg-[#FAF7F2]'
+                          ? 'bg-indigo-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-sky-50/70'
                       }`}
                     >
                       <Filter className="w-3 h-3" />
@@ -344,8 +344,8 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                       onClick={() => onChangeFootageTagMatchMode('OR')}
                       className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
                         footageTagMatchMode === 'OR'
-                          ? 'bg-[#8A5A22] text-white shadow-2xs'
-                          : 'text-[#524538] hover:bg-[#FAF7F2]'
+                          ? 'bg-pink-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-pink-50/70'
                       }`}
                     >
                       <Layers className="w-3 h-3" />
@@ -356,7 +356,7 @@ export const ArchiveThreeTierTagDrawer: React.FC<
                   <button
                     type="button"
                     onClick={onClose}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-white hover:bg-[#FAF6F0] text-[#4D4740] border border-[#E2D8C9] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-white hover:bg-indigo-50/70 text-slate-600 border border-indigo-200/80 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>ซ่อน</span>
                     <ChevronUp className="w-3.5 h-3.5" />

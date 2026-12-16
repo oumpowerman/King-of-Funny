@@ -104,7 +104,7 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
   useEffect(() => {
     if (!isStatusMenuOpen) return;
 
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (
         statusMenuRef.current &&
         !statusMenuRef.current.contains(event.target as Node)
@@ -120,9 +120,11 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
     };
 
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isStatusMenuOpen]);
@@ -156,7 +158,11 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
   const showContextualRow = isAdvancedOpen;
 
   return (
-    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3.5 space-y-2.5">
+    <div
+      className={`relative ios-glass-panel border border-white/90 rounded-2xl p-3.5 space-y-2.5 ${
+        isStatusMenuOpen ? 'z-40' : 'z-10'
+      }`}
+    >
       {/* Row 1: Search Input + 3-Tier Tag Drawer + Sub-filter Trigger */}
       <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">

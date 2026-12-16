@@ -81,12 +81,12 @@ export const BatchDeleteFootageConfirmModal: React.FC<
       icon={
         deleteResult ? (
           deleteResult.cloudSynced ? (
-            <CheckCircle2 className="w-4 h-4 text-[#2B5435]" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           ) : (
-            <CloudOff className="w-4 h-4 text-[#9A5B13]" />
+            <CloudOff className="w-4 h-4 text-amber-600" />
           )
         ) : (
-          <Trash2 className="w-4 h-4 text-[#A43C32]" />
+          <Trash2 className="w-4 h-4 text-rose-600" />
         )
       }
       title={
@@ -99,29 +99,29 @@ export const BatchDeleteFootageConfirmModal: React.FC<
       subtitle={
         deleteResult
           ? deleteResult.cloudSynced
-            ? 'อัปเดตคลังฟุตเทจทั้งในเครื่องและบน Cloud (Firestore) สำเร็จ'
+            ? 'อัปเดตคลังฟุตเทจทั้งในเครื่องและบน Cloud สำเร็จ'
             : 'กรุณาตรวจสอบสถานะการซิงก์ Cloud ด้านล่าง'
-          : 'ตรวจสอบสรุปคลิปที่เลือกก่อนลบออกจากระบบและ Cloud (Firestore)'
+          : 'ตรวจสอบสรุปคลิปที่เลือกก่อนลบออกจากระบบและ Cloud'
       }
-      bodyClassName="p-4 sm:p-5 bg-[#FAF8F5]"
+      bodyClassName="p-4 sm:p-5 bg-gradient-to-b from-white/80 via-sky-50/25 to-pink-50/25"
       footer={
         deleteResult ? (
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end w-full">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-[#3B6845] hover:bg-[#2C5234] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
             >
               ปิดหน้าต่าง
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
             <button
               type="button"
               onClick={onClose}
               disabled={isDeleting}
-              className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] hover:bg-[#EFE8DC] disabled:opacity-50 text-[#524538] border border-[#E2D5C4] text-xs font-bold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-600 border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
@@ -132,10 +132,10 @@ export const BatchDeleteFootageConfirmModal: React.FC<
                   type="button"
                   onClick={() => onConfirmDelete(breakdown.untouchedIds)}
                   disabled={isDeleting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF5E8] hover:bg-[#F7E7CA] disabled:opacity-50 text-[#734811] border border-[#E6C994] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 disabled:opacity-50 text-sky-800 border border-sky-200 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>
+                  <span className="tabular-nums">
                     ลบเฉพาะคลิปใหม่ ({breakdown.untouchedCount.toLocaleString()})
                   </span>
                 </button>
@@ -145,7 +145,7 @@ export const BatchDeleteFootageConfirmModal: React.FC<
                 type="button"
                 onClick={() => onConfirmDelete(selectedFootageIds)}
                 disabled={isDeleting || breakdown.totalCount === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#B84339] hover:bg-[#9D362D] disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
               >
                 {isDeleting ? (
                   <>
@@ -155,7 +155,7 @@ export const BatchDeleteFootageConfirmModal: React.FC<
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>
+                    <span className="tabular-nums">
                       ยืนยันลบทั้งหมด ({breakdown.totalCount.toLocaleString()} คลิป)
                     </span>
                   </>
@@ -166,59 +166,55 @@ export const BatchDeleteFootageConfirmModal: React.FC<
         )
       }
     >
-      {/* State 1: Completed Feedback (Success or Partial Cloud Error) */}
       {deleteResult ? (
         deleteResult.cloudSynced ? (
-          <div className="p-5 rounded-2xl bg-[#EEF5EE] border border-[#C3DFC5] text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-[#3B6845] text-white flex items-center justify-center mx-auto shadow-2xs">
+          <div className="p-5 rounded-2xl bg-emerald-50/85 border border-emerald-200 text-center space-y-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-2xs">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-extrabold text-[#1E4628]">
+            <h3 className="text-sm font-bold text-emerald-950">
               ลบฟุตเทจทั้ง {deleteResult.deletedCount.toLocaleString()} รายการเรียบร้อยแล้ว
             </h3>
-            <p className="text-xs text-[#315D3C] leading-relaxed">
-              ข้อมูลถูกนำออกจากคลังในเครื่อง (IndexedDB) และลบบน Cloud (Firestore)
-              เรียบร้อยสมบูรณ์แล้ว
+            <p className="text-xs text-emerald-800 leading-relaxed">
+              นำออกจากคลังในเครื่องและลบบน Cloud เรียบร้อยสมบูรณ์
             </p>
           </div>
         ) : (
-          <div className="p-4 rounded-2xl bg-[#FFF7E8] border border-[#EAD0A0] space-y-2.5">
+          <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2.5">
             <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#FCE9C5] text-[#8A5A22] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <CloudOff className="w-5 h-5" />
               </div>
               <div className="space-y-1 min-w-0">
-                <h3 className="text-sm font-extrabold text-[#6B4415]">
+                <h3 className="text-sm font-bold text-amber-950">
                   ลบ {deleteResult.deletedCount.toLocaleString()} คลิปในเครื่องแล้ว แต่ยังซิงก์ขึ้น Cloud ไม่สำเร็จ
                 </h3>
-                <p className="text-xs text-[#7D531B] leading-relaxed">
+                <p className="text-xs text-amber-800 leading-relaxed">
                   {deleteResult.cloudError}
                 </p>
               </div>
             </div>
-            <p className="text-[11px] text-[#8C6838] pt-2 border-t border-[#EFE0C2] leading-relaxed">
-              หมายเหตุ: หากเปิดจากเครื่องอื่นหรือรีเฟรชหลัง Cloud กลับมาพร้อมใช้งาน
-              ข้อมูลเดิมบน Cloud อาจยังค้างอยู่จนกว่าจะลบอีกครั้งเมื่อระบบ Cloud พร้อม
+            <p className="text-[11px] text-amber-700 pt-2 border-t border-amber-200/80 leading-relaxed">
+              หมายเหตุ: หากเปิดจากเครื่องอื่นหลัง Cloud กลับมาพร้อม ข้อมูลเดิมบน Cloud อาจยังค้างอยู่จนกว่าจะลบซ้ำ
             </p>
           </div>
         )
       ) : (
-        /* State 2: Confirmation Breakdown & EP Warning */
         <div className="space-y-3.5">
-          {/* Summary KPI Strip: Untouched vs Linked in EP */}
+          {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="p-3 rounded-xl bg-[#F0F7FD] border border-[#CFE3F5] space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#25527A]">
+            <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-200/80 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-800">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>คลิปใหม่ (ยังไม่เคยผูก EP)</span>
               </div>
-              <div className="text-xl font-mono font-extrabold text-[#184366] tabular-nums">
+              <div className="text-xl font-mono font-bold text-sky-950 tabular-nums">
                 {breakdown.untouchedCount.toLocaleString()}{' '}
-                <span className="text-xs font-sans font-semibold text-[#4B6F8F]">
+                <span className="text-xs font-sans font-semibold text-sky-700">
                   คลิป
                 </span>
               </div>
-              <p className="text-[11px] text-[#4B6F8F]">
+              <p className="text-[11px] text-sky-700">
                 ลบได้อย่างปลอดภัย ไม่มีผลกับ EP เดิม
               </p>
             </div>
@@ -226,21 +222,21 @@ export const BatchDeleteFootageConfirmModal: React.FC<
             <div
               className={`p-3 rounded-xl border space-y-1 ${
                 hasLinkedClips
-                  ? 'bg-[#FDF1EF] border-[#EFCAC4]'
-                  : 'bg-white border-[#E5DED4]'
+                  ? 'bg-rose-50/80 border-rose-200/80'
+                  : 'bg-white/95 border-indigo-100/90'
               }`}
             >
               <div
                 className={`flex items-center gap-1.5 text-[11px] font-bold ${
-                  hasLinkedClips ? 'text-[#9B372E]' : 'text-[#6E5F52]'
+                  hasLinkedClips ? 'text-rose-700' : 'text-slate-600'
                 }`}
               >
                 <Link2 className="w-3.5 h-3.5 shrink-0" />
                 <span>ผูกอยู่ในชุดคลิป EP แล้ว</span>
               </div>
               <div
-                className={`text-xl font-mono font-extrabold tabular-nums ${
-                  hasLinkedClips ? 'text-[#8A2E25]' : 'text-[#524538]'
+                className={`text-xl font-mono font-bold tabular-nums ${
+                  hasLinkedClips ? 'text-rose-900' : 'text-slate-700'
                 }`}
               >
                 {breakdown.linkedCount.toLocaleString()}{' '}
@@ -250,7 +246,7 @@ export const BatchDeleteFootageConfirmModal: React.FC<
               </div>
               <p
                 className={`text-[11px] ${
-                  hasLinkedClips ? 'text-[#9B372E]' : 'text-[#8C7B6C]'
+                  hasLinkedClips ? 'text-rose-700' : 'text-slate-400'
                 }`}
               >
                 {hasLinkedClips
@@ -260,47 +256,45 @@ export const BatchDeleteFootageConfirmModal: React.FC<
             </div>
           </div>
 
-          {/* Warning Banner when any selected clip is already linked in Episodes */}
           {hasLinkedClips && (
-            <div className="p-3.5 rounded-xl bg-[#FFF6EA] border border-[#E9CFA0] space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-amber-50/85 border border-amber-200 space-y-2.5">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-[#A46118] shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-extrabold text-[#73420D]">
-                    คำเตือน: มี {breakdown.linkedCount.toLocaleString()} คลิปที่ถูกผูกจัดอันดับอยู่ใน EP แล้ว
+                  <div className="text-xs font-bold text-amber-950">
+                    มี {breakdown.linkedCount.toLocaleString()} คลิปที่ถูกผูกจัดอันดับอยู่ใน EP แล้ว
                   </div>
-                  <p className="text-[11px] text-[#8A561E] leading-relaxed">
-                    หากลบคลิปเหล่านี้ ประวัติการใช้งานและช่องอันดับใน EP ที่เกี่ยวข้องจะอ้างอิงคลิปไม่พบ
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    หากลบคลิปเหล่านี้ ช่องอันดับใน EP ที่เกี่ยวข้องจะอ้างอิงคลิปไม่พบ
                     {hasMixedClips
-                      ? ' (คุณสามารถเลือกปุ่ม "ลบเฉพาะคลิปใหม่" ด้านล่างเพื่อเว้นคลิปที่ผูก EP ไว้ได้)'
+                      ? ' (สามารถเลือก "ลบเฉพาะคลิปใหม่" ด้านล่างได้)'
                       : ''}
                   </p>
                 </div>
               </div>
 
-              {/* Scrollable preview of linked clips */}
               <div className="max-h-36 overflow-y-auto scrollbar-thin space-y-1.5 pr-0.5">
                 {breakdown.linkedClips.slice(0, 20).map((clip) => (
                   <div
                     key={clip.id}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/90 border border-[#EFE0C4] flex items-center justify-between gap-2 text-[11px]"
+                    className="px-2.5 py-1.5 rounded-lg bg-white/95 border border-amber-200/80 flex items-center justify-between gap-2 text-[11px]"
                   >
                     <div className="min-w-0 flex items-center gap-1.5">
-                      <Film className="w-3 h-3 text-[#8A5A22] shrink-0" />
-                      <span className="font-mono font-bold text-[#524538] shrink-0">
+                      <Film className="w-3 h-3 text-amber-600 shrink-0" />
+                      <span className="font-mono font-bold text-slate-700 shrink-0">
                         {clip.id}
                       </span>
-                      <span className="text-[#3D332A] font-medium truncate">
+                      <span className="text-slate-800 font-medium truncate">
                         {clip.title}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-[#8A2E25] whitespace-nowrap shrink-0 tabular-nums">
+                    <span className="text-[10.5px] font-mono font-bold text-rose-700 whitespace-nowrap shrink-0 tabular-nums">
                       ใช้ใน {clip.totalUsageCount} EP
                     </span>
                   </div>
                 ))}
                 {breakdown.linkedClips.length > 20 && (
-                  <p className="text-[11px] text-[#8A561E] text-center pt-0.5">
+                  <p className="text-[11px] text-amber-700 text-center pt-0.5">
                     และอีก {(breakdown.linkedClips.length - 20).toLocaleString()} คลิปที่ผูกอยู่ใน EP...
                   </p>
                 )}
@@ -308,19 +302,16 @@ export const BatchDeleteFootageConfirmModal: React.FC<
             </div>
           )}
 
-          {/* Irreversible Action Note */}
           {!hasLinkedClips && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E5DED4] text-xs text-[#5C5042] leading-relaxed">
-              การลบจะนำฟุตเทจที่เลือกออกจากระบบและ Cloud (Firestore) ถาวร
-              (ไฟล์วิดีโอต้นฉบับบน Google Drive ของคุณจะไม่ถูกลบไปด้วย)
+            <div className="px-3.5 py-2.5 rounded-xl bg-white/95 border border-indigo-100/90 text-xs text-slate-600 leading-relaxed">
+              การลบจะนำฟุตเทจที่เลือกออกจากระบบและ Cloud ถาวร (ไฟล์ต้นฉบับบน Google Drive จะไม่ถูกลบ)
             </div>
           )}
 
-          {/* Active Chunk Deletion Progress */}
           {isDeleting && (
-            <div className="p-3 rounded-xl bg-[#FDF1EF] border border-[#EFCAC4] flex items-center gap-2.5">
-              <RefreshCw className="w-4 h-4 text-[#A43C32] animate-spin shrink-0" />
-              <span className="text-xs font-bold text-[#8A2E25] tabular-nums">
+            <div className="p-3 rounded-xl bg-rose-50/90 border border-rose-200 flex items-center gap-2.5">
+              <RefreshCw className="w-4 h-4 text-rose-600 animate-spin shrink-0" />
+              <span className="text-xs font-bold text-rose-800 tabular-nums">
                 {deleteProgressLabel || 'กำลังลบข้อมูลออกจากระบบและ Cloud...'}
               </span>
             </div>

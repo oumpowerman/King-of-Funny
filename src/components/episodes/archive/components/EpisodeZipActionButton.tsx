@@ -39,7 +39,7 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
             ? activeJob.progress.statusLabel
             : isAnotherRunning
             ? 'มีรายการอื่นกำลังสร้างไฟล์ ZIP อยู่'
-            : 'ดาวน์โหลด ZIP (วิดีโอ 5 ฟุต + สคริปต์ + ปกคลิป)'
+            : 'ดาวน์โหลด ZIP (5 ฟุต + สคริปต์ + ปก + เสียงพากย์ + Intro)'
         }
         className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold font-mono tabular-nums transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
           isThisRunning
@@ -70,7 +70,7 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
         onClick={handleClick}
         disabled={isAnotherRunning}
         aria-label={`ดาวน์โหลดแพ็กเกจ ZIP ของ ${episode.id}`}
-        title="ดาวน์โหลด ZIP (5 คลิป Drive + สคริปต์ + ปกคลิป)"
+        title="ดาวน์โหลด ZIP (5 คลิป + สคริปต์ + ปก + เสียงพากย์ + Intro)"
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
           isThisRunning
             ? 'bg-indigo-600 text-white border-indigo-600'
@@ -113,7 +113,7 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
           ? activeJob.progress.statusLabel
           : isAnotherRunning
           ? 'รอรายการอื่นโหลด ZIP เสร็จก่อน'
-          : 'ดาวน์โหลด ZIP (5 คลิป Drive + สคริปต์ + ปกคลิป)'
+          : 'ดาวน์โหลด ZIP (5 คลิป + สคริปต์ + ปก + เสียงพากย์ + Intro)'
       }
       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
         isThisRunning
