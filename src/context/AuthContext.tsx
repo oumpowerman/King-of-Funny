@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   AppAuthUser,
   authService,
@@ -13,6 +20,9 @@ import {
   loadCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
 } from '../firebase/cmsSupabaseConfig';
+import { checkServerDriveAuthStatus } from '../services/googleIdentityAuthService';
+
+const PROACTIVE_REFRESH_BUFFER_MS = 4 * 60 * 1000; // Refresh 4 minutes before access token expires
 
 interface AuthContextType {
   currentUser: AppAuthUser | null;
@@ -25,8 +35,11 @@ interface AuthContextType {
   setIsAuthModalOpen: (open: boolean) => void;
   quickLoginAsRole: (role: UserRole, customName?: string) => Promise<void>;
   signInWithGoogle: () => Promise<string>;
+  refreshDriveTokenSilently: () => Promise<string | null>;
   driveAccessToken: string | null;
   isGoogleDriveConnected: boolean;
+  isPersistentRefreshEnabled: boolean;
+  isServerRefreshConfigured: boolean;
   logout: () => Promise<void>;
 }
 
@@ -42,12 +55,93 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
     authService.getDriveAccessToken()
   );
+  const [isServerRefreshConfigured, setIsServerRefreshConfigured] =
+    useState(false);
+  const [isPersistentRefreshEnabled, setIsPersistentRefreshEnabled] =
+    useState(false);
   const [cloudBackendKey, setCloudBackendKey] = useState<string>(() => {
     const cfg = loadCmsSupabaseDbConfig();
     return isCmsSupabaseConfigured(cfg)
       ? `supabase::${cfg.url}::${cfg.anonKey}`
       : 'firestore';
   });
+
+  const isPersistentRefreshEnabledRef = useRef(false);
+  const tokenExpiresAtRef = useRef<number>(
+    loadPersistedDriveTokenPayload()?.expiresAt ?? 0
+  );
+  const expiryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearScheduledTimer = useCallback(() => {
+    if (expiryTimeoutRef.current) {
+      clearTimeout(expiryTimeoutRef.current);
+      expiryTimeoutRef.current = null;
+    }
+  }, []);
+
+  const refreshDriveTokenSilently = useCallback(async (): Promise<
+    string | null
+  > => {
+    const refreshed = await authService.refreshDriveTokenViaServer();
+    if (!refreshed) {
+      isPersistentRefreshEnabledRef.current = false;
+      setIsPersistentRefreshEnabled(false);
+      return null;
+    }
+
+    tokenExpiresAtRef.current = refreshed.expiresAt;
+    isPersistentRefreshEnabledRef.current = refreshed.persistentRefreshEnabled;
+    setIsPersistentRefreshEnabled(refreshed.persistentRefreshEnabled);
+    setDriveAccessToken(refreshed.accessToken);
+    setCurrentUser((prev) => prev || refreshed.user);
+    return refreshed.accessToken;
+  }, []);
+
+  const scheduleTokenLifecycle = useCallback(
+    (expiresAt: number) => {
+      clearScheduledTimer();
+      tokenExpiresAtRef.current = expiresAt;
+      const remainingMs = expiresAt - Date.now();
+
+      if (remainingMs <= 0) {
+        if (isPersistentRefreshEnabledRef.current) {
+          void refreshDriveTokenSilently().then((newToken) => {
+            if (newToken && tokenExpiresAtRef.current > Date.now()) {
+              scheduleTokenLifecycle(tokenExpiresAtRef.current);
+            } else if (!newToken) {
+              authService.setDriveAccessToken(null, { syncToCloud: false });
+              setDriveAccessToken(null);
+            }
+          });
+        } else {
+          authService.setDriveAccessToken(null, { syncToCloud: false });
+          setDriveAccessToken(null);
+        }
+        return;
+      }
+
+      if (isPersistentRefreshEnabledRef.current) {
+        const delayMs = Math.max(5_000, remainingMs - PROACTIVE_REFRESH_BUFFER_MS);
+        expiryTimeoutRef.current = setTimeout(() => {
+          void refreshDriveTokenSilently().then((newToken) => {
+            if (newToken && tokenExpiresAtRef.current > Date.now()) {
+              scheduleTokenLifecycle(tokenExpiresAtRef.current);
+            } else if (!newToken && Date.now() >= expiresAt) {
+              authService.setDriveAccessToken(null, { syncToCloud: false });
+              setDriveAccessToken(null);
+            }
+          });
+        }, delayMs);
+        return;
+      }
+
+      expiryTimeoutRef.current = setTimeout(() => {
+        authService.setDriveAccessToken(null, { syncToCloud: false });
+        setDriveAccessToken(null);
+      }, remainingMs);
+    },
+    [clearScheduledTimer, refreshDriveTokenSilently]
+  );
 
   useEffect(() => {
     return subscribeCmsSupabaseDbConfig((cfg) => {
@@ -75,7 +169,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const savedRole = authService.getPersistedRole();
         setUserProfile({
           id: `session-${savedRole.toLowerCase()}`,
-          email: savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
+          email:
+            savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
           displayName:
             savedRole === 'ADMIN'
               ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
@@ -89,24 +184,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsubscribe();
   }, []);
 
-  // Real-time Cloud Sync for Google Drive OAuth Token (50-minute valid window across tabs & devices)
+  // Probe server-side persistent Refresh Token capability on mount & refresh silently if needed
   useEffect(() => {
-    let expiryTimeout: ReturnType<typeof setTimeout> | null = null;
+    let active = true;
+    void checkServerDriveAuthStatus().then(async (status) => {
+      if (!active) return;
+      setIsServerRefreshConfigured(status.serverConfigured);
+      const hasPersistent = status.serverConfigured && status.hasRefreshToken;
+      isPersistentRefreshEnabledRef.current = hasPersistent;
+      setIsPersistentRefreshEnabled(hasPersistent);
 
-    const scheduleExpiry = (expiresAt: number) => {
-      if (expiryTimeout) clearTimeout(expiryTimeout);
-      const remainingMs = expiresAt - Date.now();
-      if (remainingMs <= 0) {
-        authService.setDriveAccessToken(null, { syncToCloud: false });
-        setDriveAccessToken(null);
+      if (!hasPersistent) return;
+
+      const localPayload = loadPersistedDriveTokenPayload();
+      const needsImmediateRefresh =
+        !localPayload?.token ||
+        localPayload.expiresAt - Date.now() <= PROACTIVE_REFRESH_BUFFER_MS;
+
+      if (needsImmediateRefresh) {
+        const freshToken = await refreshDriveTokenSilently();
+        if (active && freshToken && tokenExpiresAtRef.current > Date.now()) {
+          scheduleTokenLifecycle(tokenExpiresAtRef.current);
+        }
+      } else if (localPayload?.expiresAt) {
+        scheduleTokenLifecycle(localPayload.expiresAt);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [cloudBackendKey, refreshDriveTokenSilently, scheduleTokenLifecycle]);
+
+  // Auto-refresh silently when user wakes a sleeping tab and token expired in background
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState !== 'visible' ||
+        !isPersistentRefreshEnabledRef.current
+      ) {
         return;
       }
-      expiryTimeout = setTimeout(() => {
-        authService.setDriveAccessToken(null, { syncToCloud: false });
-        setDriveAccessToken(null);
-      }, remainingMs);
+      const remainingMs = tokenExpiresAtRef.current - Date.now();
+      if (remainingMs <= PROACTIVE_REFRESH_BUFFER_MS) {
+        void refreshDriveTokenSilently().then((newToken) => {
+          if (newToken && tokenExpiresAtRef.current > Date.now()) {
+            scheduleTokenLifecycle(tokenExpiresAtRef.current);
+          }
+        });
+      }
     };
 
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [refreshDriveTokenSilently, scheduleTokenLifecycle]);
+
+  // Real-time Cloud Sync for Google Drive OAuth Token across tabs & devices
+  useEffect(() => {
     const unsubDriveAuth = firestoreService.subscribeGoogleDriveAuth(
       (cloudAuth) => {
         const now = Date.now();
@@ -119,7 +256,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             syncToCloud: false,
           });
           setDriveAccessToken(cloudAuth.token);
-          scheduleExpiry(cloudAuth.expiresAt);
+          scheduleTokenLifecycle(cloudAuth.expiresAt);
         } else if (
           localPayload &&
           localPayload.token &&
@@ -131,7 +268,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             syncToCloud: true,
           });
           setDriveAccessToken(localPayload.token);
-          scheduleExpiry(localPayload.expiresAt);
+          scheduleTokenLifecycle(localPayload.expiresAt);
+        } else if (isPersistentRefreshEnabledRef.current) {
+          void refreshDriveTokenSilently().then((newToken) => {
+            if (newToken && tokenExpiresAtRef.current > Date.now()) {
+              scheduleTokenLifecycle(tokenExpiresAtRef.current);
+            } else if (!newToken) {
+              authService.setDriveAccessToken(null, { syncToCloud: false });
+              setDriveAccessToken(null);
+            }
+          });
         } else {
           authService.setDriveAccessToken(null, { syncToCloud: false });
           setDriveAccessToken(null);
@@ -144,9 +290,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return () => {
       unsubDriveAuth();
-      if (expiryTimeout) clearTimeout(expiryTimeout);
+      clearScheduledTimer();
     };
-  }, [cloudBackendKey]);
+  }, [
+    cloudBackendKey,
+    clearScheduledTimer,
+    refreshDriveTokenSilently,
+    scheduleTokenLifecycle,
+  ]);
 
   const quickLoginAsRole = async (role: UserRole, customName?: string) => {
     setIsLoading(true);
@@ -161,11 +312,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const signInWithGoogle = async (): Promise<string> => {
     setIsLoading(true);
     try {
-      const { user, accessToken, profile } =
+      const { user, accessToken, expiresAt, profile, persistentRefreshEnabled } =
         await authService.signInWithGoogle();
       setCurrentUser(user);
       setUserProfile(profile);
       setDriveAccessToken(accessToken);
+      isPersistentRefreshEnabledRef.current = persistentRefreshEnabled;
+      setIsPersistentRefreshEnabled(persistentRefreshEnabled);
+      if (persistentRefreshEnabled) {
+        setIsServerRefreshConfigured(true);
+      }
+      scheduleTokenLifecycle(expiresAt);
       return accessToken;
     } finally {
       setIsLoading(false);
@@ -173,12 +330,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logout = async () => {
+    clearScheduledTimer();
+    isPersistentRefreshEnabledRef.current = false;
+    setIsPersistentRefreshEnabled(false);
+    tokenExpiresAtRef.current = 0;
     await authService.logout();
     setDriveAccessToken(null);
     const savedRole = authService.getPersistedRole();
     setUserProfile({
       id: `session-${savedRole.toLowerCase()}`,
-      email: savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
+      email:
+        savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
       displayName:
         savedRole === 'ADMIN'
           ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
@@ -205,8 +367,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsAuthModalOpen,
         quickLoginAsRole,
         signInWithGoogle,
+        refreshDriveTokenSilently,
         driveAccessToken,
         isGoogleDriveConnected,
+        isPersistentRefreshEnabled,
+        isServerRefreshConfigured,
         logout,
       }}
     >

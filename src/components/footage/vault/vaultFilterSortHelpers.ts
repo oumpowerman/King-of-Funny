@@ -21,6 +21,7 @@ import {
   FootageActionFilter,
   FootageLibrarySortBy,
 } from '../../ui/SearchFilterBar';
+import { getFootageRealTagCount } from './vaultTagCountFilter';
 import { getEntityIcon } from '../../ui/TagPill';
 import {
   ActiveScopeDescription,
@@ -357,8 +358,20 @@ export function sortVaultFootageItems(params: {
   sortBy: FootageLibrarySortBy;
   actionFilter: FootageActionFilter;
   duplicateScan: DuplicateScanSummary;
+  tagMap: Record<string, CategoryTag>;
 }): ComputedFootage[] {
-  const { items, sortBy, actionFilter, duplicateScan } = params;
+  const { items, sortBy, actionFilter, duplicateScan, tagMap } = params;
+
+  // Precompute real tag counts once in O(N) when sorting by tag count
+  let tagCountById: Map<string, number> | null = null;
+  if (sortBy === 'TAG_COUNT_ASC' || sortBy === 'TAG_COUNT_DESC') {
+    tagCountById = new Map<string, number>();
+    for (let i = 0; i < items.length; i++) {
+      const ft = items[i];
+      tagCountById.set(ft.id, getFootageRealTagCount(ft, tagMap));
+    }
+  }
+
   return [...items].sort((a, b) => {
     if (actionFilter === 'DUPLICATES_ONLY') {
       const idxA =
@@ -366,6 +379,24 @@ export function sortVaultFootageItems(params: {
       const idxB =
         duplicateScan.itemClusterIndexById[b.id] ?? Number.MAX_SAFE_INTEGER;
       if (idxA !== idxB) return idxA - idxB;
+    }
+    if (sortBy === 'TAG_COUNT_ASC' && tagCountById) {
+      const countA = tagCountById.get(a.id) ?? 0;
+      const countB = tagCountById.get(b.id) ?? 0;
+      if (countA !== countB) return countA - countB;
+      if (b.createdAt !== a.createdAt) {
+        return b.createdAt > a.createdAt ? 1 : -1;
+      }
+      return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
+    }
+    if (sortBy === 'TAG_COUNT_DESC' && tagCountById) {
+      const countA = tagCountById.get(a.id) ?? 0;
+      const countB = tagCountById.get(b.id) ?? 0;
+      if (countB !== countA) return countB - countA;
+      if (b.createdAt !== a.createdAt) {
+        return b.createdAt > a.createdAt ? 1 : -1;
+      }
+      return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
     }
     if (sortBy === 'REST_DAYS_DESC') {
       const daysA = a.daysSinceLastUsed === null ? 9999 : a.daysSinceLastUsed;

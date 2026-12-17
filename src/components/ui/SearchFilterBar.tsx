@@ -1,7 +1,11 @@
 import React from 'react';
-import { Filter, RotateCcw, Search, X } from 'lucide-react';
+import { Filter, RotateCcw, Search, Tags, X } from 'lucide-react';
 import { CooldownStatus, IngestionFlow } from '../../types/footage.types';
 import type { FootagePunchlineFilter } from '../footage/vault/vaultPunchlineFilter';
+import type {
+  FootageTagCountFilter,
+  VaultTagCountSummary,
+} from '../footage/vault/vaultTagCountFilter';
 
 export type FootageActionFilter =
   | 'ALL'
@@ -23,7 +27,9 @@ export type FootageLibrarySortBy =
   | 'ID_ASC'
   | 'ID_DESC'
   | 'USAGE_90D_ASC'
-  | 'USAGE_90D_DESC';
+  | 'USAGE_90D_DESC'
+  | 'TAG_COUNT_ASC'
+  | 'TAG_COUNT_DESC';
 
 interface SearchFilterBarProps {
   searchQuery: string;
@@ -34,6 +40,9 @@ interface SearchFilterBarProps {
   actionFilter: FootageActionFilter;
   onActionFilterChange: (filter: FootageActionFilter) => void;
   punchlineFilter?: FootagePunchlineFilter;
+  tagCountFilter?: FootageTagCountFilter;
+  onTagCountFilterChange?: (filter: FootageTagCountFilter) => void;
+  tagCountSummary?: VaultTagCountSummary;
   hasCustomFilter?: boolean;
   onResetFilters: () => void;
 }
@@ -44,6 +53,58 @@ const EXTERNAL_ACTION_FILTERS: ReadonlySet<FootageActionFilter> = new Set([
   'DUPLICATES_ONLY',
 ]);
 
+interface TagCountOptionConfig {
+  value: FootageTagCountFilter;
+  label: string;
+  title: string;
+  activeClass: string;
+  inactiveClass: string;
+  getCount: (summary: VaultTagCountSummary) => number;
+}
+
+const TAG_COUNT_OPTIONS: readonly TagCountOptionConfig[] = [
+  {
+    value: 'ALL',
+    label: 'ทั้งหมด',
+    title: 'แสดงฟุตทุกจำนวนแท็ก',
+    activeClass: 'bg-white text-indigo-700 shadow-2xs',
+    inactiveClass: 'text-slate-600 hover:text-indigo-700',
+    getCount: (s) => s.all,
+  },
+  {
+    value: 'ZERO',
+    label: '0 แท็ก',
+    title: 'กรองเฉพาะฟุตที่ยังไม่ติดแท็กจริง',
+    activeClass: 'bg-amber-50 text-amber-800 shadow-2xs ring-1 ring-amber-200/90',
+    inactiveClass: 'text-slate-600 hover:text-amber-700 hover:bg-amber-50/70',
+    getCount: (s) => s.zero,
+  },
+  {
+    value: 'ONE',
+    label: '1 แท็ก',
+    title: 'กรองเฉพาะฟุตที่มีแท็กจริงเพียง 1 แท็ก',
+    activeClass: 'bg-sky-50 text-sky-800 shadow-2xs ring-1 ring-sky-200/90',
+    inactiveClass: 'text-slate-600 hover:text-sky-700 hover:bg-sky-50/70',
+    getCount: (s) => s.one,
+  },
+  {
+    value: 'TWO',
+    label: '2 แท็ก',
+    title: 'กรองเฉพาะฟุตที่มีแท็กจริงครบ 2 แท็ก',
+    activeClass: 'bg-indigo-50 text-indigo-800 shadow-2xs ring-1 ring-indigo-200/90',
+    inactiveClass: 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70',
+    getCount: (s) => s.two,
+  },
+  {
+    value: 'THREE_PLUS',
+    label: '3+ แท็ก',
+    title: 'กรองเฉพาะฟุตที่มีแท็กจริง 3 แท็กขึ้นไป',
+    activeClass: 'bg-emerald-50 text-emerald-800 shadow-2xs ring-1 ring-emerald-200/90',
+    inactiveClass: 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50/70',
+    getCount: (s) => s.threePlus,
+  },
+];
+
 export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   searchQuery,
   onSearchChange,
@@ -53,6 +114,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   actionFilter,
   onActionFilterChange,
   punchlineFilter = 'ALL',
+  tagCountFilter = 'ALL',
+  onTagCountFilterChange,
+  tagCountSummary,
   hasCustomFilter = false,
   onResetFilters,
 }) => {
@@ -63,7 +127,8 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     statusFilter !== 'ALL' ||
     flowFilter !== 'ALL' ||
     actionFilter !== 'ALL' ||
-    punchlineFilter !== 'ALL';
+    punchlineFilter !== 'ALL' ||
+    tagCountFilter !== 'ALL';
 
   const selectActionValue: FootageActionFilter = EXTERNAL_ACTION_FILTERS.has(
     actionFilter
@@ -72,66 +137,115 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     : actionFilter;
 
   return (
-    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-      {/* Left: Search Input */}
-      <div className="relative flex-1 min-w-[200px]">
-        <Search className="w-4 h-4 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="ค้นหารหัส หรือชื่อคลิป..."
-          className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm bg-white/75 border border-indigo-100/90 rounded-xl focus:outline-none focus:border-indigo-400 focus:bg-white transition-colors"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => onSearchChange('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-            title="ล้างคำค้นหา"
-            aria-label="ล้างคำค้นหา"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Right: Non-Duplicate Action/Recipe Filter + Single Global Reset Button */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="inline-flex items-center gap-1.5 flex-1 sm:flex-initial">
-          <Filter className="w-3.5 h-3.5 text-indigo-400 hidden sm:inline shrink-0" />
-          <select
-            value={selectActionValue}
-            onChange={(e) =>
-              onActionFilterChange(e.target.value as FootageActionFilter)
-            }
-            className={`w-full sm:w-auto px-2.5 py-1.5 text-xs font-semibold border rounded-xl focus:outline-none cursor-pointer truncate transition-colors ${
-              selectActionValue !== 'ALL'
-                ? 'bg-indigo-50/90 border-indigo-300 text-indigo-900 focus:border-indigo-500'
-                : 'bg-white/75 border-indigo-100/90 text-slate-800 focus:border-indigo-400'
-            }`}
-            aria-label="ตัวกรองเงื่อนไข"
-          >
-            <option value="ALL">ตัวกรอง: ทั้งหมด</option>
-            <option value="CATEGORY_READY_5">พร้อมผลิต (≥5 คลิป)</option>
-            <option value="RECIPE_ALL_NEW">สูตร 5 คลิปใหม่</option>
-            <option value="RECIPE_SMART_MIX">สูตรผสม (2 ใหม่ + 3 สด)</option>
-            <option value="HIGH_VELOCITY_WARNING">คลิปใช้ถี่ / เฝ้าระวัง</option>
-          </select>
+    <div className="ios-glass-panel border border-white/90 rounded-2xl p-3 space-y-2.5">
+      {/* Row 1: Search Input + Action Filter + Single Global Reset */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="ค้นหารหัส หรือชื่อคลิป..."
+            className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm bg-white/75 border border-indigo-100/90 rounded-xl focus:outline-none focus:border-indigo-400 focus:bg-white transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              title="ล้างคำค้นหา"
+              aria-label="ล้างคำค้นหา"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-800 bg-rose-50/85 hover:bg-rose-100/90 border border-rose-200/70 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            title="ล้างตัวกรองทั้งหมด"
-          >
-            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-            <span>ล้างตัวกรอง</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1.5 flex-1 sm:flex-initial">
+            <Filter className="w-3.5 h-3.5 text-indigo-400 hidden sm:inline shrink-0" />
+            <select
+              value={selectActionValue}
+              onChange={(e) =>
+                onActionFilterChange(e.target.value as FootageActionFilter)
+              }
+              className={`w-full sm:w-auto px-2.5 py-1.5 text-xs font-semibold border rounded-xl focus:outline-none cursor-pointer truncate transition-colors ${
+                selectActionValue !== 'ALL'
+                  ? 'bg-indigo-50/90 border-indigo-300 text-indigo-900 focus:border-indigo-500'
+                  : 'bg-white/75 border-indigo-100/90 text-slate-800 focus:border-indigo-400'
+              }`}
+              aria-label="ตัวกรองเงื่อนไข"
+            >
+              <option value="ALL">ตัวกรอง: ทั้งหมด</option>
+              <option value="CATEGORY_READY_5">พร้อมผลิต (≥5 คลิป)</option>
+              <option value="RECIPE_ALL_NEW">สูตร 5 คลิปใหม่</option>
+              <option value="RECIPE_SMART_MIX">สูตรผสม (2 ใหม่ + 3 สด)</option>
+              <option value="HIGH_VELOCITY_WARNING">คลิปใช้ถี่ / เฝ้าระวัง</option>
+            </select>
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-800 bg-rose-50/85 hover:bg-rose-100/90 border border-rose-200/70 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+              title="ล้างตัวกรองทั้งหมด"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>ล้างตัวกรอง</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Row 2: Quick Segmented Tag-Count Filter (All / 0 / 1 / 2 / 3+ Real Tags) */}
+      {onTagCountFilterChange && tagCountSummary && (
+        <div className="pt-2 border-t border-indigo-100/70 flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0">
+            <Tags className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span className="hidden sm:inline">จำนวน TAG</span>
+          </span>
+
+          <div
+            role="group"
+            aria-label="กรองฟุตเทจตามจำนวนแท็กจริง"
+            className="flex-1 min-w-0 overflow-x-auto scrollbar-ultraslim"
+          >
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-indigo-50/75 border border-indigo-100/90 font-mono tabular-nums text-xs">
+              {TAG_COUNT_OPTIONS.map((opt) => {
+                const isActive = tagCountFilter === opt.value;
+                const count = opt.getCount(tagCountSummary);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={opt.title}
+                    onClick={() =>
+                      onTagCountFilterChange(
+                        isActive && opt.value !== 'ALL' ? 'ALL' : opt.value
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActive ? opt.activeClass : opt.inactiveClass
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span
+                      className={`text-[11px] ${
+                        isActive ? 'opacity-90' : 'opacity-65'
+                      }`}
+                    >
+                      ({count.toLocaleString()})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

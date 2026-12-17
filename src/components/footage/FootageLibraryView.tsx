@@ -123,7 +123,7 @@ export const FootageLibraryView: React.FC = () => {
         onChange={vault.setDateHierarchyFilter}
       />
 
-      {/* 3. Streamlined Search & Action Filter Toolbar */}
+      {/* 3. Streamlined Search, Tag-Count & Action Filter Toolbar */}
       <SearchFilterBar
         searchQuery={vault.searchQuery}
         onSearchChange={vault.setSearchQuery}
@@ -133,6 +133,9 @@ export const FootageLibraryView: React.FC = () => {
         actionFilter={vault.actionFilter}
         onActionFilterChange={vault.setActionFilter}
         punchlineFilter={vault.punchlineFilter}
+        tagCountFilter={vault.tagCountFilter}
+        onTagCountFilterChange={vault.setTagCountFilter}
+        tagCountSummary={vault.tagCountSummary}
         hasCustomFilter={vault.hasHierarchySelection}
         onResetFilters={vault.handleResetFilters}
       />

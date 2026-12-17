@@ -40,6 +40,12 @@ import {
   computeVaultPunchlineCounts,
   hasRealVaultPunchline,
 } from './vaultPunchlineFilter';
+import {
+  FootageTagCountFilter,
+  computeVaultTagCountSummary,
+  getFootageRealTagCount,
+  matchesFootageTagCountFilter,
+} from './vaultTagCountFilter';
 
 export type TagFilterMatchMode = 'AND' | 'OR';
 
@@ -96,6 +102,8 @@ export const useFootageVault = () => {
   const [actionFilter, setActionFilter] = useState<FootageActionFilter>('ALL');
   const [punchlineFilter, setPunchlineFilter] =
     useState<FootagePunchlineFilter>('ALL');
+  const [tagCountFilter, setTagCountFilter] =
+    useState<FootageTagCountFilter>('ALL');
   const [dateHierarchyFilter, setDateHierarchyFilter] =
     useState<DateHierarchyFilterState>(DEFAULT_DATE_HIERARCHY_FILTER);
   const [sortBy, setSortBy] = useState<FootageLibrarySortBy>('REST_DAYS_DESC');
@@ -124,6 +132,7 @@ export const useFootageVault = () => {
     flowFilter,
     actionFilter,
     punchlineFilter,
+    tagCountFilter,
     dateHierarchyFilter,
     sortBy,
     selectedTagFilter,
@@ -139,6 +148,7 @@ export const useFootageVault = () => {
       setStatusFilter('ALL');
       setFlowFilter('ALL');
       setPunchlineFilter('ALL');
+      setTagCountFilter('ALL');
       setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
       setSelectedGroupId(null);
       setSelectedTagFilter([]);
@@ -376,6 +386,7 @@ export const useFootageVault = () => {
     setFlowFilter('ALL');
     setActionFilter('ALL');
     setPunchlineFilter('ALL');
+    setTagCountFilter('ALL');
     setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
     setSortBy('REST_DAYS_DESC');
     setCurrentPage(1);
@@ -402,6 +413,7 @@ export const useFootageVault = () => {
       setStatusFilter('ALL');
       setFlowFilter('ALL');
       setActionFilter('ALL');
+      setTagCountFilter('ALL');
     }
   };
 
@@ -499,15 +511,33 @@ export const useFootageVault = () => {
     [prePunchlineFilteredFootage]
   );
 
-  // Stage 2: Apply independent punchlineFilter and sort
+  // Stage 2A: Apply independent punchlineFilter
+  const punchlineFilteredFootage = useMemo(() => {
+    return punchlineFilter === 'ALL'
+      ? prePunchlineFilteredFootage
+      : prePunchlineFilteredFootage.filter((ft) =>
+          punchlineFilter === 'MISSING'
+            ? !hasRealVaultPunchline(ft)
+            : hasRealVaultPunchline(ft)
+        );
+  }, [prePunchlineFilteredFootage, punchlineFilter]);
+
+  // Cross-facet live tag-count summary (computed before applying tagCountFilter itself)
+  const tagCountSummary = useMemo(
+    () => computeVaultTagCountSummary(punchlineFilteredFootage, tagMap),
+    [punchlineFilteredFootage, tagMap]
+  );
+
+  // Stage 2B: Apply exact tag-count filter and sort
   const filteredAndSortedFootage = useMemo(() => {
     const filtered =
-      punchlineFilter === 'ALL'
-        ? prePunchlineFilteredFootage
-        : prePunchlineFilteredFootage.filter((ft) =>
-            punchlineFilter === 'MISSING'
-              ? !hasRealVaultPunchline(ft)
-              : hasRealVaultPunchline(ft)
+      tagCountFilter === 'ALL'
+        ? punchlineFilteredFootage
+        : punchlineFilteredFootage.filter((ft) =>
+            matchesFootageTagCountFilter(
+              getFootageRealTagCount(ft, tagMap),
+              tagCountFilter
+            )
           );
 
     return sortVaultFootageItems({
@@ -515,10 +545,12 @@ export const useFootageVault = () => {
       sortBy,
       actionFilter,
       duplicateScan,
+      tagMap,
     });
   }, [
-    prePunchlineFilteredFootage,
-    punchlineFilter,
+    punchlineFilteredFootage,
+    tagCountFilter,
+    tagMap,
     actionFilter,
     sortBy,
     duplicateScan,
@@ -537,7 +569,7 @@ export const useFootageVault = () => {
 
   const resultsTransitionKey = useMemo(() => {
     const dateKey = `${dateHierarchyFilter.year}_${dateHierarchyFilter.month}_${dateHierarchyFilter.day}_${dateHierarchyFilter.subfolder}`;
-    return `${activeScopeDescription.key}__${dateKey}__${statusFilter}__${flowFilter}__${actionFilter}__${punchlineFilter}__${sortBy}__p${currentPage}`;
+    return `${activeScopeDescription.key}__${dateKey}__${statusFilter}__${flowFilter}__${actionFilter}__${punchlineFilter}__${tagCountFilter}__${sortBy}__p${currentPage}`;
   }, [
     activeScopeDescription.key,
     dateHierarchyFilter,
@@ -545,6 +577,7 @@ export const useFootageVault = () => {
     flowFilter,
     actionFilter,
     punchlineFilter,
+    tagCountFilter,
     sortBy,
     currentPage,
   ]);
@@ -677,6 +710,9 @@ export const useFootageVault = () => {
     punchlineFilter,
     setPunchlineFilter,
     punchlineCounts,
+    tagCountFilter,
+    setTagCountFilter,
+    tagCountSummary,
     dateHierarchyFilter,
     setDateHierarchyFilter,
     sortBy,

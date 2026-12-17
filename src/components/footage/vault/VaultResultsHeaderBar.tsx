@@ -84,6 +84,8 @@ export const VaultResultsHeaderBar: React.FC<VaultResultsHeaderBarProps> = ({
               <option value="ID_DESC">เรียง: รหัส (มาก➔น้อย)</option>
               <option value="USAGE_90D_ASC">เรียง: ใช้น้อยสุด</option>
               <option value="USAGE_90D_DESC">เรียง: ใช้บ่อยสุด</option>
+              <option value="TAG_COUNT_ASC">เรียง: แท็กน้อยสุด</option>
+              <option value="TAG_COUNT_DESC">เรียง: แท็กมากสุด</option>
             </select>
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-2 pointer-events-none" />
           </div>

@@ -16,6 +16,13 @@ interface GoogleTokenResponse {
   error_description?: string;
 }
 
+interface GoogleCodeResponse {
+  code?: string;
+  scope?: string;
+  error?: string;
+  error_description?: string;
+}
+
 interface GoogleTokenClientError {
   type?: 'popup_closed' | 'popup_failed_to_open' | 'unknown';
   message?: string;
@@ -28,6 +35,10 @@ interface GoogleTokenClient {
   }) => void;
 }
 
+interface GoogleCodeClient {
+  requestCode: () => void;
+}
+
 interface GoogleAccountsOAuth2 {
   initTokenClient: (config: {
     client_id: string;
@@ -35,6 +46,14 @@ interface GoogleAccountsOAuth2 {
     callback: (response: GoogleTokenResponse) => void;
     error_callback?: (error: GoogleTokenClientError) => void;
   }) => GoogleTokenClient;
+  initCodeClient?: (config: {
+    client_id: string;
+    scope: string;
+    ux_mode?: 'popup' | 'redirect';
+    select_account?: boolean;
+    callback: (response: GoogleCodeResponse) => void;
+    error_callback?: (error: GoogleTokenClientError) => void;
+  }) => GoogleCodeClient;
   revoke: (accessToken: string, done?: () => void) => void;
 }
 
@@ -54,14 +73,170 @@ export interface GoogleDriveUserInfo {
   photoURL?: string;
 }
 
+export interface ServerDriveAuthStatus {
+  serverConfigured: boolean;
+  hasRefreshToken: boolean;
+  connectedEmail: string | null;
+  updatedAt: string | null;
+  storageMode: 'private_table' | 'encrypted_settings_fallback' | 'none';
+}
+
+export interface GoogleDriveTokenFlowResult {
+  accessToken: string;
+  expiresAt: number;
+  userInfo: GoogleDriveUserInfo;
+  persistentRefreshEnabled: boolean;
+}
+
+const DRIVE_AUTH_API_ENDPOINT = '/api/google-drive-auth';
+const DEFAULT_UNCONFIGURED_STATUS: ServerDriveAuthStatus = {
+  serverConfigured: false,
+  hasRefreshToken: false,
+  connectedEmail: null,
+  updatedAt: null,
+  storageMode: 'none',
+};
+
 let gisLoadPromise: Promise<GoogleAccountsOAuth2> | null = null;
+let inFlightServerRefreshPromise: Promise<GoogleDriveTokenFlowResult | null> | null =
+  null;
+
+/**
+ * Checks whether the backend /api/google-drive-auth route is configured with
+ * GOOGLE_OAUTH_CLIENT_SECRET and holds an encrypted Refresh Token.
+ */
+export async function checkServerDriveAuthStatus(): Promise<ServerDriveAuthStatus> {
+  if (typeof window === 'undefined') {
+    return DEFAULT_UNCONFIGURED_STATUS;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(DRIVE_AUTH_API_ENDPOINT, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+
+    if (!res.ok) return DEFAULT_UNCONFIGURED_STATUS;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return DEFAULT_UNCONFIGURED_STATUS;
+    }
+
+    const payload = (await res.json()) as Partial<ServerDriveAuthStatus> & {
+      ok?: boolean;
+    };
+    if (!payload.ok) return DEFAULT_UNCONFIGURED_STATUS;
+
+    return {
+      serverConfigured: Boolean(payload.serverConfigured),
+      hasRefreshToken: Boolean(payload.hasRefreshToken),
+      connectedEmail: payload.connectedEmail || null,
+      updatedAt: payload.updatedAt || null,
+      storageMode: payload.storageMode || 'none',
+    };
+  } catch {
+    return DEFAULT_UNCONFIGURED_STATUS;
+  }
+}
+
+/**
+ * Silently obtains a fresh 1-hour Google Drive Access Token from the backend
+ * using the encrypted Refresh Token stored on the server.
+ * Concurrent calls share a single in-flight request.
+ */
+export async function requestServerRefreshedDriveToken(): Promise<GoogleDriveTokenFlowResult | null> {
+  if (typeof window === 'undefined') return null;
+  if (inFlightServerRefreshPromise) {
+    return inFlightServerRefreshPromise;
+  }
+
+  inFlightServerRefreshPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 12_000);
+      const res = await fetch(DRIVE_AUTH_API_ENDPOINT, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ action: 'refresh' }),
+        signal: controller.signal,
+      });
+      window.clearTimeout(timer);
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        return null;
+      }
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        accessToken?: string;
+        expiresAt?: number;
+        userInfo?: GoogleDriveUserInfo;
+        persistentRefreshEnabled?: boolean;
+      };
+
+      if (!data.ok || !data.accessToken || typeof data.expiresAt !== 'number') {
+        return null;
+      }
+
+      return {
+        accessToken: data.accessToken,
+        expiresAt: data.expiresAt,
+        userInfo: data.userInfo || {
+          email: 'google-drive@studio.local',
+          displayName: 'ผู้ใช้งาน Google Drive',
+        },
+        persistentRefreshEnabled: Boolean(data.persistentRefreshEnabled),
+      };
+    } catch {
+      return null;
+    } finally {
+      inFlightServerRefreshPromise = null;
+    }
+  })();
+
+  return inFlightServerRefreshPromise;
+}
+
+/**
+ * Revokes and clears any encrypted Refresh Token stored on the server.
+ */
+export async function revokeServerDriveAuth(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch(DRIVE_AUTH_API_ENDPOINT, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ action: 'revoke' }),
+    });
+  } catch {
+    // Best-effort server revoke
+  }
+}
 
 /**
  * Ensures the official Google Identity Services (GIS) SDK is loaded in the browser.
  */
 function loadGoogleIdentityServices(): Promise<GoogleAccountsOAuth2> {
   if (typeof window === 'undefined') {
-    return Promise.reject(new Error('Google OAuth ใช้งานได้เฉพาะบนเบราว์เซอร์เท่านั้น'));
+    return Promise.reject(
+      new Error('Google OAuth ใช้งานได้เฉพาะบนเบราว์เซอร์เท่านั้น')
+    );
   }
 
   if (window.google?.accounts?.oauth2) {
@@ -144,9 +319,12 @@ async function fetchGoogleDriveAccountInfo(
           photoLink?: string;
         };
       };
-      const email = data.user?.emailAddress?.trim() || 'google-drive@studio.local';
+      const email =
+        data.user?.emailAddress?.trim() || 'google-drive@studio.local';
       const displayName =
-        data.user?.displayName?.trim() || email.split('@')[0] || 'Google Drive User';
+        data.user?.displayName?.trim() ||
+        email.split('@')[0] ||
+        'Google Drive User';
       return {
         email,
         displayName,
@@ -164,14 +342,130 @@ async function fetchGoogleDriveAccountInfo(
 }
 
 /**
- * Requests a fresh Google Drive OAuth 2.0 Access Token directly via Google Identity Services (GIS)
- * — completely independent of Firebase Authentication.
+ * Uses GIS Popup Authorization Code Flow (`ux_mode: 'popup'`, `redirect_uri: 'postmessage'`)
+ * and exchanges the code on `/api/google-drive-auth` to persist an encrypted Refresh Token.
  */
-export async function requestGoogleDriveTokenViaGis(): Promise<{
-  accessToken: string;
-  expiresAt: number;
-  userInfo: GoogleDriveUserInfo;
-}> {
+async function requestGoogleDriveAuthViaServerCodeFlow(
+  clientId: string,
+  oauth2: GoogleAccountsOAuth2
+): Promise<GoogleDriveTokenFlowResult> {
+  if (typeof oauth2.initCodeClient !== 'function') {
+    throw new Error('GIS Code Client ไม่พร้อมใช้งานในเบราว์เซอร์นี้');
+  }
+
+  const authCode = await new Promise<string>((resolve, reject) => {
+    let settled = false;
+
+    const codeClient = oauth2.initCodeClient!({
+      client_id: clientId,
+      scope: GOOGLE_DRIVE_OAUTH_SCOPES,
+      ux_mode: 'popup',
+      select_account: true,
+      callback: (response) => {
+        if (settled) return;
+        settled = true;
+
+        if (response.error) {
+          if (response.error === 'access_denied') {
+            reject(
+              new Error(
+                'คุณยกเลิกการอนุญาตสิทธิ์ Google Drive — กรุณากดยืนยันสิทธิ์เพื่อใช้งานการสแกนและอัปโหลดไฟล์ครับ'
+              )
+            );
+            return;
+          }
+          reject(
+            new Error(
+              `เชื่อมต่อ Google OAuth ไม่สำเร็จ: ${
+                response.error_description || response.error
+              }`
+            )
+          );
+          return;
+        }
+
+        const code = (response.code || '').trim();
+        if (!code) {
+          reject(new Error('ไม่ได้รับ Authorization Code จาก Google OAuth'));
+          return;
+        }
+        resolve(code);
+      },
+      error_callback: (err) => {
+        if (settled) return;
+        settled = true;
+        if (err.type === 'popup_closed') {
+          reject(
+            new Error('คุณปิดหน้าต่างเลือกบัญชี Google ก่อนดำเนินการเสร็จสิ้น')
+          );
+          return;
+        }
+        if (err.type === 'popup_failed_to_open') {
+          reject(
+            new Error(
+              'เบราว์เซอร์บล็อกหน้าต่าง Popup ของ Google — กรุณาอนุญาต Popup แล้วกดเชื่อมต่ออีกครั้งครับ'
+            )
+          );
+          return;
+        }
+        reject(
+          new Error(
+            err.message ||
+              'ไม่สามารถเปิดหน้าต่างเชื่อมต่อ Google OAuth ได้ — โปรดตรวจสอบ Authorized JavaScript origins ใน Google Cloud Console'
+          )
+        );
+      },
+    });
+
+    codeClient.requestCode();
+  });
+
+  const exchangeRes = await fetch(DRIVE_AUTH_API_ENDPOINT, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({
+      action: 'exchange',
+      code: authCode,
+    }),
+  });
+
+  const data = (await exchangeRes.json().catch(() => ({}))) as {
+    ok?: boolean;
+    accessToken?: string;
+    expiresAt?: number;
+    userInfo?: GoogleDriveUserInfo;
+    persistentRefreshEnabled?: boolean;
+    error?: string;
+  };
+
+  if (!exchangeRes.ok || !data.ok || !data.accessToken || !data.expiresAt) {
+    throw new Error(
+      data.error ||
+        `แลกสิทธิ์ Refresh Token บนเซิร์ฟเวอร์ไม่สำเร็จ (HTTP ${exchangeRes.status})`
+    );
+  }
+
+  return {
+    accessToken: data.accessToken,
+    expiresAt: data.expiresAt,
+    userInfo: data.userInfo || {
+      email: 'google-drive@studio.local',
+      displayName: 'ผู้ใช้งาน Google Drive',
+    },
+    persistentRefreshEnabled: Boolean(data.persistentRefreshEnabled),
+  };
+}
+
+/**
+ * Requests a fresh Google Drive OAuth 2.0 Access Token via Google Identity Services (GIS).
+ * Automatically upgrades to Popup Code Flow + Server Refresh Token when `/api/google-drive-auth`
+ * is configured, and falls back gracefully to the client-side GIS token flow otherwise.
+ */
+export async function requestGoogleDriveTokenViaGis(): Promise<GoogleDriveTokenFlowResult> {
   const clientId = (googleOAuthClientId || '').trim();
   if (!clientId) {
     throw new Error(
@@ -179,7 +473,17 @@ export async function requestGoogleDriveTokenViaGis(): Promise<{
     );
   }
 
-  const oauth2 = await loadGoogleIdentityServices();
+  const [oauth2, serverStatus] = await Promise.all([
+    loadGoogleIdentityServices(),
+    checkServerDriveAuthStatus(),
+  ]);
+
+  if (
+    serverStatus.serverConfigured &&
+    typeof oauth2.initCodeClient === 'function'
+  ) {
+    return requestGoogleDriveAuthViaServerCodeFlow(clientId, oauth2);
+  }
 
   const tokenResult = await new Promise<{
     accessToken: string;
@@ -230,7 +534,9 @@ export async function requestGoogleDriveTokenViaGis(): Promise<{
         if (settled) return;
         settled = true;
         if (err.type === 'popup_closed') {
-          reject(new Error('คุณปิดหน้าต่างเลือกบัญชี Google ก่อนดำเนินการเสร็จสิ้น'));
+          reject(
+            new Error('คุณปิดหน้าต่างเลือกบัญชี Google ก่อนดำเนินการเสร็จสิ้น')
+          );
           return;
         }
         if (err.type === 'popup_failed_to_open') {
@@ -262,6 +568,7 @@ export async function requestGoogleDriveTokenViaGis(): Promise<{
     accessToken: tokenResult.accessToken,
     expiresAt,
     userInfo,
+    persistentRefreshEnabled: false,
   };
 }
 

@@ -7,7 +7,9 @@ import {
 } from './cmsSupabaseBackend';
 import {
   requestGoogleDriveTokenViaGis,
+  requestServerRefreshedDriveToken,
   revokeGoogleDriveTokenViaGis,
+  revokeServerDriveAuth,
 } from '../services/googleIdentityAuthService';
 
 export type UserRole = 'ADMIN' | 'EDITOR' | 'PRODUCER';
@@ -309,12 +311,16 @@ export const authService = {
     };
   },
 
-  // Direct Google OAuth via Google Identity Services (GIS) — NO Firebase Auth required
-  async signInWithGoogle(
-    role?: UserRole
-  ): Promise<{ user: AppAuthUser; accessToken: string; profile: UserProfile }> {
+  // Direct Google OAuth via Google Identity Services (GIS) — auto-upgrades to Server Refresh Token when configured
+  async signInWithGoogle(role?: UserRole): Promise<{
+    user: AppAuthUser;
+    accessToken: string;
+    expiresAt: number;
+    profile: UserProfile;
+    persistentRefreshEnabled: boolean;
+  }> {
     const targetRole = role || loadPersistedRole();
-    const { accessToken, expiresAt, userInfo } =
+    const { accessToken, expiresAt, userInfo, persistentRefreshEnabled } =
       await requestGoogleDriveTokenViaGis();
 
     const authUser: AppAuthUser = {
@@ -329,18 +335,63 @@ export const authService = {
     savePersistedDriveToken(accessToken, {
       expiresAt,
       connectedEmail: userInfo.email,
-      syncToCloud: true,
+      // When server exchange succeeded, the server already updated the shared access token row
+      syncToCloud: !persistentRefreshEnabled,
     });
     notifyAuthListeners(authUser);
 
     const profile = await this.getUserProfile(authUser, targetRole);
-    return { user: authUser, accessToken, profile };
+    return {
+      user: authUser,
+      accessToken,
+      expiresAt,
+      profile,
+      persistentRefreshEnabled,
+    };
   },
 
-  // Sign out & revoke GIS Google Drive token
+  // Silently renews the short-lived Drive Access Token from the encrypted server Refresh Token
+  async refreshDriveTokenViaServer(): Promise<{
+    user: AppAuthUser;
+    accessToken: string;
+    expiresAt: number;
+    persistentRefreshEnabled: boolean;
+  } | null> {
+    const refreshed = await requestServerRefreshedDriveToken();
+    if (!refreshed) return null;
+
+    const authUser: AppAuthUser = {
+      uid: makeStableUidFromEmail(refreshed.userInfo.email),
+      email: refreshed.userInfo.email,
+      displayName: refreshed.userInfo.displayName,
+      photoURL: refreshed.userInfo.photoURL || null,
+      isAnonymous: false,
+    };
+
+    cachedDriveAccessToken = refreshed.accessToken;
+    savePersistedDriveToken(refreshed.accessToken, {
+      expiresAt: refreshed.expiresAt,
+      connectedEmail: refreshed.userInfo.email,
+      syncToCloud: false,
+    });
+
+    if (!currentAuthUser || currentAuthUser.email !== authUser.email) {
+      notifyAuthListeners(authUser);
+    }
+
+    return {
+      user: authUser,
+      accessToken: refreshed.accessToken,
+      expiresAt: refreshed.expiresAt,
+      persistentRefreshEnabled: refreshed.persistentRefreshEnabled,
+    };
+  },
+
+  // Sign out & revoke both active GIS token and any stored server Refresh Token
   async logout() {
     const tokenToRevoke = cachedDriveAccessToken || loadPersistedDriveToken();
     revokeGoogleDriveTokenViaGis(tokenToRevoke);
+    await revokeServerDriveAuth();
     cachedDriveAccessToken = null;
     savePersistedDriveToken(null);
     notifyAuthListeners(null);

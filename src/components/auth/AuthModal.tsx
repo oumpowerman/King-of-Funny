@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Crown,
   LogOut,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ export const AuthModal: React.FC = () => {
     quickLoginAsRole,
     signInWithGoogle,
     isGoogleDriveConnected,
+    isPersistentRefreshEnabled,
+    isServerRefreshConfigured,
     logout,
     isLoading,
   } = useAuth();
@@ -121,21 +124,32 @@ export const AuthModal: React.FC = () => {
           )}
         </div>
 
-        {/* Primary Action: Direct Google OAuth (GIS) */}
+        {/* Primary Action: Direct Google OAuth (GIS + Server Persistent Refresh) */}
         <div className="bg-indigo-50/70 border border-indigo-200/90 rounded-2xl p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-indigo-950 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              <span>เชื่อมต่อ Google Drive (Google OAuth โดยตรง)</span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-indigo-950 flex items-center gap-1.5 min-w-0 truncate">
+              <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span className="truncate">เชื่อมต่อ Google Drive</span>
             </span>
             {isGoogleDriveConnected && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                เชื่อมต่อแล้ว
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                {isPersistentRefreshEnabled && (
+                  <RefreshCw className="w-2.5 h-2.5 shrink-0" />
+                )}
+                <span>
+                  {isPersistentRefreshEnabled
+                    ? 'ต่ออายุอัตโนมัติ (ถาวร)'
+                    : 'เชื่อมต่อแล้ว (1 ชม.)'}
+                </span>
               </span>
             )}
           </div>
           <p className="text-[11px] text-slate-600 leading-relaxed">
-            ใช้สิทธิ์ Google OAuth โดยตรงเพื่อสแกนโฟลเดอร์ สร้างโฟลเดอร์รายวัน และอัปโหลดคลิปขึ้น Google Drive (ไม่พึ่งพา Firebase Auth)
+            {isPersistentRefreshEnabled
+              ? 'ระบบเก็บ Refresh Token แบบเข้ารหัสไว้บนเซิร์ฟเวอร์และต่ออายุสิทธิ์อัตโนมัติทุกชั่วโมงโดยไม่ต้องล็อกอินซ้ำ'
+              : isServerRefreshConfigured
+              ? 'เซิร์ฟเวอร์พร้อมรองรับการต่ออายุอัตโนมัติแล้ว — กดเชื่อมต่ออีกครั้งเพื่อบันทึกสิทธิ์แบบถาวร'
+              : 'โหมดชั่วคราว 1 ชม. — ตั้งค่า GOOGLE_OAUTH_CLIENT_SECRET บน Vercel (และปรับ OAuth Consent Screen เป็น Production) เพื่อเปิดต่ออายุอัตโนมัติแบบถาวร'}
           </p>
           <button
             type="button"
