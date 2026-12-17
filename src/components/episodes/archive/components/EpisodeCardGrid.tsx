@@ -20,6 +20,7 @@ import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import { evaluateEpisodeProductionReadiness } from '../../../../utils/episodeProductionReadiness';
 import {
   formatEpisodeSequenceIssueTooltip,
   formatEpisodeSkippedBeforeLabel,
@@ -41,6 +42,10 @@ import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
 import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
+import {
+  EpisodeCardTopProgressBar,
+  EpisodeReadinessPercentChip,
+} from './EpisodeReadinessIndicators';
 import { EpisodeZipActionButton } from './EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './EpisodeShareLinkButton';
 import type { Episode } from '../../../../types/episode.types';
@@ -182,6 +187,10 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const mix = getEpisodeFootageMix(ep);
           const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
           const completeness = evaluateEpisodeCompleteness(ep);
+          const readiness = evaluateEpisodeProductionReadiness(
+            ep,
+            computedFootageMap
+          );
           const coverPreview = getEpisodeCoverPreviewUrls(ep.masterVideoInfo, 480);
           const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
           const seqIssue = episodeSequenceIssueMap?.[ep.id];
@@ -190,13 +199,22 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const epCoverErr =
             cardCoverError?.episodeId === ep.id ? cardCoverError.message : null;
 
-          const cardToneClass = seqIssue?.isDuplicate
-            ? 'border-rose-300 hover:border-rose-400 ring-2 ring-rose-200/80 bg-gradient-to-br from-rose-50/60 via-white/95 to-pink-50/40 shadow-[0_0_22px_-4px_rgba(244,63,94,0.38)]'
-            : seqIssue && seqIssue.skippedBeforeNos.length > 0
-            ? 'border-amber-300 hover:border-amber-400 ring-2 ring-amber-200/80 bg-gradient-to-br from-amber-50/60 via-white/95 to-orange-50/35 shadow-[0_0_22px_-4px_rgba(245,158,11,0.36)]'
-            : !completeness.isComplete
-            ? 'border-amber-200/90 hover:border-amber-300'
-            : 'border-white/90 hover:border-indigo-200/90';
+          const isCompleteGreenCard =
+            readiness.isFullyComplete &&
+            !seqIssue?.isDuplicate &&
+            !(seqIssue && seqIssue.skippedBeforeNos.length > 0);
+
+          const cardBaseSurfaceClass = isCompleteGreenCard
+            ? 'backdrop-blur-md bg-gradient-to-br from-emerald-50/90 via-emerald-50/55 to-teal-50/75 border border-emerald-300/90 hover:border-emerald-400 shadow-[0_2px_12px_-3px_rgba(16,185,129,0.22)] hover:shadow-[0_6px_18px_-4px_rgba(16,185,129,0.28)]'
+            : `ios-glass-card border ${
+                seqIssue?.isDuplicate
+                  ? 'border-rose-300 hover:border-rose-400 ring-2 ring-rose-200/80 shadow-[0_0_22px_-4px_rgba(244,63,94,0.38)]'
+                  : seqIssue && seqIssue.skippedBeforeNos.length > 0
+                  ? 'border-amber-300 hover:border-amber-400 ring-2 ring-amber-200/80 shadow-[0_0_22px_-4px_rgba(245,158,11,0.36)]'
+                  : !completeness.isComplete
+                  ? 'border-amber-200/90 hover:border-amber-300'
+                  : 'border-white/90 hover:border-indigo-200/90'
+              }`;
 
           return (
             <motion.div
@@ -216,10 +234,13 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
             >
               <div
                 onClick={() => onSelectEpisode(ep.id)}
-                className={`group ios-glass-card rounded-2xl p-4 cursor-pointer flex flex-col justify-between gap-3 h-full ${cardToneClass}`}
+                className={`relative group rounded-2xl p-4 pt-5 cursor-pointer flex flex-col justify-between gap-2.5 h-full transition-colors ${cardBaseSurfaceClass}`}
               >
+                {/* Flush Top-Edge Readiness Progress Bar (Hover for Missing Items Checklist) */}
+                <EpisodeCardTopProgressBar readiness={readiness} />
+
                 <div className="space-y-2.5 min-w-0">
-                  {/* Top Row: Clean unboxed metadata + single status badge */}
+                  {/* Top Row: Clean unboxed metadata + percentage & status */}
                   <div className="flex items-center justify-between gap-2 text-xs min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0 truncate text-[11px] text-slate-500">
                       <span className="font-mono font-bold text-indigo-700 tabular-nums shrink-0">
@@ -240,8 +261,11 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                       </span>
                     </div>
 
-                    {/* Single Visual Completeness Status */}
-                    <EpisodeCompletenessBadge episode={ep} compact />
+                    {/* Readiness % (Hoverable) + Existing Completeness & Drive Status */}
+                    <div className="inline-flex items-center gap-1.5 shrink-0">
+                      <EpisodeReadinessPercentChip readiness={readiness} />
+                      <EpisodeCompletenessBadge episode={ep} compact />
+                    </div>
                   </div>
 
                   {/* Sequence Duplicate / Preceding Gap Indicator */}
@@ -404,64 +428,95 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                   </div>
                 </div>
 
-                {/* Bottom Row: Category Tags + Footage Mix + Canonical ZIP Action */}
-                <div className="pt-2.5 border-t border-indigo-100/70 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <TagPill tag={tagMap[ep.mainCategoryTagId]} />
-                    {ep.targetSubcategoryId && tagMap[ep.targetSubcategoryId] && (
-                      <TagPill tag={tagMap[ep.targetSubcategoryId]} />
-                    )}
-                    {mediaAssets.voiceover.hasAsset && (
-                      <span
-                        title={`มีไฟล์เสียงพากย์: ${mediaAssets.voiceover.fileName || 'พร้อมรวมใน ZIP'}`}
-                        aria-label="มีไฟล์เสียงพากย์"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 ml-1"
-                      >
-                        <Mic className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                        <span>เสียง</span>
-                      </span>
-                    )}
-                    {mediaAssets.intro.hasAsset && (
-                      <span
-                        title={`มีไฟล์ Intro: ${mediaAssets.intro.fileName || 'พร้อมรวมใน ZIP'}`}
-                        aria-label="มีไฟล์ Intro MP4"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-pink-700 ml-0.5"
-                      >
-                        <Clapperboard className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                        <span>Intro</span>
-                      </span>
-                    )}
-                    {mediaAssets.masterVideo.hasAsset && (
-                      <span
-                        title={`มีคลิปหลังตัดเสร็จ: ${
-                          mediaAssets.masterVideo.fileName || 'พร้อมเผยแพร่'
-                        }${
-                          mediaAssets.masterVideo.sizeBytes
-                            ? ` (${formatMediaBytes(mediaAssets.masterVideo.sizeBytes)})`
-                            : ''
-                        }`}
-                        aria-label="มีคลิปตัดเสร็จแล้ว"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 ml-0.5"
-                      >
-                        <Video className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        <span>ตัดเสร็จ</span>
-                      </span>
+                {/* Middle Row + Fixed Single-Line Bottom Footer */}
+                <div className="space-y-2.5 min-w-0">
+                  {/* Zone 2: Dedicated Tags & Media Status Strip (Consistent Symmetry for Few or Many Tags) */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 min-h-[28px]">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <TagPill tag={tagMap[ep.mainCategoryTagId]} />
+                      {ep.targetSubcategoryId &&
+                        tagMap[ep.targetSubcategoryId] && (
+                          <TagPill tag={tagMap[ep.targetSubcategoryId]} />
+                        )}
+                    </div>
+
+                    {(mediaAssets.voiceover.hasAsset ||
+                      mediaAssets.intro.hasAsset ||
+                      mediaAssets.masterVideo.hasAsset) && (
+                      <div className="flex items-center gap-2 shrink-0 text-[11px] font-semibold">
+                        {mediaAssets.voiceover.hasAsset && (
+                          <span
+                            title={`มีไฟล์เสียงพากย์: ${
+                              mediaAssets.voiceover.fileName || 'พร้อมรวมใน ZIP'
+                            }`}
+                            aria-label="มีไฟล์เสียงพากย์"
+                            className="inline-flex items-center gap-1 text-sky-700 whitespace-nowrap"
+                          >
+                            <Mic className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                            <span>เสียง</span>
+                          </span>
+                        )}
+                        {mediaAssets.intro.hasAsset && (
+                          <span
+                            title={`มีไฟล์ Intro: ${
+                              mediaAssets.intro.fileName || 'พร้อมรวมใน ZIP'
+                            }`}
+                            aria-label="มีไฟล์ Intro MP4"
+                            className="inline-flex items-center gap-1 text-pink-700 whitespace-nowrap"
+                          >
+                            <Clapperboard className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+                            <span>Intro</span>
+                          </span>
+                        )}
+                        {mediaAssets.masterVideo.hasAsset && (
+                          <span
+                            title={`มีคลิปหลังตัดเสร็จ: ${
+                              mediaAssets.masterVideo.fileName || 'พร้อมเผยแพร่'
+                            }${
+                              mediaAssets.masterVideo.sizeBytes
+                                ? ` (${formatMediaBytes(
+                                    mediaAssets.masterVideo.sizeBytes
+                                  )})`
+                                : ''
+                            }`}
+                            aria-label="มีคลิปตัดเสร็จแล้ว"
+                            className="inline-flex items-center gap-1 text-emerald-700 whitespace-nowrap"
+                          >
+                            <Video className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span>ตัดเสร็จ</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 text-[11px] font-mono tabular-nums">
-                    <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
-                      <Sparkles className="w-3 h-3 text-sky-600" />
-                      <span>ใหม่ {mix.newCount}</span>
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      <span>วนใช้ {mix.recycledCount}</span>
-                    </span>
-                    <EpisodeShareLinkButton episode={ep} variant="card" />
-                    <EpisodeZipActionButton episode={ep} variant="card" />
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors" />
+                  {/* Zone 3: Pinned Single-Row Action Footer (Always 1 Line) */}
+                  <div
+                    className={`pt-2.5 border-t flex items-center justify-between gap-2 flex-nowrap ${
+                      isCompleteGreenCard
+                        ? 'border-emerald-200/80'
+                        : 'border-indigo-100/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums whitespace-nowrap min-w-0">
+                      <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
+                        <Sparkles className="w-3 h-3 text-sky-600 shrink-0" />
+                        <span>ใหม่ {mix.newCount}</span>
+                      </span>
+                      <span className="text-slate-300" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>วนใช้ {mix.recycledCount}</span>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <EpisodeShareLinkButton episode={ep} variant="card" />
+                      <EpisodeZipActionButton episode={ep} variant="card" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors shrink-0" />
+                    </div>
                   </div>
                 </div>
               </div>

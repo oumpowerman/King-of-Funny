@@ -21,6 +21,7 @@ import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import { evaluateEpisodeProductionReadiness } from '../../../../utils/episodeProductionReadiness';
 import {
   formatEpisodeSequenceIssueTooltip,
   formatEpisodeSkippedBeforeLabel,
@@ -35,6 +36,7 @@ import { PaginationBar } from '../../../ui/PaginationBar';
 import { VideoThumbnailPreview } from '../../../footage/VideoThumbnailPreview';
 import { EpisodeCoverImage } from '../../cover/EpisodeCoverImage';
 import { EpisodeCompletenessBadge } from './EpisodeCompletenessBadge';
+import { EpisodeReadinessTableBar } from './EpisodeReadinessIndicators';
 import { EpisodeZipActionButton } from './EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './EpisodeShareLinkButton';
 import type { Episode } from '../../../../types/episode.types';
@@ -175,6 +177,10 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                 const mix = getEpisodeFootageMix(ep);
                 const seriesInfo = extractEpisodeSeriesInfo(ep, tagMap);
                 const completeness = evaluateEpisodeCompleteness(ep);
+                const readiness = evaluateEpisodeProductionReadiness(
+                  ep,
+                  computedFootageMap
+                );
                 const mediaAssets = getEpisodeMediaAssetsInfo(ep.masterVideoInfo);
                 const seqIssue = episodeSequenceIssueMap?.[ep.id];
 
@@ -182,6 +188,8 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                   ? 'bg-rose-50/70 hover:bg-rose-100/65 ring-1 ring-inset ring-rose-200/70'
                   : seqIssue && seqIssue.skippedBeforeNos.length > 0
                   ? 'bg-amber-50/70 hover:bg-amber-100/65 ring-1 ring-inset ring-amber-200/70'
+                  : readiness.isFullyComplete
+                  ? 'bg-emerald-50/70 hover:bg-emerald-100/70 ring-1 ring-inset ring-emerald-200/80'
                   : !completeness.isComplete
                   ? 'bg-amber-50/35 hover:bg-amber-50/75'
                   : 'bg-white/45 hover:bg-indigo-50/60';
@@ -339,7 +347,10 @@ export const EpisodeTableView: React.FC<EpisodeTableViewProps> = ({
                     </td>
 
                     <td className="py-3 px-3.5 whitespace-nowrap">
-                      <EpisodeCompletenessBadge episode={ep} />
+                      <div className="flex flex-col items-start">
+                        <EpisodeCompletenessBadge episode={ep} />
+                        <EpisodeReadinessTableBar readiness={readiness} />
+                      </div>
                     </td>
 
                     <td className="py-3 px-3.5 font-mono tabular-nums whitespace-nowrap text-[11px]">

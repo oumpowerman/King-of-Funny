@@ -42,8 +42,8 @@ export const EpisodeQualityWarningBanner: React.FC<
     <div className="space-y-2">
       {/* Concise Success Banner right after Batch Fix */}
       {batchFixResultCount !== null && batchFixResultCount > 0 && (
-        <div className="rounded-xl px-3.5 py-2 bg-[#EBF5EB] border border-[#B5D6B3] text-[#1F4A28] flex items-center gap-2 text-xs font-bold shadow-2xs">
-          <CheckCircle2 className="w-4 h-4 text-[#2E7D32] shrink-0" />
+        <div className="rounded-2xl px-3.5 py-2.5 backdrop-blur-md bg-emerald-50/85 border border-emerald-200/90 text-emerald-800 flex items-center gap-2 text-xs font-bold shadow-2xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span className="tabular-nums">
             ปรับชื่อเป็น &ldquo;5 อันดับ&rdquo; สำเร็จ {batchFixResultCount} ตอน
           </span>
@@ -51,12 +51,12 @@ export const EpisodeQualityWarningBanner: React.FC<
       )}
 
       {non5RankPreviews.length > 0 && (
-        <div className="rounded-xl px-3.5 py-2.5 border border-[#EED7C0] bg-[#FFF9F2] shadow-2xs space-y-2.5">
+        <div className="rounded-2xl px-3.5 py-2.5 border border-amber-200/90 backdrop-blur-md bg-gradient-to-r from-amber-50/90 via-white/85 to-rose-50/70 shadow-2xs space-y-2.5">
           {/* Compact Single-Row Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-[#B56722] shrink-0" />
-              <span className="text-xs font-bold text-[#3D2916] tabular-nums truncate">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800 tabular-nums truncate">
                 พบ {non5RankPreviews.length} ตอนที่ชื่อยังไม่เป็น &ldquo;5 อันดับ&rdquo;
               </span>
             </div>
@@ -65,7 +65,7 @@ export const EpisodeQualityWarningBanner: React.FC<
               type="button"
               disabled={isBatchFixing}
               onClick={() => setIsConfirmOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#224A2D] hover:bg-[#193821] disabled:opacity-50 text-white shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 disabled:opacity-50 text-white shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
             >
               {isBatchFixing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -102,9 +102,9 @@ export const EpisodeQualityWarningBanner: React.FC<
                 }}
                 className="overflow-hidden"
               >
-                <div className="pt-2.5 border-t border-[#EBD5BD] space-y-2">
+                <div className="pt-2.5 border-t border-amber-200/75 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#3D2916] tabular-nums">
+                    <span className="text-xs font-bold text-slate-700 tabular-nums">
                       ตัวอย่างที่จะอัปเดต {non5RankPreviews.length} ตอน:
                     </span>
                     <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export const EpisodeQualityWarningBanner: React.FC<
                         type="button"
                         disabled={isBatchFixing}
                         onClick={() => setIsConfirmOpen(false)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-[#FAF4ED] border border-[#DEC190] text-[#5C5349] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/90 hover:bg-indigo-50/70 border border-indigo-100/90 text-slate-600 hover:text-slate-800 text-xs font-bold transition-colors cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>ยกเลิก</span>
@@ -124,7 +124,7 @@ export const EpisodeQualityWarningBanner: React.FC<
                           await onBatchFixNon5Rank();
                           setIsConfirmOpen(false);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#224A2D] hover:bg-[#193821] disabled:opacity-50 text-white text-xs font-bold cursor-pointer shadow-2xs tabular-nums"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs tabular-nums"
                       >
                         {isBatchFixing ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -136,29 +136,29 @@ export const EpisodeQualityWarningBanner: React.FC<
                     </div>
                   </div>
 
-                  <div className="max-h-44 overflow-y-auto scrollbar-ultraslim bg-white rounded-xl border border-[#E8D1B5] divide-y divide-[#F3E8DB]">
+                  <div className="max-h-44 overflow-y-auto scrollbar-ultraslim bg-white/90 rounded-xl border border-indigo-100/90 divide-y divide-indigo-50">
                     {non5RankPreviews.slice(0, 10).map((item) => (
                       <div
                         key={item.id}
                         className="px-3 py-1.5 text-xs flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5"
                       >
-                        <span className="font-mono font-bold text-[#785324] shrink-0 tabular-nums">
+                        <span className="font-mono font-bold text-indigo-700 shrink-0 tabular-nums">
                           {item.id}
                         </span>
-                        <span className="text-[#8E4537] line-through truncate max-w-xs">
+                        <span className="text-rose-600/85 line-through truncate max-w-xs">
                           {item.beforeTitle || '(ไม่มีชื่อ)'}
                         </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#386B46] shrink-0 hidden sm:inline" />
-                        <span className="font-bold text-[#224A2D] truncate">
+                        <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0 hidden sm:inline" />
+                        <span className="font-bold text-emerald-800 truncate">
                           {item.afterTitle}
                         </span>
-                        <span className="text-[11px] text-[#6E665E] sm:ml-auto shrink-0">
+                        <span className="text-[11px] text-slate-500 sm:ml-auto shrink-0">
                           {item.afterSeriesTitle}
                         </span>
                       </div>
                     ))}
                     {non5RankPreviews.length > 10 && (
-                      <div className="px-3 py-1 text-[11px] text-[#787066] text-center bg-[#FAF7F2] tabular-nums">
+                      <div className="px-3 py-1 text-[11px] text-slate-500 text-center bg-indigo-50/45 tabular-nums">
                         และอีก {non5RankPreviews.length - 10} ตอน
                       </div>
                     )}

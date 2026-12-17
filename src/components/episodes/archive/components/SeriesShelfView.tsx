@@ -88,22 +88,22 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
   return (
     <div className="space-y-3.5">
       {/* Unified Shelf Toolbar: Search + Summary Count + 0 EP Toggle */}
-      <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+      <div className="ios-glass-panel border border-white/90 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[220px]">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="w-3.5 h-3.5 text-[#8C8277] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="ค้นหารายการหรือแท็ก..."
-              className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#FAF7F2] border border-[#E2D8C9] rounded-xl focus:outline-hidden focus:bg-white focus:border-[#C5AB84] text-[#2D2926]"
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-white/85 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100/80 text-slate-800 placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C8277] hover:text-[#2D2926] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 cursor-pointer"
                 aria-label="ล้างคำค้นหารายการ"
               >
                 <X className="w-3.5 h-3.5" />
@@ -114,15 +114,15 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
           <div
             role="group"
             aria-label="กรองสถานะความต่อเนื่องของเลข EP"
-            className="inline-flex items-center p-0.5 rounded-xl bg-[#FAF7F2] border border-[#E2D8C9] font-mono tabular-nums text-xs shrink-0"
+            className="inline-flex items-center p-0.5 rounded-xl bg-indigo-50/75 border border-indigo-100/90 font-mono tabular-nums text-xs shrink-0"
           >
             <button
               type="button"
               onClick={() => onShelfSequenceFilterChange('ALL')}
               className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 shelfSequenceFilter === 'ALL'
-                  ? 'bg-white text-[#2D2926] shadow-2xs'
-                  : 'text-[#6E665E] hover:text-[#2D2926]'
+                  ? 'bg-white text-indigo-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-indigo-700'
               }`}
             >
               ทั้งหมด ({shelfSequenceCounts.all})
@@ -137,10 +137,10 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
               }
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 shelfSequenceFilter === 'ISSUES_ONLY'
-                  ? 'bg-amber-100 text-amber-900 shadow-2xs'
+                  ? 'bg-amber-50 text-amber-800 shadow-2xs ring-1 ring-amber-200/80'
                   : shelfSequenceCounts.issues > 0
-                  ? 'text-amber-700 hover:bg-amber-50'
-                  : 'text-[#8C8277] hover:text-[#2D2926]'
+                  ? 'text-amber-700 hover:bg-amber-50/80'
+                  : 'text-slate-400 hover:text-slate-700'
               }`}
             >
               <AlertTriangle className="w-3 h-3 shrink-0" />
@@ -151,8 +151,8 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
               onClick={() => onShelfSequenceFilterChange('CLEAN_ONLY')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 shelfSequenceFilter === 'CLEAN_ONLY'
-                  ? 'bg-emerald-50 text-emerald-800 shadow-2xs'
-                  : 'text-[#6E665E] hover:text-[#2D2926]'
+                  ? 'bg-emerald-50 text-emerald-800 shadow-2xs ring-1 ring-emerald-200/80'
+                  : 'text-slate-600 hover:text-emerald-700'
               }`}
             >
               <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
@@ -160,9 +160,9 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
             </button>
           </div>
 
-          <span className="text-xs text-[#6E665E] font-mono tabular-nums whitespace-nowrap">
+          <span className="text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap">
             {shelfSeriesItems.length} รายการ ·{' '}
-            <strong className="text-[#224A2D]">
+            <strong className="text-emerald-700">
               {totalEpisodesShown.toLocaleString()} คลิป
             </strong>
           </span>
@@ -173,8 +173,8 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
           onClick={onToggleShowUnproducedSeries}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
             showUnproducedSeries
-              ? 'bg-[#FAF2E1] text-[#6B4616] border-[#DEC190] shadow-2xs'
-              : 'bg-[#FAF7F2] text-[#5C5349] border-[#E2D8C9] hover:bg-[#F3ECE0]'
+              ? 'bg-indigo-50/90 text-indigo-700 border-indigo-200 shadow-2xs'
+              : 'bg-white/85 text-slate-600 border-indigo-100/90 hover:bg-indigo-50/60 hover:text-indigo-700 hover:border-indigo-200'
           }`}
           title={
             showUnproducedSeries
@@ -184,12 +184,12 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
         >
           {showUnproducedSeries ? (
             <>
-              <EyeOff className="w-3.5 h-3.5 text-[#8A5A22]" />
+              <EyeOff className="w-3.5 h-3.5 text-indigo-500" />
               <span>ซ่อน 0 ตอน ({unproducedSeriesCount})</span>
             </>
           ) : (
             <>
-              <Eye className="w-3.5 h-3.5 text-[#787066]" />
+              <Eye className="w-3.5 h-3.5 text-indigo-400" />
               <span>ดูหมวด 0 ตอน (+{unproducedSeriesCount})</span>
             </>
           )}
@@ -198,8 +198,8 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
 
       {/* Series Cards Grid (Single Authoritative Series Overview + Tag Binding + Stock Utilization) */}
       {shelfSeriesItems.length === 0 ? (
-        <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-2xl p-10 text-center space-y-2.5 shadow-2xs">
-          <p className="text-sm font-bold text-[#2D2926]">
+        <div className="ios-glass-panel border border-white/90 rounded-2xl p-10 text-center space-y-2.5 shadow-2xs">
+          <p className="text-sm font-bold text-slate-800">
             {shelfSequenceFilter === 'ISSUES_ONLY'
               ? 'ไม่พบรายการที่เลข EP ข้ามหรือซ้ำ'
               : 'ไม่พบรายการที่ตรงกับเงื่อนไข'}
@@ -208,7 +208,7 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
             <button
               type="button"
               onClick={() => onShelfSequenceFilterChange('ALL')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF2E1] hover:bg-[#F2E3C2] text-[#6B4616] border border-[#DFC69E] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50/90 hover:bg-indigo-100/90 text-indigo-700 border border-indigo-200/90 transition-colors cursor-pointer"
             >
               <span>ดูรายการทั้งหมด ({shelfSequenceCounts.all})</span>
             </button>
@@ -232,6 +232,18 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
               : sequentialNextEp;
             const estProducible = Math.floor(item.usableFootageInCat / 5);
             const isUnproduced = item.episodeCount === 0;
+            const clampedUtilization = Math.max(
+              0,
+              Math.min(100, item.utilizationPercent)
+            );
+
+            const cardSurfaceClass = isUnproduced
+              ? 'backdrop-blur-md bg-white/60 border border-dashed border-indigo-200/85 hover:border-indigo-300 hover:bg-white/80'
+              : seqAudit?.hasIssue
+              ? seqAudit.hasMissing
+                ? 'ios-glass-card border border-amber-300/90 hover:border-amber-400 ring-1 ring-amber-200/75 shadow-[0_2px_16px_-4px_rgba(245,158,11,0.22)]'
+                : 'ios-glass-card border border-rose-300/90 hover:border-rose-400 ring-1 ring-rose-200/75 shadow-[0_2px_16px_-4px_rgba(244,63,94,0.24)]'
+              : 'ios-glass-card border border-white/90 hover:border-indigo-200/90 hover:shadow-[0_6px_18px_-6px_rgba(99,102,241,0.16)]';
 
             return (
               <motion.div
@@ -250,209 +262,223 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
                 className="min-w-0"
               >
                 <div
-                  className={`rounded-2xl p-3.5 transition-colors flex flex-col justify-between gap-3 border h-full ${
-                    isUnproduced
-                      ? 'bg-[#FAF8F4]/80 border-dashed border-[#DFD5C6] hover:border-[#CBBBA4]'
-                      : 'bg-[#FDFBF7] border-[#E8DFD3] hover:border-[#D6BD94] hover:shadow-2xs'
-                  }`}
+                  className={`rounded-2xl p-3.5 transition-colors flex flex-col justify-between gap-3 h-full ${cardSurfaceClass}`}
                 >
-                <div className="space-y-2.5">
-                  {/* Top Row: Category Dropdown + Concise Episode Count */}
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <select
-                      value={item.archiveCategoryId}
-                      onChange={(e) =>
-                        onAssignSeriesToCategory(item.seriesKey, e.target.value)
-                      }
-                      title="เปลี่ยนหมวดคลังคลิป"
-                      className="px-2 py-0.5 rounded-lg bg-[#FAF2E1] hover:bg-[#F3E5C8] text-[#6E4919] border border-[#E6D4B3] text-[11px] font-bold focus:outline-hidden cursor-pointer max-w-[180px] truncate"
-                    >
-                      {archiveCategories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-
-                    <span
-                      className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
-                        isUnproduced ? 'text-[#8C8277]' : 'text-[#224A2D]'
-                      }`}
-                    >
-                      {isUnproduced ? '0 ตอน' : `${item.episodeCount} คลิป`}
-                    </span>
-                  </div>
-
-                  {/* Clean Title + Matched Tags Binding Row */}
-                  <div className="space-y-1">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#2D2926] truncate leading-snug">
-                      <span className="text-[#785324] font-bold text-xs mr-1.5">
-                        5 อันดับ
-                      </span>
-                      <span>{item.seriesName}</span>
-                    </h2>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span
-                        className={`truncate ${
-                          item.matchedTagNames.length > 0
-                            ? item.isCustomTagBound
-                              ? 'text-[#224A2D] font-semibold'
-                              : 'text-[#5C544C]'
-                            : 'text-[#9E571E]'
-                        }`}
-                        title={
-                          item.matchedTagNames.length > 0
-                            ? item.matchedTagNames.join(', ')
-                            : 'ยังไม่พบแท็กตรงกัน'
+                  <div className="space-y-2.5 min-w-0">
+                    {/* Top Row: Category Dropdown + Concise Episode Count */}
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <select
+                        value={item.archiveCategoryId}
+                        onChange={(e) =>
+                          onAssignSeriesToCategory(item.seriesKey, e.target.value)
                         }
+                        title="เปลี่ยนหมวดคลังคลิป"
+                        className="px-2 py-0.5 rounded-lg bg-indigo-50/85 hover:bg-indigo-100/80 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold focus:outline-hidden focus:ring-2 focus:ring-indigo-200/70 transition-colors cursor-pointer max-w-[180px] truncate"
                       >
-                        {item.matchedTagNames.length > 0
-                          ? `#${item.matchedTagNames.join(', #')}`
-                          : 'ยังไม่ผูกแท็ก'}
-                      </span>
+                        {archiveCategories.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
 
-                      {onOpenTagBinding && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenTagBinding(item)}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#FAF2E1] hover:bg-[#F2E3C2] text-[#6B4616] border border-[#DFC69E] text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                          title="ผูกแท็ก 3 ชั้นประจำรายการนี้"
+                      <span
+                        className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
+                          isUnproduced ? 'text-slate-400' : 'text-emerald-700'
+                        }`}
+                      >
+                        {isUnproduced ? '0 ตอน' : `${item.episodeCount} คลิป`}
+                      </span>
+                    </div>
+
+                    {/* Clean Title + Matched Tags Binding Row */}
+                    <div className="space-y-1 min-w-0">
+                      <h2 className="text-sm sm:text-base font-extrabold text-slate-900 truncate leading-snug">
+                        <span className="text-indigo-600 font-bold text-xs mr-1.5">
+                          5 อันดับ
+                        </span>
+                        <span>{item.seriesName}</span>
+                      </h2>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+                        <span
+                          className={`truncate ${
+                            item.matchedTagNames.length > 0
+                              ? item.isCustomTagBound
+                                ? 'text-emerald-700 font-semibold'
+                                : 'text-slate-600'
+                              : 'text-amber-700 font-medium'
+                          }`}
+                          title={
+                            item.matchedTagNames.length > 0
+                              ? item.matchedTagNames.join(', ')
+                              : 'ยังไม่พบแท็กตรงกัน'
+                          }
                         >
-                          <Tag className="w-2.5 h-2.5" />
-                          <span>
-                            {item.matchedTagNames.length > 0
-                              ? 'แก้แท็ก'
-                              : 'ผูกแท็ก'}
+                          {item.matchedTagNames.length > 0
+                            ? `#${item.matchedTagNames.join(', #')}`
+                            : 'ยังไม่ผูกแท็ก'}
+                        </span>
+
+                        {onOpenTagBinding && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTagBinding(item)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50/85 hover:bg-indigo-100/85 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            title="ผูกแท็ก 3 ชั้นประจำรายการนี้"
+                          >
+                            <Tag className="w-2.5 h-2.5" />
+                            <span>
+                              {item.matchedTagNames.length > 0
+                                ? 'แก้แท็ก'
+                                : 'ผูกแท็ก'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* EP Sequence Gap / Duplicate Alert Strip (Clickable -> view series episodes) */}
+                    {seqAudit?.hasIssue && (
+                      <button
+                        type="button"
+                        onClick={() => onViewCategoryEpisodes(item.seriesKey)}
+                        title={formatSequenceIssueTooltip(seqAudit)}
+                        aria-label={`แจ้งเตือนลำดับตอน ${item.seriesName}: ${formatSequenceIssueShortLabel(seqAudit)}`}
+                        className={`w-full px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer text-left min-w-0 ${
+                          seqAudit.hasMissing
+                            ? 'bg-amber-50/85 hover:bg-amber-100/80 border-amber-200/90 text-amber-900'
+                            : 'bg-rose-50/85 hover:bg-rose-100/80 border-rose-200/90 text-rose-900'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          {seqAudit.hasMissing ? (
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          )}
+                          <span className="font-mono tabular-nums truncate">
+                            {formatSequenceIssueShortLabel(seqAudit)}
                           </span>
-                        </button>
-                      )}
+                        </span>
+                        <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                      </button>
+                    )}
+
+                    {/* Airy Flattened Stats & Pastel Gradient Utilization Strip */}
+                    <div className="pt-2.5 border-t border-indigo-100/70 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
+                        <span className="text-slate-500">
+                          สัดส่วนคลัง{' '}
+                          <strong className="text-indigo-700 font-bold">
+                            {item.episodeSharePercent}%
+                          </strong>
+                        </span>
+                        <span
+                          className={`font-bold ${
+                            item.usableFootageInCat > 0
+                              ? 'text-emerald-700'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          ว่าง {item.usableFootageInCat} ฟุต (~{estProducible} EP)
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="h-2 w-full bg-slate-200/65 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={
+                              prefersReducedMotion ? false : { scaleX: 0 }
+                            }
+                            whileInView={{ scaleX: clampedUtilization / 100 }}
+                            viewport={{ once: true, amount: 0.2 }}
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : { duration: 0.55, ease: [0.16, 1, 0.3, 1] }
+                            }
+                            style={{ originX: 0 }}
+                            className="h-full w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 rounded-full"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-slate-500">
+                          <span className="truncate">
+                            ใช้ฟุตแล้ว {item.utilizationPercent}% (
+                            {item.usedFootageInCat}/{item.totalFootageInCat})
+                          </span>
+                          {latestEp && (
+                            <span className="shrink-0 text-slate-400">
+                              ล่าสุด EP.
+                              {latestParsedEpNo ||
+                                latestEp.categoryEpisodeNo ||
+                                item.episodeCount}{' '}
+                              · {formatThaiDate(latestEp.publishDate)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* EP Sequence Gap / Duplicate Alert Strip (Clickable -> view series episodes) */}
-                  {seqAudit?.hasIssue && (
+                  {/* Concise Card Actions */}
+                  <div className="pt-2.5 border-t border-indigo-100/70 flex items-center gap-2">
+                    {item.episodeCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewCategoryEpisodes(item.seriesKey)}
+                        className="flex-1 py-1.5 px-2.5 text-xs font-bold text-slate-700 bg-white/85 hover:bg-indigo-50/85 hover:text-indigo-700 border border-indigo-100/90 hover:border-indigo-200/90 rounded-xl transition-colors text-center cursor-pointer flex items-center justify-center gap-1 tabular-nums"
+                      >
+                        <span>ดู ({item.episodeCount})</span>
+                        <ArrowRight className="w-3 h-3 text-indigo-400" />
+                      </button>
+                    ) : (
+                      <div className="flex-1 py-1.5 px-2 text-[11px] text-slate-400 text-center">
+                        ยังไม่เคยผลิต
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => onViewCategoryEpisodes(item.seriesKey)}
-                      title={formatSequenceIssueTooltip(seqAudit)}
-                      aria-label={`แจ้งเตือนลำดับตอน ${item.seriesName}: ${formatSequenceIssueShortLabel(seqAudit)}`}
-                      className={`w-full px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer text-left min-w-0 ${
-                        seqAudit.hasMissing
-                          ? 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-200/90 text-amber-900'
-                          : 'bg-rose-50/90 hover:bg-rose-100/80 border-rose-200/90 text-rose-900'
+                      onClick={() => {
+                        launchEpisodeBuilderForCategory(
+                          item.builderTargetTagId,
+                          item.untouchedFootageInCat >= 5
+                            ? 'FORMULA_ALL_NEW'
+                            : 'FORMULA_2_NEW_3_FRESH',
+                          undefined,
+                          null,
+                          {
+                            seriesKey:
+                              item.episodeCount > 0
+                                ? item.seriesKey
+                                : undefined,
+                            seriesName: item.seriesName,
+                            matchedTagIds: item.matchedTagIds,
+                            targetEpisodeNo: isFillingMissing
+                              ? targetNextEpNumber
+                              : undefined,
+                          }
+                        );
+                      }}
+                      title={
+                        isFillingMissing
+                          ? `สร้าง EP.${targetNextEpNumber} เพื่อเติมตอนที่ขาดของรายการนี้`
+                          : `สร้างตอนถัดไป EP.${targetNextEpNumber}`
+                      }
+                      className={`py-1.5 px-3 text-xs font-bold border rounded-xl transition-colors shadow-2xs cursor-pointer flex items-center gap-1 shrink-0 tabular-nums ${
+                        isFillingMissing
+                          ? 'text-amber-900 bg-amber-50/90 hover:bg-amber-100/90 border-amber-300/90'
+                          : 'text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100/90 border-emerald-200/90'
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        {seqAudit.hasMissing ? (
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                        )}
-                        <span className="font-mono tabular-nums truncate">
-                          {formatSequenceIssueShortLabel(seqAudit)}
-                        </span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>
+                        EP.{targetNextEpNumber}
+                        {isFillingMissing ? ' (ขาด)' : ''}
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
                     </button>
-                  )}
-
-                  {/* Consolidated Stats & Footage Utilization Strip */}
-                  <div className="p-2.5 bg-[#FAF6F0] rounded-xl border border-[#EDE5D8] space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
-                      <span className="text-[#5C544C]">
-                        สัดส่วนคลัง{' '}
-                        <strong className="text-[#2D2926]">
-                          {item.episodeSharePercent}%
-                        </strong>
-                      </span>
-                      <span className="text-[#244B2F] font-bold">
-                        ว่าง {item.usableFootageInCat} ฟุต (~{estProducible} EP)
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="h-1.5 w-full bg-[#EAE2D6] rounded-full overflow-hidden">
-                        <div
-                          style={{ width: `${item.utilizationPercent}%` }}
-                          className="h-full bg-[#77B285] rounded-full"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-[#6E665E]">
-                        <span>
-                          ใช้ฟุตแล้ว {item.utilizationPercent}% (
-                          {item.usedFootageInCat}/{item.totalFootageInCat})
-                        </span>
-                        {latestEp && (
-                          <span>
-                            ล่าสุด EP.
-                            {latestParsedEpNo ||
-                              latestEp.categoryEpisodeNo ||
-                              item.episodeCount}{' '}
-                            · {formatThaiDate(latestEp.publishDate)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
                   </div>
-                </div>
-
-                {/* Concise Card Actions */}
-                <div className="pt-2 border-t border-[#EDE5D8] flex items-center gap-2">
-                  {item.episodeCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => onViewCategoryEpisodes(item.seriesKey)}
-                      className="flex-1 py-1.5 px-2.5 text-xs font-bold text-[#4D4740] bg-[#F5EFE6] hover:bg-[#EAE0D2] border border-[#E2D8C9] rounded-xl transition-colors text-center cursor-pointer flex items-center justify-center gap-1 tabular-nums"
-                    >
-                      <span>ดู ({item.episodeCount})</span>
-                      <ArrowRight className="w-3 h-3 text-[#6E665E]" />
-                    </button>
-                  ) : (
-                    <div className="flex-1 py-1.5 px-2 text-[11px] text-[#9C9286] text-center">
-                      ยังไม่เคยผลิต
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      launchEpisodeBuilderForCategory(
-                        item.builderTargetTagId,
-                        item.untouchedFootageInCat >= 5
-                          ? 'FORMULA_ALL_NEW'
-                          : 'FORMULA_2_NEW_3_FRESH',
-                        undefined,
-                        null,
-                        {
-                          seriesKey:
-                            item.episodeCount > 0 ? item.seriesKey : undefined,
-                          seriesName: item.seriesName,
-                          matchedTagIds: item.matchedTagIds,
-                          targetEpisodeNo: isFillingMissing
-                            ? targetNextEpNumber
-                            : undefined,
-                        }
-                      );
-                    }}
-                    title={
-                      isFillingMissing
-                        ? `สร้าง EP.${targetNextEpNumber} เพื่อเติมตอนที่ขาดของรายการนี้`
-                        : `สร้างตอนถัดไป EP.${targetNextEpNumber}`
-                    }
-                    className={`py-1.5 px-3 text-xs font-bold border rounded-xl transition-colors shadow-2xs cursor-pointer flex items-center gap-1 shrink-0 tabular-nums ${
-                      isFillingMissing
-                        ? 'text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300'
-                        : 'text-[#224A2D] bg-[#E6F2E6] hover:bg-[#D5E8D5] border-[#A5C9A3]'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      EP.{targetNextEpNumber}
-                      {isFillingMissing ? ' (ขาด)' : ''}
-                    </span>
-                  </button>
-                </div>
                 </div>
               </motion.div>
             );
