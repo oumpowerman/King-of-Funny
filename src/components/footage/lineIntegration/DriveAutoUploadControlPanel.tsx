@@ -334,26 +334,24 @@ export const DriveAutoUploadControlPanel: React.FC<
             <span>{isDriveConnected ? 'Drive พร้อม' : 'เชื่อม Drive'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleMultiMp4}
-            aria-expanded={isMultiMp4Open}
-            title="เปิดกล่องลากวางไฟล์ .mp4 หลายไฟล์เพื่อจับคู่รหัส FT-xxxx และอัปโหลดขึ้น Drive รวดเดียว"
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isMultiMp4Open || isLocalBatchUploading
-                ? 'bg-emerald-100/90 border-emerald-300 text-emerald-900'
-                : 'bg-white/95 hover:bg-emerald-50/80 border-emerald-200 text-emerald-800'
-            }`}
-          >
-            {isLocalBatchUploading ? (
-              <Loader2 className="w-3 h-3 animate-spin text-emerald-700 shrink-0" />
-            ) : (
-              <FileVideo className="w-3 h-3 text-emerald-600 shrink-0" />
-            )}
-            <span className="tabular-nums">
-              อัปโหลดหลาย MP4{multiMp4Count > 0 ? ` (${multiMp4Count})` : ''}
-            </span>
-          </button>
+          {!isMultiMp4Open && (
+            <button
+              type="button"
+              onClick={onToggleMultiMp4}
+              aria-expanded={false}
+              title="เปิดแถบลากวางไฟล์ .mp4 หลายไฟล์เพื่อจับคู่รหัส FT-xxxx และอัปโหลดขึ้น Drive รวดเดียว"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-800 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {isLocalBatchUploading ? (
+                <Loader2 className="w-3 h-3 animate-spin text-emerald-700 shrink-0" />
+              ) : (
+                <FileVideo className="w-3 h-3 text-emerald-600 shrink-0" />
+              )}
+              <span className="tabular-nums">
+                ลากหลาย MP4{multiMp4Count > 0 ? ` (${multiMp4Count})` : ''}
+              </span>
+            </button>
+          )}
 
           {batchStatus.isRunning ? (
             <button

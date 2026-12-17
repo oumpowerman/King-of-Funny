@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronUp,
   CloudUpload,
   FileVideo,
   Link2,
@@ -41,6 +42,7 @@ interface MultiLocalMp4BatchPanelProps {
   onStartUpload: () => void;
   onStopUpload: () => void;
   onReconnectDrive: () => void;
+  onCollapse: () => void;
 }
 
 const MATCH_SOURCE_META: Record<
@@ -87,6 +89,7 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
   onStartUpload,
   onStopUpload,
   onReconnectDrive,
+  onCollapse,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -171,8 +174,16 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           className="overflow-hidden"
         >
-          <div className="ios-glass-card border border-emerald-200/90 rounded-2xl overflow-hidden bg-white/85">
-            {/* Dropzone Header */}
+          <div
+            className={`rounded-2xl overflow-hidden transition-colors ${
+              drafts.length > 0
+                ? 'ios-glass-card border border-emerald-200/90 bg-white/90'
+                : isDragOverZone
+                ? 'border-2 border-dashed border-emerald-500 bg-emerald-100/85'
+                : 'border border-dashed border-emerald-300/95 bg-emerald-50/45 hover:bg-emerald-50/75 hover:border-emerald-400'
+            }`}
+          >
+            {/* Slim Always-Visible Dashed Dropzone Strip */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -193,10 +204,12 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
                 if (uploadStatus.isRunning) return;
                 handleFilesSelected(e.dataTransfer?.files || null);
               }}
-              className={`px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-emerald-100 ${
-                isDragOverZone
-                  ? 'bg-emerald-100/80'
-                  : 'bg-gradient-to-r from-emerald-50/75 via-white to-sky-50/70'
+              className={`px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+                drafts.length > 0
+                  ? isDragOverZone
+                    ? 'bg-emerald-100/85 border-b border-emerald-200'
+                    : 'bg-gradient-to-r from-emerald-50/75 via-white to-sky-50/60 border-b border-emerald-100'
+                  : ''
               }`}
             >
               <input
@@ -215,32 +228,57 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
                 type="button"
                 disabled={uploadStatus.isRunning}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed min-h-[32px]"
               >
-                <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    isDragOverZone
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-emerald-600/12 text-emerald-700'
+                  }`}
+                >
                   <UploadCloud className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-slate-900 truncate">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-xs">
+                  <span className="font-bold text-slate-900 truncate">
                     {isDragOverZone
-                      ? 'ปล่อยไฟล์ .mp4 เพื่อจับคู่กับรหัส FT อัตโนมัติ'
-                      : 'ลากหลายไฟล์ .mp4 มาวางตรงนี้ หรือกดเลือกไฟล์จากเครื่อง'}
-                  </div>
-                  <div className="text-[11px] text-slate-500 truncate">
-                    จับคู่อัตโนมัติจากรหัส FT-xxxx และชื่อคลิป · ตรวจแก้คู่ได้ก่อนอัปโหลดขึ้น Drive
-                  </div>
+                      ? 'ปล่อยไฟล์ .mp4 เพื่อจับคู่รหัส FT-xxxx อัตโนมัติ'
+                      : 'ลากหลายไฟล์ .mp4 มาวางที่นี่เพื่ออัปโหลดเข้า Drive รวดเดียว'}
+                  </span>
+                  <span
+                    className="hidden sm:inline text-slate-300 shrink-0"
+                    aria-hidden="true"
+                  >
+                    ·
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-slate-500 truncate">
+                    จับคู่รหัส FT-xxxx & ชื่อคลิปอัตโนมัติ (ตรวจแก้คู่ได้ก่อนอัปโหลด)
+                  </span>
                 </div>
               </button>
 
-              <button
-                type="button"
-                disabled={uploadStatus.isRunning}
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-800 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>เลือกหลายไฟล์</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={uploadStatus.isRunning}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-800 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>เลือกไฟล์</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={uploadStatus.isRunning}
+                  onClick={onCollapse}
+                  aria-label="ซ่อนแถบลากไฟล์ด้านบน"
+                  title="ซ่อนแถบลากไฟล์ด้านบน"
+                  className="w-7 h-7 rounded-lg border border-slate-200/80 bg-white/85 hover:bg-slate-100 disabled:opacity-40 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {/* Summary & Overwrite Option Bar */}

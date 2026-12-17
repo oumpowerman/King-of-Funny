@@ -42,6 +42,16 @@ interface QuickDriveLinkerModalProps {
 }
 
 const DEBOUNCE_DELAY_MS = 550;
+const TOP_DROPZONE_COLLAPSED_PREF_KEY =
+  'cms_quick_drive_top_dropzone_collapsed';
+
+function readInitialTopDropzoneOpen(): boolean {
+  try {
+    return window.localStorage.getItem(TOP_DROPZONE_COLLAPSED_PREF_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
 
 export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   isOpen,
@@ -103,13 +113,27 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   );
   const [isSigningInDrive, setIsSigningInDrive] = useState<boolean>(false);
   const [autoFollowActive, setAutoFollowActive] = useState<boolean>(true);
-  const [isMultiMp4Open, setIsMultiMp4Open] = useState<boolean>(false);
+  const [isMultiMp4Open, setIsMultiMp4Open] = useState<boolean>(
+    readInitialTopDropzoneOpen
+  );
   const [localVideoDrafts, setLocalVideoDrafts] = useState<
     BatchLocalVideoDraft[]
   >([]);
   const [skipAlreadyLinkedLocalTargets, setSkipAlreadyLinkedLocalTargets] =
     useState<boolean>(true);
   const cardRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const handleSetMultiMp4Open = useCallback((nextOpen: boolean) => {
+    setIsMultiMp4Open(nextOpen);
+    try {
+      window.localStorage.setItem(
+        TOP_DROPZONE_COLLAPSED_PREF_KEY,
+        nextOpen ? '0' : '1'
+      );
+    } catch {
+      // ignore storage quota errors for harmless UI preference
+    }
+  }, []);
 
   const {
     summary: syncSummary,
@@ -257,7 +281,6 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         .map((ft) => ft.id);
       setSessionTargetIds(missingIds);
       resetBatchState();
-      setIsMultiMp4Open(false);
       setLocalVideoDrafts([]);
       setSkipAlreadyLinkedLocalTargets(true);
     }
@@ -536,10 +559,10 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         isMultiMp4Open={isMultiMp4Open}
         multiMp4Count={localVideoDrafts.length}
         isLocalBatchUploading={localBatchUploadStatus.isRunning}
-        onToggleMultiMp4={() => setIsMultiMp4Open((prev) => !prev)}
+        onToggleMultiMp4={() => handleSetMultiMp4Open(!isMultiMp4Open)}
       />
 
-      {/* Collapsible Multi-File .mp4 Dropzone & Preview Panel */}
+      {/* Always-Visible Collapsible Slim Multi-File .mp4 Dropzone & Preview Panel */}
       <MultiLocalMp4BatchPanel
         isOpen={isMultiMp4Open}
         drafts={localVideoDrafts}
@@ -565,6 +588,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         }
         onStopUpload={handleStopLocalFilesBatchUpload}
         onReconnectDrive={() => void handleConnectGoogleDrive()}
+        onCollapse={() => handleSetMultiMp4Open(false)}
       />
 
       {/* 4-Tier Hierarchy Filter Strip (Year -> Month -> Day -> 2 Workflow Subfolders) */}

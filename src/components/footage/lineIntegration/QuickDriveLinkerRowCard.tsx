@@ -5,11 +5,11 @@ import {
   CloudUpload,
   Copy,
   ExternalLink,
-  FileVideo,
   FolderCheck,
   Loader2,
   Quote,
   SlidersHorizontal,
+  UploadCloud,
 } from 'lucide-react';
 import { CloudSyncItemStatus } from '../../../hooks/useDebouncedCloudSync';
 import {
@@ -191,33 +191,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             </button>
           )}
 
-          {/* Icon 1: Upload local .MP4 */}
-          <label
-            aria-label="อัปโหลดไฟล์ MP4 ขึ้น Google Drive"
-            title={`เลือกไฟล์ .MP4 อัปโหลดเข้าโฟลเดอร์ ${target4TierFolderPath}`}
-            className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
-              isRowUploading
-                ? 'opacity-45 pointer-events-none bg-slate-100 border-slate-200 text-slate-400'
-                : 'bg-white/90 hover:bg-emerald-50 border-slate-200/90 hover:border-emerald-300 text-emerald-700 cursor-pointer'
-            }`}
-          >
-            <FileVideo className="w-3.5 h-3.5" />
-            <input
-              type="file"
-              accept="video/mp4,video/*"
-              disabled={isRowUploading}
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  onAutoUploadItem(footage, file);
-                }
-                e.target.value = '';
-              }}
-            />
-          </label>
-
-          {/* Icon 2: Copy Standard File Name */}
+          {/* Icon 1: Copy Standard File Name */}
           <button
             type="button"
             onClick={() => onCopyFileName(footage.id, liveStandardFileName)}
@@ -269,9 +243,9 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
         </div>
       </div>
 
-      {/* Row 2: 3-Column Single Row — Title (3) | Punchline (4) | Google Drive URL (5) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-        <div className="md:col-span-3 min-w-0">
+      {/* Row 2: 4-Slot Single Row — Title (3) | Punchline (3) | Drive Link (3) | Visible MP4 Dropzone (3) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-stretch">
+        <div className="lg:col-span-3 min-w-0">
           <input
             type="text"
             value={liveTitle}
@@ -279,11 +253,11 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             onBlur={() => onFlushItem(footage.id)}
             placeholder="ชื่อคลิป..."
             aria-label="ชื่อคลิป"
-            className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
+            className="w-full h-full min-h-[34px] px-2.5 py-1.5 text-xs font-semibold bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
           />
         </div>
 
-        <div className="md:col-span-4 relative min-w-0">
+        <div className="lg:col-span-3 relative min-w-0">
           <Quote
             className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
               livePunchline.trim() ? 'text-indigo-500' : 'text-slate-400'
@@ -296,11 +270,11 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             onBlur={() => onFlushItem(footage.id)}
             placeholder="คำสร้อย..."
             aria-label="คำสร้อยประจำคลิป"
-            className="w-full pl-8 pr-2.5 py-1.5 text-xs font-medium bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
+            className="w-full h-full min-h-[34px] pl-8 pr-2.5 py-1.5 text-xs font-medium bg-white/90 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
           />
         </div>
 
-        <div className="md:col-span-5 relative min-w-0">
+        <div className="lg:col-span-3 relative min-w-0">
           <FolderCheck
             className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
               isDriveReady ? 'text-emerald-600' : 'text-indigo-400'
@@ -312,23 +286,63 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             onChange={(e) => onDriveUrlChange(footage.id, e.target.value)}
             onPaste={(e) => onDrivePaste(footage.id, e)}
             onBlur={() => onFlushItem(footage.id)}
-            placeholder="วางลิงก์ Drive หรือลากไฟล์ .MP4 วางที่นี่..."
+            placeholder="แปะลิงก์ Google Drive..."
             aria-label="ลิงก์ Google Drive"
-            className={`w-full pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
+            className={`w-full h-full min-h-[34px] pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
               isDriveReady
                 ? 'bg-white border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'
                 : 'bg-indigo-50/40 border-indigo-200/80 focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400'
             }`}
           />
         </div>
-      </div>
 
-      {/* Contextual Drag-Over Prompt */}
-      {isDragOver && (
-        <div className="px-2.5 py-1 rounded-lg bg-sky-100/90 border border-sky-300 text-sky-900 text-[11px] font-bold text-center">
-          ปล่อยไฟล์ .MP4 เพื่ออัปโหลดเข้าโฟลเดอร์ {target4TierFolderPath}
-        </div>
-      )}
+        {/* Dedicated Visible Drag-and-Drop / Click Zone for Local .MP4 -> Google Drive */}
+        <label
+          aria-label={`ลากหรือเลือกไฟล์ MP4 สำหรับ ${footage.id} อัปโหลดขึ้น Google Drive`}
+          title={`ลากไฟล์ .MP4 มาวาง หรือคลิกเลือกไฟล์เพื่ออัปโหลดเข้าโฟลเดอร์ ${target4TierFolderPath}`}
+          className={`lg:col-span-3 min-w-0 min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 rounded-xl border border-dashed flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors select-none ${
+            isRowUploading
+              ? 'border-indigo-300 bg-indigo-50/75 text-indigo-700 pointer-events-none'
+              : isDragOver
+              ? 'border-emerald-500 bg-emerald-100/90 text-emerald-950 ring-2 ring-emerald-200/80 cursor-copy'
+              : isDriveReady
+              ? 'border-emerald-200/90 bg-white/75 hover:bg-emerald-50/70 hover:border-emerald-400 text-emerald-700 cursor-pointer'
+              : 'border-emerald-300/95 bg-emerald-50/45 hover:bg-emerald-50/90 hover:border-emerald-500 text-emerald-800 cursor-pointer'
+          }`}
+        >
+          {isRowUploading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-indigo-600" />
+          ) : (
+            <UploadCloud
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isDragOver ? 'text-emerald-700' : 'text-emerald-600'
+              }`}
+            />
+          )}
+          <span className="truncate">
+            {isRowUploading
+              ? 'กำลังอัปโหลดขึ้น Drive...'
+              : isDragOver
+              ? 'ปล่อยไฟล์ .MP4 เลย'
+              : isDriveReady
+              ? 'ลาก / เปลี่ยนไฟล์ .MP4'
+              : 'ลากหรือเลือกไฟล์ .MP4'}
+          </span>
+          <input
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.mkv,.webm,.m4v,.avi"
+            disabled={isRowUploading}
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                onAutoUploadItem(footage, file);
+              }
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </div>
 
       {/* Animated 3-Step Upload Progress / Completion Checkmark / Skipped / Error */}
       <RowUploadStageTracker uploadProgress={uploadProgress} />
