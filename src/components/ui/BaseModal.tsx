@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
+import {
+  getModalStackSnapshot,
+  parseZIndexWeight,
+  registerModalInStack,
+  subscribeModalStack,
+  unregisterModalFromStack,
+} from './modalStack';
 
 export interface BaseModalProps {
   isOpen: boolean;
@@ -23,24 +30,6 @@ export interface BaseModalProps {
   children: React.ReactNode;
 }
 
-let activeOpenModalsCount = 0;
-
-const syncGlobalScrollLock = () => {
-  if (typeof document === 'undefined') return;
-  const mainEl = document.querySelector('main');
-  if (activeOpenModalsCount > 0) {
-    document.body.style.overflow = 'hidden';
-    if (mainEl) {
-      mainEl.style.overflow = 'hidden';
-    }
-  } else {
-    document.body.style.overflow = '';
-    if (mainEl) {
-      mainEl.style.overflow = '';
-    }
-  }
-};
-
 export const BaseModal: React.FC<BaseModalProps> = ({
   isOpen,
   onClose,
@@ -60,6 +49,25 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   zIndexClass = 'z-50',
   children,
 }) => {
+  const modalId = useId();
+  const zWeight = parseZIndexWeight(zIndexClass);
+  const modalStack = useSyncExternalStore(
+    subscribeModalStack,
+    getModalStackSnapshot,
+    getModalStackSnapshot
+  );
+
+  const stackIndex = modalStack.findIndex((entry) => entry.id === modalId);
+  const isTopMost =
+    isOpen && stackIndex !== -1 && stackIndex === modalStack.length - 1;
+
+  const lastStackedRef = useRef(false);
+  if (isOpen && stackIndex !== -1) {
+    lastStackedRef.current = stackIndex > 0;
+  }
+  const useLightStackedBackdrop =
+    stackIndex !== -1 ? stackIndex > 0 : lastStackedRef.current;
+
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
@@ -73,35 +81,34 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     return () => mql.removeEventListener('change', handleChange);
   }, []);
 
-  // 1. Scroll lock effect — depends ONLY on `isOpen`
+  // 1. Register / unregister in global ordered modal stack (governs scroll lock + layering)
   useEffect(() => {
     if (!isOpen) {
-      syncGlobalScrollLock();
+      unregisterModalFromStack(modalId);
       return;
     }
 
-    activeOpenModalsCount += 1;
-    syncGlobalScrollLock();
-
+    registerModalInStack(modalId, zWeight);
     return () => {
-      activeOpenModalsCount = Math.max(0, activeOpenModalsCount - 1);
-      syncGlobalScrollLock();
+      unregisterModalFromStack(modalId);
     };
-  }, [isOpen]);
+  }, [isOpen, modalId, zWeight]);
 
-  // 2. Escape key listener effect
+  // 2. Topmost-only Escape key listener effect
   useEffect(() => {
-    if (!isOpen || !closeOnEsc) return;
+    if (!isOpen || !closeOnEsc || !isTopMost) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, closeOnEsc]);
+  }, [isOpen, onClose, closeOnEsc, isTopMost]);
 
   if (typeof document === 'undefined') return null;
 
@@ -119,13 +126,17 @@ export const BaseModal: React.FC<BaseModalProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          {/* Motion Backdrop Layer */}
+          {/* Motion Backdrop Layer (full blur on base layer; softer non-blurring veil on stacked modals) */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 bg-indigo-950/28 backdrop-blur-xs"
+            className={`fixed inset-0 ${
+              useLightStackedBackdrop
+                ? 'bg-indigo-950/12'
+                : 'bg-indigo-950/28 backdrop-blur-xs'
+            }`}
             onClick={closeOnBackdropClick ? onClose : undefined}
           />
 

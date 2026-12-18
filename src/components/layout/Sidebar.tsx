@@ -23,6 +23,7 @@ import {
   VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
+import { CountUpNumber } from '../ui/CountUpNumber';
 
 const SIDEBAR_SPRING = {
   type: 'spring' as const,
@@ -489,7 +490,7 @@ export const Sidebar: React.FC = () => {
                                 : 'bg-white/75 text-slate-600 border border-white/80 font-semibold'
                             }`}
                           >
-                            {item.count}
+                            <CountUpNumber value={item.count} />
                           </motion.span>
                         </AnimatePresence>
                       )}
@@ -549,7 +550,7 @@ export const Sidebar: React.FC = () => {
                   : 'text-[10px] leading-none text-emerald-900'
               }`}
             >
-              {readyTotal}
+              <CountUpNumber value={readyTotal} />
               {isHovered && (
                 <span className="font-sans font-semibold text-[11px] text-emerald-700 ml-1">
                   ฟุต
@@ -605,7 +606,7 @@ export const Sidebar: React.FC = () => {
                   transition={{ duration: 0.18, ease: TEXT_EASE }}
                   className="font-mono tabular-nums text-[10px] text-indigo-600 font-semibold shrink-0"
                 >
-                  {tags.length} หมวด
+                  <CountUpNumber value={tags.length} suffix=" หมวด" />
                 </motion.span>
               )}
             </AnimatePresence>

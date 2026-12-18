@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useCMS } from '../../context/CMSContext';
 import { SearchFilterBar } from '../ui/SearchFilterBar';
 import { DateHierarchyFilterBar } from './DateHierarchyFilterBar';
 import { DuplicateMergeModal } from './duplicates/DuplicateMergeModal';
@@ -15,12 +16,40 @@ import { VaultHeaderKpiSection } from './vault/VaultHeaderKpiSection';
 import { VaultResultsHeaderBar } from './vault/VaultResultsHeaderBar';
 import { VaultStagingQuickSortBar } from './vault/VaultStagingQuickSortBar';
 import { VaultThreeTierExplorer } from './vault/VaultThreeTierExplorer';
+import { VaultAngryNaggerPopup } from './nagger/VaultAngryNaggerPopup';
 
 export const FootageLibraryView: React.FC = () => {
   const vault = useFootageVault();
-  const [isLineOaModalOpen, setIsLineOaModalOpen] = useState(false);
-  const [isQuickDriveLinkerOpen, setIsQuickDriveLinkerOpen] = useState(false);
-  const [isDuplicateMergeModalOpen, setIsDuplicateMergeModalOpen] = useState(false);
+  const { activeViewModal, setActiveViewModal } = useCMS();
+
+  const isLineOaModalOpen = activeViewModal === 'line-oa';
+  const setIsLineOaModalOpen = (open: boolean) => {
+    setActiveViewModal(
+      open ? 'line-oa' : activeViewModal === 'line-oa' ? null : activeViewModal
+    );
+  };
+
+  const isQuickDriveLinkerOpen = activeViewModal === 'quick-drive';
+  const setIsQuickDriveLinkerOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'quick-drive'
+        : activeViewModal === 'quick-drive'
+        ? null
+        : activeViewModal
+    );
+  };
+
+  const isDuplicateMergeModalOpen = activeViewModal === 'duplicate-merge';
+  const setIsDuplicateMergeModalOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'duplicate-merge'
+        : activeViewModal === 'duplicate-merge'
+        ? null
+        : activeViewModal
+    );
+  };
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -30,7 +59,7 @@ export const FootageLibraryView: React.FC = () => {
         vault.isStagingFilterActive ||
         vault.punchlineCounts.missing > 0 ||
         vault.punchlineFilter === 'MISSING') && (
-        <div className="space-y-2">
+        <div className="relative space-y-2">
           {/* 0. Duplicate Footage Scanner Alert Banner */}
           <VaultDuplicateBanner
             duplicateScan={vault.duplicateScan}
@@ -62,6 +91,15 @@ export const FootageLibraryView: React.FC = () => {
             stagingCount={vault.untaggedFootages.length}
             onPunchlineFilterChange={vault.setPunchlineFilter}
             onOpenFullscreenStudio={() => vault.setIsFullscreenStudioOpen(true)}
+          />
+
+          {/* 0.95 Frameless 2.5D Angry Backlog Roamer over Banner Zone */}
+          <VaultAngryNaggerPopup
+            duplicateClusterCount={vault.duplicateScan.duplicateClusterCount}
+            missingDriveCount={vault.missingDriveFootages.length}
+            stagingCount={vault.untaggedFootages.length}
+            missingPunchlineCount={vault.punchlineCounts.missing}
+            isSuppressed={vault.isFullscreenStudioOpen}
           />
         </div>
       )}
@@ -238,6 +276,7 @@ export const FootageLibraryView: React.FC = () => {
         onClose={() => setIsDuplicateMergeModalOpen(false)}
         duplicateScan={vault.duplicateScan}
       />
+
     </div>
   );
 };

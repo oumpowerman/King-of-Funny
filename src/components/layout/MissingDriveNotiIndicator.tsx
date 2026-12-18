@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Inbox, Link2, MessageSquarePlus } from 'lucide-react';
+import { CountUpNumber } from '../ui/CountUpNumber';
 
 const TEXT_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -42,7 +43,6 @@ export const VaultTriageCornerDot: React.FC<VaultTriageCornerDotProps> = ({
   className = '',
 }) => {
   const showCompactCount = size === 'md' && totalCount > 0;
-  const displayCount = totalCount > 99 ? '99+' : String(totalCount);
 
   return (
     <AnimatePresence initial={false}>
@@ -62,7 +62,7 @@ export const VaultTriageCornerDot: React.FC<VaultTriageCornerDotProps> = ({
               : 'w-2.5 h-2.5 -top-1 -right-1'
           } ${className || 'absolute'}`}
         >
-          {showCompactCount ? displayCount : null}
+          {showCompactCount ? <CountUpNumber value={totalCount} maxCap={99} /> : null}
         </motion.span>
       )}
     </AnimatePresence>
@@ -102,7 +102,7 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
           title={`รอใส่ลิงก์ Drive ${missingDriveCount.toLocaleString()} คลิป`}
         >
           <Link2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-          <span>Drive {missingDriveCount > 999 ? '999+' : missingDriveCount}</span>
+          <CountUpNumber value={missingDriveCount} prefix="Drive " maxCap={999} />
         </span>
       )}
 
@@ -112,7 +112,7 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
           title={`คลิปยังไม่มีหมวดหมู่ ${untaggedCount.toLocaleString()} คลิป`}
         >
           <Inbox className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-          <span>หมวด {untaggedCount > 999 ? '999+' : untaggedCount}</span>
+          <CountUpNumber value={untaggedCount} prefix="หมวด " maxCap={999} />
         </span>
       )}
 
@@ -122,9 +122,7 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
           title={`คลิปยังไม่มีคำสร้อย ${missingPunchlineCount.toLocaleString()} คลิป`}
         >
           <MessageSquarePlus className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-          <span>
-            คำสร้อย {missingPunchlineCount > 999 ? '999+' : missingPunchlineCount}
-          </span>
+          <CountUpNumber value={missingPunchlineCount} prefix="คำสร้อย " maxCap={999} />
         </span>
       )}
     </motion.div>

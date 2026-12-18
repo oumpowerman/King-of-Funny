@@ -45,11 +45,42 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     setSelectedEpisodeDetailId,
     launchEpisodeBuilderForCategory,
     openSupabaseSyncWithFilter,
+    activeViewModal,
+    setActiveViewModal,
   } = useCMS();
 
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
-  const [isDriveImporterOpen, setIsDriveImporterOpen] = useState(false);
+  const isCategoryModalOpen = activeViewModal === 'archive-categories';
+  const setIsCategoryModalOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'archive-categories'
+        : activeViewModal === 'archive-categories'
+        ? null
+        : activeViewModal
+    );
+  };
+
+  const isTemplateModalOpen = activeViewModal === 'archive-template';
+  const setIsTemplateModalOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'archive-template'
+        : activeViewModal === 'archive-template'
+        ? null
+        : activeViewModal
+    );
+  };
+
+  const isDriveImporterOpen = activeViewModal === 'archive-drive-import';
+  const setIsDriveImporterOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'archive-drive-import'
+        : activeViewModal === 'archive-drive-import'
+        ? null
+        : activeViewModal
+    );
+  };
   const [bindingTargetSeriesKey, setBindingTargetSeriesKey] = useState<string | null>(
     null
   );

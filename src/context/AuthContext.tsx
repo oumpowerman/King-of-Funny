@@ -21,6 +21,7 @@ import {
   subscribeCmsSupabaseDbConfig,
 } from '../firebase/cmsSupabaseConfig';
 import { checkServerDriveAuthStatus } from '../services/googleIdentityAuthService';
+import { parseAppRouteFromLocation } from '../utils/appRouteUrl';
 
 const PROACTIVE_REFRESH_BUFFER_MS = 4 * 60 * 1000; // Refresh 4 minutes before access token expires
 
@@ -51,7 +52,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [currentUser, setCurrentUser] = useState<AppAuthUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(
+    () => parseAppRouteFromLocation().modalSlug === 'auth'
+  );
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
     authService.getDriveAccessToken()
   );

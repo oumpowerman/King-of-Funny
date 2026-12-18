@@ -16,6 +16,7 @@ import { ActiveNavTab, useCMS } from '../../../context/CMSContext';
 import { ComputedFootage } from '../../../types/footage.types';
 import { RawSource } from '../../../types/source.types';
 import { VideoThumbnailPreview } from '../../footage/VideoThumbnailPreview';
+import { CountUpNumber } from '../../ui/CountUpNumber';
 import { GoogleDriveIcon } from '../../ui/GoogleDriveIcon';
 import {
   DashboardMetrics,
@@ -112,7 +113,8 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
               <span className="truncate">หั่นจากไลฟ์ (1:N)</span>
             </div>
             <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-              {sources.length} ต้นฉบับ · แตกแล้ว {metrics.splitCount} คลิป
+              <CountUpNumber value={sources.length} suffix=" ต้นฉบับ" /> ·{' '}
+              <CountUpNumber value={metrics.splitCount} prefix="แตกแล้ว " suffix=" คลิป" />
             </div>
           </div>
 
@@ -134,7 +136,7 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
               <span className="truncate">เพิ่มฟุตเดี่ยว (1:1)</span>
             </div>
             <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-              สะสม {metrics.directCount} คลิป
+              <CountUpNumber value={metrics.directCount} prefix="สะสม " suffix=" คลิป" />
             </div>
           </div>
 
@@ -156,7 +158,11 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
               <span className="truncate">ดึงข้อมูลจาก Drive</span>
             </div>
             <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-              ไม่มีหมวด {untaggedFootages.length} คลิป
+              <CountUpNumber
+                value={untaggedFootages.length}
+                prefix="ไม่มีหมวด "
+                suffix=" คลิป"
+              />
             </div>
           </div>
 
@@ -179,14 +185,20 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-950 font-bold">
                 <Inbox className="w-3.5 h-3.5 text-amber-600" />
                 <span>ไม่มีหมวดหมู่</span>
-                <span className="font-mono text-amber-700">{untaggedFootages.length}</span>
+                <CountUpNumber
+                  value={untaggedFootages.length}
+                  className="text-amber-700"
+                />
               </span>
             )}
             {missingDriveFootages.length > 0 && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-950 font-bold">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                 <span>รอลิงก์ Drive</span>
-                <span className="font-mono text-amber-700">{missingDriveFootages.length}</span>
+                <CountUpNumber
+                  value={missingDriveFootages.length}
+                  className="text-amber-700"
+                />
               </span>
             )}
           </div>

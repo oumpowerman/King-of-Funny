@@ -238,7 +238,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
             </span>
             {hasHierarchySelection && (
               <span className="hidden sm:inline text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
-                /{totalVaultCount}
+                <AnimatedMetricNumber value={totalVaultCount} prefix="/" />
               </span>
             )}
           </div>
@@ -297,7 +297,7 @@ export const VaultHeaderKpiSection: React.FC<VaultHeaderKpiSectionProps> = ({
                 statusFilter === 'READY_FRESH' ? 'text-emerald-100' : 'text-emerald-700'
               }`}
             >
-              รวม {vaultMetrics.usable}
+              <AnimatedMetricNumber value={vaultMetrics.usable} prefix="รวม " />
             </span>
           </div>
         </motion.button>

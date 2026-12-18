@@ -95,6 +95,16 @@ export interface ChannelCoverDriveFolderConfig {
   updatedAt: string;
 }
 
+export type NaggerAvatarMode = '3D_ANGRY' | 'REAL_25D' | 'CUSTOM';
+
+export interface NaggerAvatarConfig {
+  mode: NaggerAvatarMode;
+  customImageDataUrl?: string;
+  customAngryLine?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface SystemSettings {
   // 🔴 เกณฑ์สีแดง (RECENT_COOLDOWN — ห้ามใช้ซ้ำ)
   cooldownDays: number; // วันพักขั้นต่ำหลังใช้งานล่าสุด (Default: 14 วัน — ถ้าน้อยกว่านี้ = 🔴 สีแดง)
@@ -117,5 +127,6 @@ export interface SystemSettings {
   seriesToArchiveCategoryMap?: Record<string, string>;
   seriesToTagIdsMap?: Record<string, string[]>;
   savedMixPresets?: SavedMixPreset[];
+  naggerAvatarConfig?: NaggerAvatarConfig;
 }
 

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ComputedFootage } from '../../../types/footage.types';
 import { CategoryTag, SystemSettings } from '../../../types/tag.types';
+import { CountUpNumber } from '../../ui/CountUpNumber';
 import {
   DashboardMetrics,
   DashboardViewMode,
@@ -113,7 +114,17 @@ export const DashboardStep2HealthExplorer: React.FC<
           <span className="font-mono text-[11px] text-slate-600 bg-white/75 px-2.5 py-0.5 rounded-lg border border-indigo-100/80 tabular-nums inline-flex items-center gap-1.5">
             <Repeat className="w-3 h-3 text-indigo-600" />
             <span>
-              ใช้ซ้ำ <strong className="text-indigo-700">{metrics.utilizationRate}%</strong> · เฉลี่ย {metrics.avgUsagePerClip}x
+              ใช้ซ้ำ{' '}
+              <strong className="text-indigo-700">
+                <CountUpNumber value={metrics.utilizationRate} suffix="%" />
+              </strong>{' '}
+              ·{' '}
+              <CountUpNumber
+                value={Number(metrics.avgUsagePerClip) || 0}
+                decimals={1}
+                prefix="เฉลี่ย "
+                suffix="x"
+              />
             </span>
           </span>
         </div>
@@ -179,14 +190,15 @@ export const DashboardStep2HealthExplorer: React.FC<
             <span>ทั้งหมด</span>
           </span>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums">
-            {metrics.total}
+            <CountUpNumber value={metrics.total} />
           </div>
           <div
             className={`text-[11px] font-mono truncate ${
               activeStatusFilter === 'ALL' ? 'text-white/80' : 'text-slate-500'
             }`}
           >
-            1:1 ({metrics.directCount}) · 1:N ({metrics.splitCount})
+            1:1 (<CountUpNumber value={metrics.directCount} />) · 1:N (
+            <CountUpNumber value={metrics.splitCount} />)
           </div>
         </button>
 
@@ -213,7 +225,7 @@ export const DashboardStep2HealthExplorer: React.FC<
             <span>คลิปใหม่</span>
           </span>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums">
-            {metrics.newCount}
+            <CountUpNumber value={metrics.newCount} />
           </div>
           <div
             className={`text-[11px] font-mono truncate ${
@@ -247,7 +259,7 @@ export const DashboardStep2HealthExplorer: React.FC<
             <span>พร้อมใช้</span>
           </span>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums">
-            {metrics.readyCount}
+            <CountUpNumber value={metrics.readyCount} />
           </div>
           <div
             className={`text-[11px] font-mono truncate ${
@@ -283,7 +295,7 @@ export const DashboardStep2HealthExplorer: React.FC<
             <span>ใช้ถี่</span>
           </span>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums">
-            {metrics.warningCount}
+            <CountUpNumber value={metrics.warningCount} />
           </div>
           <div
             className={`text-[11px] font-mono truncate ${
@@ -319,7 +331,7 @@ export const DashboardStep2HealthExplorer: React.FC<
             <span>ติดคูลดาวน์</span>
           </span>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums">
-            {metrics.cooldownCount}
+            <CountUpNumber value={metrics.cooldownCount} />
           </div>
           <div
             className={`text-[11px] font-mono truncate ${

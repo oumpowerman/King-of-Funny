@@ -295,10 +295,17 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedFootageIdsForBatch: navigationState.setSelectedFootageIdsForBatch,
   });
 
+  const resolvedActiveSourceForSplitting =
+    navigationState.activeSourceForSplitting ||
+    (navigationState.activeSourceIdForSplitting
+      ? analytics.sourceMap[navigationState.activeSourceIdForSplitting] || null
+      : null);
+
   return (
     <CMSContext.Provider
       value={{
         ...navigationState,
+        activeSourceForSplitting: resolvedActiveSourceForSplitting,
         categoryGroups,
         tags,
         sources,

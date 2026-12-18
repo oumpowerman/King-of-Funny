@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Check,
@@ -27,7 +27,10 @@ import { EpisodeReadOnlyHeaderCard } from './detail/EpisodeReadOnlyHeaderCard';
 import { EpisodeRankingsReadOnlyTable } from './detail/EpisodeRankingsReadOnlyTable';
 import { EpisodeRankingsEditor } from './detail/EpisodeRankingsEditor';
 import { EpisodeScriptExporterPanel } from './detail/EpisodeScriptExporterPanel';
-import { EpisodeMasterLinksForm } from './detail/EpisodeMasterLinksForm';
+import {
+  EpisodeMasterLinksForm,
+  normalizeAndValidateMasterLinkUrl,
+} from './detail/EpisodeMasterLinksForm';
 import { EpisodeDeleteConfirmModal } from './detail/EpisodeDeleteConfirmModal';
 import { FootagePickerSubModal } from './detail/FootagePickerSubModal';
 import { EpisodeDeepLinkFallbackModal } from './detail/EpisodeDeepLinkFallbackModal';
@@ -87,36 +90,78 @@ export const EpisodeDetailModal: React.FC = () => {
   const [instagramUrl, setInstagramUrl] = useState('');
   const [performanceNote, setPerformanceNote] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [linksSavedNotice, setLinksSavedNotice] = useState(false);
+  const [linksValidationError, setLinksValidationError] = useState<string | null>(
+    null
+  );
+  const savedNoticeTimerRef = useRef<number | null>(null);
+  const linksSavedTimerRef = useRef<number | null>(null);
 
+  const episodeId = episode?.id || null;
+  const masterDriveUrlFromEp = episode?.masterVideoInfo?.masterDriveUrl || '';
+  const youtubeUrlFromEp = episode?.masterVideoInfo?.youtubeUrl || '';
+  const facebookUrlFromEp = episode?.masterVideoInfo?.facebookUrl || '';
+  const tiktokUrlFromEp = episode?.masterVideoInfo?.tiktokUrl || '';
+  const instagramUrlFromEp = episode?.masterVideoInfo?.instagramUrl || '';
+  const performanceNoteFromEp =
+    episode?.masterVideoInfo?.performanceNote || '';
+
+  // Clean up timers on unmount
   useEffect(() => {
-    if (episode) {
-      setDraftTitle(episode.title || '');
-      setDraftSeriesTitle(episode.seriesTitle || '');
-      setDraftPublishDate(episode.publishDate || '');
-      setDraftPublishSlot(episode.publishSlot || 'MORNING_0600');
-      setDraftRankings(JSON.parse(JSON.stringify(episode.rankings || [])));
-
-      setMasterDriveUrl(episode.masterVideoInfo?.masterDriveUrl || '');
-      setYoutubeUrl(episode.masterVideoInfo?.youtubeUrl || '');
-      setFacebookUrl(episode.masterVideoInfo?.facebookUrl || '');
-      setTiktokUrl(episode.masterVideoInfo?.tiktokUrl || '');
-      setInstagramUrl(episode.masterVideoInfo?.instagramUrl || '');
-      setPerformanceNote(episode.masterVideoInfo?.performanceNote || '');
-      setSavedNotice(false);
-      setIsEditMode(false);
-      setPickerTargetRank(null);
-      setIsDeleteConfirmOpen(false);
-      setIsDeletingEpisode(false);
-      setDeleteEpisodeError(null);
-      if (selectedEpisodeDetailId && selectedEpisodeDetailId !== episode.id) {
-        setSelectedEpisodeDetailId(episode.id);
+    return () => {
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
       }
-    }
-  }, [episode, selectedEpisodeDetailId, setSelectedEpisodeDetailId]);
+      if (linksSavedTimerRef.current !== null) {
+        window.clearTimeout(linksSavedTimerRef.current);
+      }
+    };
+  }, []);
 
+  // Reset modal navigation/edit/notice states ONLY when opening or switching episodes
   useEffect(() => {
+    if (!episode) return;
+
+    setDraftTitle(episode.title || '');
+    setDraftSeriesTitle(episode.seriesTitle || '');
+    setDraftPublishDate(episode.publishDate || '');
+    setDraftPublishSlot(episode.publishSlot || 'MORNING_0600');
+    setDraftRankings(JSON.parse(JSON.stringify(episode.rankings || [])));
+
+    setSavedNotice(false);
+    setLinksSavedNotice(false);
+    setLinksValidationError(null);
+    setIsEditMode(false);
+    setPickerTargetRank(null);
+    setIsDeleteConfirmOpen(false);
+    setIsDeletingEpisode(false);
+    setDeleteEpisodeError(null);
     setActiveTab('FOOTAGES');
-  }, [episode?.id]);
+
+    if (selectedEpisodeDetailId && selectedEpisodeDetailId !== episode.id) {
+      setSelectedEpisodeDetailId(episode.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episodeId]);
+
+  // Keep links form synced when the underlying episode's media slots change (without clearing notices)
+  useEffect(() => {
+    if (!episodeId) return;
+    setMasterDriveUrl(masterDriveUrlFromEp);
+    setYoutubeUrl(youtubeUrlFromEp);
+    setFacebookUrl(facebookUrlFromEp);
+    setTiktokUrl(tiktokUrlFromEp);
+    setInstagramUrl(instagramUrlFromEp);
+    setPerformanceNote(performanceNoteFromEp);
+  }, [
+    episodeId,
+    masterDriveUrlFromEp,
+    youtubeUrlFromEp,
+    facebookUrlFromEp,
+    tiktokUrlFromEp,
+    instagramUrlFromEp,
+    performanceNoteFromEp,
+  ]);
 
   if (!episode) {
     if (!selectedEpisodeDetailId) return null;
@@ -152,15 +197,83 @@ export const EpisodeDetailModal: React.FC = () => {
     (item) => item.footage && item.footage.totalUsageCount >= 2
   ).length;
 
+  const triggerSavedNotice = () => {
+    setSavedNotice(true);
+    if (savedNoticeTimerRef.current !== null) {
+      window.clearTimeout(savedNoticeTimerRef.current);
+    }
+    savedNoticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(false);
+      savedNoticeTimerRef.current = null;
+    }, 2600);
+  };
+
+  const triggerLinksSavedNotice = () => {
+    setLinksSavedNotice(true);
+    if (linksSavedTimerRef.current !== null) {
+      window.clearTimeout(linksSavedTimerRef.current);
+    }
+    linksSavedTimerRef.current = window.setTimeout(() => {
+      setLinksSavedNotice(false);
+      linksSavedTimerRef.current = null;
+    }, 2600);
+  };
+
   const handleSaveMasterLinks = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedDriveUrl = masterDriveUrl.trim();
+    setLinksValidationError(null);
+
+    const driveCheck = normalizeAndValidateMasterLinkUrl(
+      masterDriveUrl,
+      'Google Drive'
+    );
+    if (!driveCheck.ok) {
+      setLinksValidationError(driveCheck.error || 'ลิงก์ Google Drive ไม่ถูกต้อง');
+      return;
+    }
+
+    const ytCheck = normalizeAndValidateMasterLinkUrl(youtubeUrl, 'YouTube');
+    if (!ytCheck.ok) {
+      setLinksValidationError(ytCheck.error || 'ลิงก์ YouTube ไม่ถูกต้อง');
+      return;
+    }
+
+    const fbCheck = normalizeAndValidateMasterLinkUrl(facebookUrl, 'Facebook');
+    if (!fbCheck.ok) {
+      setLinksValidationError(fbCheck.error || 'ลิงก์ Facebook ไม่ถูกต้อง');
+      return;
+    }
+
+    const ttCheck = normalizeAndValidateMasterLinkUrl(tiktokUrl, 'TikTok');
+    if (!ttCheck.ok) {
+      setLinksValidationError(ttCheck.error || 'ลิงก์ TikTok ไม่ถูกต้อง');
+      return;
+    }
+
+    const igCheck = normalizeAndValidateMasterLinkUrl(instagramUrl, 'Instagram');
+    if (!igCheck.ok) {
+      setLinksValidationError(igCheck.error || 'ลิงก์ Instagram ไม่ถูกต้อง');
+      return;
+    }
+
+    const normalizedDriveUrl = driveCheck.value;
+    const normalizedNote = performanceNote.trim();
+    setMasterDriveUrl(normalizedDriveUrl);
+    setYoutubeUrl(ytCheck.value);
+    setFacebookUrl(fbCheck.value);
+    setTiktokUrl(ttCheck.value);
+    setInstagramUrl(igCheck.value);
+    setPerformanceNote(normalizedNote);
+
     const prevDriveUrl = (episode.masterVideoInfo?.masterDriveUrl || '').trim();
-    const didDriveUrlChange = trimmedDriveUrl !== prevDriveUrl;
+    const prevDriveFileId = (
+      episode.masterVideoInfo?.masterDriveFileId || ''
+    ).trim();
+    const didDriveUrlChange = normalizedDriveUrl !== prevDriveUrl;
 
     let masterMediaPatch: Partial<typeof episode.masterVideoInfo> = {};
     if (didDriveUrlChange) {
-      if (!trimmedDriveUrl || !hasRealMasterDriveLink(trimmedDriveUrl)) {
+      if (!normalizedDriveUrl || !hasRealMasterDriveLink(normalizedDriveUrl)) {
         masterMediaPatch = {
           masterDriveFileId: '',
           masterVideoFileName: '',
@@ -168,28 +281,34 @@ export const EpisodeDetailModal: React.FC = () => {
           masterUpdatedAt: '',
         };
       } else {
-        const extractedId = extractGoogleDriveFileId(trimmedDriveUrl) || '';
-        masterMediaPatch = {
-          masterDriveFileId: extractedId,
-          masterVideoFileName: '',
-          masterSizeBytes: 0,
-          masterUpdatedAt: new Date().toISOString(),
-        };
+        const extractedId = extractGoogleDriveFileId(normalizedDriveUrl) || '';
+        const isDifferentFile =
+          !prevDriveFileId || extractedId !== prevDriveFileId;
+        masterMediaPatch = isDifferentFile
+          ? {
+              masterDriveFileId: extractedId,
+              masterVideoFileName: '',
+              masterSizeBytes: 0,
+              masterUpdatedAt: new Date().toISOString(),
+            }
+          : {
+              masterDriveFileId: extractedId,
+            };
       }
     }
 
     updateEpisodeMasterInfo(episode.id, {
-      masterDriveUrl: trimmedDriveUrl,
+      masterDriveUrl: normalizedDriveUrl,
       ...masterMediaPatch,
-      youtubeUrl: youtubeUrl.trim(),
-      facebookUrl: facebookUrl.trim(),
-      tiktokUrl: tiktokUrl.trim(),
-      instagramUrl: instagramUrl.trim(),
+      youtubeUrl: ytCheck.value,
+      facebookUrl: fbCheck.value,
+      tiktokUrl: ttCheck.value,
+      instagramUrl: igCheck.value,
       viewsCount: episode.masterVideoInfo?.viewsCount || 0,
-      performanceNote: performanceNote.trim(),
+      performanceNote: normalizedNote,
     });
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2400);
+    triggerLinksSavedNotice();
+    triggerSavedNotice();
   };
 
   const handleSlotChange = (
@@ -336,8 +455,7 @@ export const EpisodeDetailModal: React.FC = () => {
       },
     });
     setIsEditMode(false);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2400);
+    triggerSavedNotice();
   };
 
   const handleCancelEdits = () => {
@@ -571,7 +689,6 @@ export const EpisodeDetailModal: React.FC = () => {
                       cooldownDays={settings.cooldownDays}
                       onPreviewFootage={setPreviewFootageId}
                       onInspectFootage={(footageId) => {
-                        setSelectedEpisodeDetailId(null);
                         setTraceabilityFootageId(footageId);
                       }}
                     />
@@ -591,18 +708,44 @@ export const EpisodeDetailModal: React.FC = () => {
 
                       <EpisodeMasterLinksForm
                         masterDriveUrl={masterDriveUrl}
-                        onChangeMasterDriveUrl={setMasterDriveUrl}
+                        onChangeMasterDriveUrl={(val) => {
+                          setMasterDriveUrl(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         youtubeUrl={youtubeUrl}
-                        onChangeYoutubeUrl={setYoutubeUrl}
+                        onChangeYoutubeUrl={(val) => {
+                          setYoutubeUrl(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         facebookUrl={facebookUrl}
-                        onChangeFacebookUrl={setFacebookUrl}
+                        onChangeFacebookUrl={(val) => {
+                          setFacebookUrl(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         tiktokUrl={tiktokUrl}
-                        onChangeTiktokUrl={setTiktokUrl}
+                        onChangeTiktokUrl={(val) => {
+                          setTiktokUrl(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         instagramUrl={instagramUrl}
-                        onChangeInstagramUrl={setInstagramUrl}
+                        onChangeInstagramUrl={(val) => {
+                          setInstagramUrl(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         performanceNote={performanceNote}
-                        onChangePerformanceNote={setPerformanceNote}
+                        onChangePerformanceNote={(val) => {
+                          setPerformanceNote(val);
+                          setLinksValidationError(null);
+                          setLinksSavedNotice(false);
+                        }}
                         onSubmit={handleSaveMasterLinks}
+                        isSaved={linksSavedNotice}
+                        validationError={linksValidationError}
                       />
                     </div>
                   )}

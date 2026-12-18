@@ -27,6 +27,10 @@ import { DuplicateMergePlan } from '../../utils/duplicateClusterScanner';
 import { DuplicateTagMergeResult } from '../../utils/tagDeduplicator';
 import { MergeDuplicateFootagesResult } from './useCMSDuplicateMerge';
 import { SupabaseSyncFilterPreset } from '../../types/supabaseSync.types';
+import type {
+  AppRouteSnapshot,
+  AppViewModalKey,
+} from '../../utils/appRouteUrl';
 import { ManualSyncReport, SyncHealthState } from './useCMSSyncHealth';
 
 export type ActiveNavTab =
@@ -193,6 +197,7 @@ export interface CMSContextType {
   isSourceSplitterModalOpen: boolean;
   setIsSourceSplitterModalOpen: (open: boolean) => void;
   activeSourceForSplitting: RawSource | null;
+  activeSourceIdForSplitting: string | null;
   openSourceSplitterFor: (source: RawSource | null) => void;
   traceabilityFootageId: string | null;
   setTraceabilityFootageId: (id: string | null) => void;
@@ -200,6 +205,9 @@ export interface CMSContextType {
   setPreviewFootageId: (id: string | null) => void;
   selectedEpisodeDetailId: string | null;
   setSelectedEpisodeDetailId: (id: string | null) => void;
+  activeViewModal: AppViewModalKey | null;
+  setActiveViewModal: (modal: AppViewModalKey | null) => void;
+  applyAppRoute: (route: AppRouteSnapshot) => void;
 
   // Cross-View Category & Custom Clips Preselection for Episode Builder
   builderPreselectRequest: BuilderPreselectRequest | null;

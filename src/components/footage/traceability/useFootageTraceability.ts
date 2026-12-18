@@ -91,6 +91,7 @@ export function useFootageTraceability() {
     if (!parentSource) return;
     void flushAll();
     setTraceabilityFootageId(null);
+    setSelectedEpisodeDetailId(null);
     openSourceSplitterFor(parentSource);
   };
 

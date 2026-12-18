@@ -68,19 +68,24 @@ export function findEpisodeByIdCaseInsensitive(
 export function buildEpisodeShareUrl(episodeId: string): string {
   const cleanId = episodeId.trim();
   if (typeof window === 'undefined') {
-    return `?${EPISODE_QUERY_PARAM}=${encodeURIComponent(cleanId)}`;
+    return `/archive?${EPISODE_QUERY_PARAM}=${encodeURIComponent(cleanId)}`;
   }
 
   const url = new URL(window.location.href);
+  url.pathname = '/archive';
   url.hash = '';
 
-  // Remove transient params & alias params so the shared link stays crisp
+  // Remove transient params, alias params & other modal params so the shared link stays crisp
   for (const key of TRANSIENT_SHARE_TARGET_PARAMS) {
     url.searchParams.delete(key);
   }
   for (const key of EPISODE_ALIAS_PARAMS) {
     url.searchParams.delete(key);
   }
+  url.searchParams.delete('clip');
+  url.searchParams.delete('preview');
+  url.searchParams.delete('source');
+  url.searchParams.delete('modal');
   url.searchParams.set(EPISODE_QUERY_PARAM, cleanId);
 
   return url.toString();

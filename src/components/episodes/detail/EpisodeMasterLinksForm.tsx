@@ -1,9 +1,61 @@
 import React from 'react';
-import { AlertTriangle, Check, ExternalLink, Link2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Link2,
+} from 'lucide-react';
 import {
   hasRealMasterDriveLink,
   isPlaceholderMasterDriveLink,
 } from '../../../utils/episodeValidator';
+
+export interface NormalizedMasterLinkResult {
+  ok: boolean;
+  value: string;
+  error?: string;
+}
+
+export function normalizeAndValidateMasterLinkUrl(
+  rawValue: string,
+  fieldLabel: string
+): NormalizedMasterLinkResult {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return { ok: true, value: '' };
+  }
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
+  const candidate =
+    !hasScheme && trimmed.includes('.') && !/\s/.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      !parsed.hostname ||
+      !parsed.hostname.includes('.')
+    ) {
+      return {
+        ok: false,
+        value: trimmed,
+        error: `ลิงก์ ${fieldLabel} ไม่ถูกต้อง กรุณาระบุ URL ที่ขึ้นต้นด้วย https://`,
+      };
+    }
+    return { ok: true, value: candidate };
+  } catch {
+    return {
+      ok: false,
+      value: trimmed,
+      error: `ลิงก์ ${fieldLabel} ไม่ถูกต้อง กรุณาตรวจสอบรูปแบบ URL (เช่น https://...)`,
+    };
+  }
+}
 
 interface EpisodeMasterLinksFormProps {
   masterDriveUrl: string;
@@ -19,6 +71,8 @@ interface EpisodeMasterLinksFormProps {
   performanceNote: string;
   onChangePerformanceNote: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSaved?: boolean;
+  validationError?: string | null;
 }
 
 const INPUT_CLASS =
@@ -41,10 +95,13 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
   performanceNote,
   onChangePerformanceNote,
   onSubmit,
+  isSaved = false,
+  validationError = null,
 }) => {
   return (
     <form
       onSubmit={onSubmit}
+      noValidate
       className="bg-white/95 border border-indigo-100/90 rounded-2xl p-3.5 sm:p-4 space-y-3.5 shadow-2xs"
     >
       <div className="flex items-center justify-between gap-2">
@@ -61,7 +118,8 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
           </label>
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={masterDriveUrl}
               onChange={(e) => onChangeMasterDriveUrl(e.target.value)}
               placeholder="https://drive.google.com/file/d/..."
@@ -94,7 +152,8 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
           </label>
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={youtubeUrl}
               onChange={(e) => onChangeYoutubeUrl(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=..."
@@ -121,7 +180,8 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
           </label>
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={facebookUrl}
               onChange={(e) => onChangeFacebookUrl(e.target.value)}
               placeholder="https://www.facebook.com/..."
@@ -148,7 +208,8 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
           </label>
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={tiktokUrl}
               onChange={(e) => onChangeTiktokUrl(e.target.value)}
               placeholder="https://www.tiktok.com/..."
@@ -175,7 +236,8 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
           </label>
           <div className="flex items-center gap-2">
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={instagramUrl}
               onChange={(e) => onChangeInstagramUrl(e.target.value)}
               placeholder="https://www.instagram.com/reel/..."
@@ -210,13 +272,45 @@ export const EpisodeMasterLinksForm: React.FC<EpisodeMasterLinksFormProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-end pt-1">
+      {validationError && (
+        <div
+          role="alert"
+          className="px-3 py-2 rounded-xl bg-rose-50/90 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span className="min-w-0">{validationError}</span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="min-w-0 flex-1">
+          <AnimatePresence mode="wait">
+            {isSaved && (
+              <motion.span
+                key="saved-inline"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>บันทึกลิงก์และซิงก์ข้อมูลเรียบร้อย</span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 rounded-xl transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+          className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer shadow-2xs whitespace-nowrap shrink-0 ${
+            isSaved
+              ? 'bg-emerald-600 hover:bg-emerald-700'
+              : 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700'
+          }`}
         >
           <Check className="w-3.5 h-3.5" />
-          <span>บันทึกลิงก์</span>
+          <span>{isSaved ? 'บันทึกแล้ว' : 'บันทึกลิงก์'}</span>
         </button>
       </div>
     </form>

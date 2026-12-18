@@ -29,6 +29,7 @@ import {
   VaultTriageCornerDot,
   VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
+import { CountUpNumber } from '../ui/CountUpNumber';
 
 interface MobileNavigationProps {
   isOpen: boolean;
@@ -171,7 +172,11 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                         เรียงเรื่องลั่น
                       </div>
                       <div className="text-[11px] text-emerald-700 font-semibold font-mono tabular-nums truncate">
-                        พร้อมใช้ + ใหม่ {readyTotal} ฟุตเทจ
+                        <CountUpNumber
+                          value={readyTotal}
+                          prefix="พร้อมใช้ + ใหม่ "
+                          suffix=" ฟุตเทจ"
+                        />
                       </div>
                     </div>
                   </div>
@@ -301,7 +306,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                                       : 'bg-white/70 text-slate-600'
                                   }`}
                                 >
-                                  {item.count}
+                                  <CountUpNumber value={item.count} />
                                 </span>
                               )}
                             </div>
@@ -362,7 +367,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                       <span className="truncate">สตูดิโอแท็ก 3 ชั้น &amp; ตั้งค่ากฎพักฟุต</span>
                     </span>
                     <span className="font-mono tabular-nums text-[11px] text-indigo-700 shrink-0">
-                      {tags.length} หมวด
+                      <CountUpNumber value={tags.length} suffix=" หมวด" />
                     </span>
                   </button>
 
@@ -499,7 +504,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                           : 'bg-white/80 text-slate-600 border border-indigo-100/60'
                       }`}
                     >
-                      {item.count}
+                      <CountUpNumber value={item.count} />
                     </span>
                   )}
                 </div>

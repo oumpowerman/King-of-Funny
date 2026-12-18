@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { EpisodeBuilderView } from './components/episodes/EpisodeBuilderView';
@@ -34,16 +34,8 @@ import { SupabaseContentSyncModal } from './components/supabase/SupabaseContentS
 import { SupabaseConfigModal } from './components/supabase/SupabaseConfigModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { PWAUpdateBanner } from './components/pwa/PWAUpdateBanner';
-import {
-  clearPendingShareTarget,
-  parseSharedInput,
-  readPendingShareTarget,
-  savePendingShareTarget,
-} from './utils/platformDetector';
-import {
-  readEpisodeIdFromLocation,
-  syncEpisodeIdToUrl,
-} from './utils/episodeShareUrl';
+import { clearPendingShareTarget } from './utils/platformDetector';
+import { useAppUrlRouting } from './hooks/useAppUrlRouting';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider } from './context/AuthContext';
 import { EpisodeZipExportProvider } from './context/EpisodeZipExportContext';
@@ -52,10 +44,6 @@ import { EpisodeZipFloatingProgress } from './components/episodes/archive/compon
 const MainWorkspace: React.FC = () => {
   const {
     activeTab,
-    setActiveTab,
-    selectedEpisodeDetailId,
-    setSelectedEpisodeDetailId,
-    setIsDirectFootageModalOpen,
     isSupabaseSyncModalOpen,
     setIsSupabaseSyncModalOpen,
     isSupabaseConfigModalOpen,
@@ -65,76 +53,9 @@ const MainWorkspace: React.FC = () => {
   const [sharedInitialData, setSharedInitialData] =
     useState<SharedFootageInitialData | null>(null);
 
-  // Intercept Web Share Target launches (?share-target=1&title=...&text=...&url=...)
-  // and Episode Deep-Links (?ep=EP-0217) on mount and browser back/forward navigation.
-  useEffect(() => {
-    const consumeLocationIntent = () => {
-      const params = new URLSearchParams(window.location.search);
-      const isShareTarget = params.get('share-target') === '1';
-      const rawUrl = params.get('url');
-      const rawText = params.get('text');
-      const rawTitle = params.get('title');
-
-      if (isShareTarget || rawUrl || rawText) {
-        const parsed = parseSharedInput(rawUrl, rawText, rawTitle);
-        savePendingShareTarget(parsed);
-        setSharedInitialData({
-          url: parsed.url,
-          suggestedTitle: parsed.suggestedTitle,
-          fallbackNote: parsed.fallbackNote,
-        });
-        setSelectedEpisodeDetailId(null);
-        setActiveTab('FOOTAGE_LIBRARY');
-        setIsDirectFootageModalOpen(true);
-
-        // Clean up query parameters without triggering a reload
-        const cleanUrl = window.location.pathname + window.location.hash;
-        window.history.replaceState({}, document.title, cleanUrl);
-        return true;
-      }
-
-      const deepLinkedEpisodeId = readEpisodeIdFromLocation(window.location.search);
-      if (deepLinkedEpisodeId) {
-        setActiveTab('MASTER_ARCHIVE');
-        setSelectedEpisodeDetailId(deepLinkedEpisodeId);
-        return true;
-      }
-
-      return false;
-    };
-
-    const handledFromUrl = consumeLocationIntent();
-    if (!handledFromUrl) {
-      const pending = readPendingShareTarget();
-      if (pending && (pending.url || pending.suggestedTitle || pending.fallbackNote)) {
-        setSharedInitialData({
-          url: pending.url,
-          suggestedTitle: pending.suggestedTitle,
-          fallbackNote: pending.fallbackNote,
-        });
-        setActiveTab('FOOTAGE_LIBRARY');
-        setIsDirectFootageModalOpen(true);
-      }
-    }
-
-    const handlePopState = () => {
-      const handled = consumeLocationIntent();
-      if (!handled) {
-        setSelectedEpisodeDetailId(null);
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [setActiveTab, setIsDirectFootageModalOpen, setSelectedEpisodeDetailId]);
-
-  // Keep browser address bar synced with the open episode (?ep=EP-xxxx)
-  // so copying directly from the URL bar also works for sharing with editors.
-  useEffect(() => {
-    syncEpisodeIdToUrl(selectedEpisodeDetailId);
-  }, [selectedEpisodeDetailId]);
+  useAppUrlRouting({
+    onShareTargetDetected: setSharedInitialData,
+  });
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900">

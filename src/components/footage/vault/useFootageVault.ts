@@ -84,6 +84,8 @@ export const useFootageVault = () => {
     launchEpisodeBuilderWithCustomClips,
     footageVaultFilterRequest,
     clearFootageVaultFilterRequest,
+    activeViewModal,
+    setActiveViewModal,
     settings,
     serverCounts,
     archiveSummaryStats,
@@ -116,8 +118,17 @@ export const useFootageVault = () => {
   const [isCategoryInventoryExpanded, setIsCategoryInventoryExpanded] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
-  // Fullscreen 2-Pane Staging Triage Studio State
-  const [isFullscreenStudioOpen, setIsFullscreenStudioOpen] = useState(false);
+  // Fullscreen 2-Pane Staging Triage Studio State (URL-synced via ?modal=staging-studio)
+  const isFullscreenStudioOpen = activeViewModal === 'staging-studio';
+  const setIsFullscreenStudioOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'staging-studio'
+        : activeViewModal === 'staging-studio'
+        ? null
+        : activeViewModal
+    );
+  };
 
   // Pagination State (9 items fits a 3-column grid cleanly)
   const [currentPage, setCurrentPage] = useState(1);

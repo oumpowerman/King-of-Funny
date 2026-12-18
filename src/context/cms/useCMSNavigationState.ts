@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { EpisodeProductionTarget } from '../../types/episode.types';
 import { RawSource } from '../../types/source.types';
 import { MixRecipeId } from '../../utils/collisionDetector';
 import { SupabaseSyncFilterPreset } from '../../types/supabaseSync.types';
-import { readEpisodeIdFromLocation } from '../../utils/episodeShareUrl';
+import {
+  type AppRouteSnapshot,
+  type AppViewModalKey,
+  getViewModalSlugIfActive,
+  parseAppRouteFromLocation,
+} from '../../utils/appRouteUrl';
 import {
   ActiveNavTab,
   BuilderPreselectRequest,
@@ -12,120 +17,248 @@ import {
 } from './cms.types';
 
 export function useCMSNavigationState() {
-  const [activeTab, setActiveTab] = useState<ActiveNavTab>(() =>
-    readEpisodeIdFromLocation() ? 'MASTER_ARCHIVE' : 'DASHBOARD'
+  const initialRouteRef = useRef<AppRouteSnapshot | null>(null);
+  if (!initialRouteRef.current) {
+    initialRouteRef.current = parseAppRouteFromLocation();
+  }
+  const initialRoute = initialRouteRef.current;
+
+  const [activeTab, setActiveTabRaw] = useState<ActiveNavTab>(
+    initialRoute.activeTab
   );
   const [selectedTagFilter, setSelectedTagFilter] = useState<string[]>([]);
+
   // Unified Tag Studio & Cooldown Rules Modal state
-  const [isThreeTierManagerOpen, setIsThreeTierManagerOpen] = useState(false);
-  const [threeTierStudioTab, setThreeTierStudioTab] =
-    useState<'STUDIO_3TIER' | 'COOLDOWN_RULES'>('STUDIO_3TIER');
+  const [isThreeTierManagerOpen, setIsThreeTierManagerOpen] = useState(
+    initialRoute.modalSlug === 'tags' || initialRoute.modalSlug === 'cooldown'
+  );
+  const [threeTierStudioTab, setThreeTierStudioTab] = useState<
+    'STUDIO_3TIER' | 'COOLDOWN_RULES'
+  >(
+    initialRoute.modalSlug === 'cooldown' ? 'COOLDOWN_RULES' : 'STUDIO_3TIER'
+  );
 
-  const openThreeTierStudio = (tab: 'STUDIO_3TIER' | 'COOLDOWN_RULES' = 'STUDIO_3TIER') => {
-    setThreeTierStudioTab(tab);
-    setIsThreeTierManagerOpen(true);
-  };
+  const openThreeTierStudio = useCallback(
+    (tab: 'STUDIO_3TIER' | 'COOLDOWN_RULES' = 'STUDIO_3TIER') => {
+      setThreeTierStudioTab(tab);
+      setIsThreeTierManagerOpen(true);
+    },
+    []
+  );
 
-  const isStatusRuleModalOpen = isThreeTierManagerOpen && threeTierStudioTab === 'COOLDOWN_RULES';
-  const setIsStatusRuleModalOpen = (open: boolean) => {
-    if (open) {
-      openThreeTierStudio('COOLDOWN_RULES');
-    } else {
-      setIsThreeTierManagerOpen(false);
-    }
-  };
+  const isStatusRuleModalOpen =
+    isThreeTierManagerOpen && threeTierStudioTab === 'COOLDOWN_RULES';
+  const setIsStatusRuleModalOpen = useCallback(
+    (open: boolean) => {
+      if (open) {
+        openThreeTierStudio('COOLDOWN_RULES');
+      } else {
+        setIsThreeTierManagerOpen(false);
+      }
+    },
+    [openThreeTierStudio]
+  );
 
-  const [isClearClipsModalOpen, setIsClearClipsModalOpen] = useState(false);
-  const [isSyncCenterModalOpen, setIsSyncCenterModalOpen] = useState(false);
-  const [isDirectFootageModalOpen, setIsDirectFootageModalOpen] = useState(false);
-  const [isGoogleDriveBatchModalOpen, setIsGoogleDriveBatchModalOpen] = useState(false);
-  const [isBatchAssignCategoryModalOpen, setIsBatchAssignCategoryModalOpen] = useState(false);
-  const [isSheetTagImportModalOpen, setIsSheetTagImportModalOpen] = useState(false);
-  const [isYouTubeDateSyncModalOpen, setIsYouTubeDateSyncModalOpen] = useState(false);
-  const [isSupabaseSyncModalOpen, setIsSupabaseSyncModalOpen] = useState(false);
+  const [isClearClipsModalOpen, setIsClearClipsModalOpen] = useState(
+    initialRoute.modalSlug === 'clear-clips'
+  );
+  const [isSyncCenterModalOpen, setIsSyncCenterModalOpen] = useState(
+    initialRoute.modalSlug === 'sync'
+  );
+  const [isDirectFootageModalOpen, setIsDirectFootageModalOpen] = useState(
+    initialRoute.modalSlug === 'add-footage'
+  );
+  const [isGoogleDriveBatchModalOpen, setIsGoogleDriveBatchModalOpen] =
+    useState(initialRoute.modalSlug === 'drive-import');
+  const [isBatchAssignCategoryModalOpen, setIsBatchAssignCategoryModalOpen] =
+    useState(initialRoute.modalSlug === 'batch-assign');
+  const [isSheetTagImportModalOpen, setIsSheetTagImportModalOpen] = useState(
+    initialRoute.modalSlug === 'sheet-import'
+  );
+  const [isYouTubeDateSyncModalOpen, setIsYouTubeDateSyncModalOpen] = useState(
+    initialRoute.modalSlug === 'youtube-sync'
+  );
+  const [isSupabaseSyncModalOpen, setIsSupabaseSyncModalOpen] = useState(
+    initialRoute.modalSlug === 'supabase-sync'
+  );
   const [supabaseSyncPresetFilter, setSupabaseSyncPresetFilter] =
     useState<SupabaseSyncFilterPreset | null>(null);
-  const [isSupabaseConfigModalOpen, setIsSupabaseConfigModalOpen] = useState(false);
-  const [selectedFootageIdsForBatch, setSelectedFootageIdsForBatch] = useState<string[]>([]);
-  const [activeDragFootageIds, setActiveDragFootageIds] = useState<string[]>([]);
-  const [lastSelectedFootageId, setLastSelectedFootageId] = useState<string | null>(null);
-  const [isSourceSplitterModalOpen, setIsSourceSplitterModalOpen] = useState(false);
-  const [activeSourceForSplitting, setActiveSourceForSplitting] = useState<RawSource | null>(null);
-  const [traceabilityFootageId, setTraceabilityFootageId] = useState<string | null>(null);
-  const [previewFootageId, setPreviewFootageId] = useState<string | null>(null);
+  const [isSupabaseConfigModalOpen, setIsSupabaseConfigModalOpen] = useState(
+    initialRoute.modalSlug === 'supabase-config'
+  );
+  const [selectedFootageIdsForBatch, setSelectedFootageIdsForBatch] = useState<
+    string[]
+  >([]);
+  const [activeDragFootageIds, setActiveDragFootageIds] = useState<string[]>(
+    []
+  );
+  const [lastSelectedFootageId, setLastSelectedFootageId] = useState<
+    string | null
+  >(null);
+
+  const [isSourceSplitterModalOpen, setIsSourceSplitterModalOpenRaw] = useState(
+    Boolean(initialRoute.sourceId)
+  );
+  const [activeSourceForSplitting, setActiveSourceForSplitting] =
+    useState<RawSource | null>(null);
+  const [activeSourceIdForSplitting, setActiveSourceIdForSplitting] = useState<
+    string | null
+  >(
+    initialRoute.sourceId && initialRoute.sourceId !== 'new'
+      ? initialRoute.sourceId
+      : null
+  );
+
+  const [traceabilityFootageId, setTraceabilityFootageId] = useState<
+    string | null
+  >(initialRoute.clipId);
+  const [previewFootageId, setPreviewFootageId] = useState<string | null>(
+    initialRoute.previewId
+  );
   const [selectedEpisodeDetailId, setSelectedEpisodeDetailId] = useState<
     string | null
-  >(() => readEpisodeIdFromLocation());
+  >(initialRoute.episodeId);
+  const [activeViewModal, setActiveViewModal] =
+    useState<AppViewModalKey | null>(
+      getViewModalSlugIfActive(initialRoute.modalSlug)
+    );
+
   const [builderPreselectRequest, setBuilderPreselectRequest] =
     useState<BuilderPreselectRequest | null>(null);
   const [footageVaultFilterRequest, setFootageVaultFilterRequest] =
     useState<FootageVaultFilterRequest | null>(null);
 
-  const openSourceSplitterFor = (source: RawSource | null) => {
+  const setActiveTab = useCallback((nextTab: ActiveNavTab) => {
+    setActiveTabRaw((prevTab) => {
+      if (prevTab !== nextTab) {
+        setActiveViewModal(null);
+      }
+      return nextTab;
+    });
+  }, []);
+
+  const setIsSourceSplitterModalOpen = useCallback((open: boolean) => {
+    setIsSourceSplitterModalOpenRaw(open);
+    if (!open) {
+      setActiveSourceForSplitting(null);
+      setActiveSourceIdForSplitting(null);
+    }
+  }, []);
+
+  const openSourceSplitterFor = useCallback((source: RawSource | null) => {
     setActiveSourceForSplitting(source);
-    setIsSourceSplitterModalOpen(true);
-  };
+    setActiveSourceIdForSplitting(source?.id || null);
+    setIsSourceSplitterModalOpenRaw(true);
+  }, []);
 
-  const launchEpisodeBuilderForCategory = (
-    tagId: string,
-    recipeId: MixRecipeId = 'FORMULA_2_NEW_3_FRESH',
-    productionTarget?: EpisodeProductionTarget,
-    targetSubcategoryId?: string | null,
-    seriesOptions?: BuilderSeriesLaunchOptions
-  ) => {
-    setBuilderPreselectRequest({
-      tagId,
-      recipeId,
-      productionTarget,
-      targetSubcategoryId,
-      seriesKey: seriesOptions?.seriesKey,
-      seriesName: seriesOptions?.seriesName,
-      matchedTagIds: seriesOptions?.matchedTagIds,
-      targetEpisodeNo: seriesOptions?.targetEpisodeNo,
-      timestamp: Date.now(),
-    });
-    setActiveTab('EPISODE_BUILDER');
-  };
+  const applyAppRoute = useCallback((route: AppRouteSnapshot) => {
+    setActiveTabRaw(route.activeTab);
+    setSelectedEpisodeDetailId(route.episodeId);
+    setTraceabilityFootageId(route.clipId);
+    setPreviewFootageId(route.previewId);
 
-  const launchEpisodeBuilderWithCustomClips = (
-    footageIds: string[],
-    tagId = 'TAG-0001',
-    customEpisodeTitle?: string
-  ) => {
-    setBuilderPreselectRequest({
-      tagId,
-      recipeId: 'FORMULA_2_NEW_3_FRESH',
-      customFootageIds: footageIds.slice(0, 5),
-      customEpisodeTitle,
-      timestamp: Date.now(),
-    });
-    setActiveTab('EPISODE_BUILDER');
-  };
+    if (route.sourceId) {
+      setIsSourceSplitterModalOpenRaw(true);
+      setActiveSourceIdForSplitting(
+        route.sourceId === 'new' ? null : route.sourceId
+      );
+      if (route.sourceId === 'new') {
+        setActiveSourceForSplitting(null);
+      }
+    } else {
+      setIsSourceSplitterModalOpenRaw(false);
+      setActiveSourceForSplitting(null);
+      setActiveSourceIdForSplitting(null);
+    }
 
-  const clearBuilderPreselectRequest = () => {
+    const slug = route.modalSlug;
+    setIsDirectFootageModalOpen(slug === 'add-footage');
+    setIsThreeTierManagerOpen(slug === 'tags' || slug === 'cooldown');
+    if (slug === 'cooldown') {
+      setThreeTierStudioTab('COOLDOWN_RULES');
+    } else if (slug === 'tags') {
+      setThreeTierStudioTab('STUDIO_3TIER');
+    }
+    setIsSyncCenterModalOpen(slug === 'sync');
+    setIsClearClipsModalOpen(slug === 'clear-clips');
+    setIsGoogleDriveBatchModalOpen(slug === 'drive-import');
+    setIsSheetTagImportModalOpen(slug === 'sheet-import');
+    setIsYouTubeDateSyncModalOpen(slug === 'youtube-sync');
+    setIsSupabaseSyncModalOpen(slug === 'supabase-sync');
+    setIsSupabaseConfigModalOpen(slug === 'supabase-config');
+    setIsBatchAssignCategoryModalOpen(slug === 'batch-assign');
+    setActiveViewModal(getViewModalSlugIfActive(slug));
+  }, []);
+
+  const launchEpisodeBuilderForCategory = useCallback(
+    (
+      tagId: string,
+      recipeId: MixRecipeId = 'FORMULA_2_NEW_3_FRESH',
+      productionTarget?: EpisodeProductionTarget,
+      targetSubcategoryId?: string | null,
+      seriesOptions?: BuilderSeriesLaunchOptions
+    ) => {
+      setBuilderPreselectRequest({
+        tagId,
+        recipeId,
+        productionTarget,
+        targetSubcategoryId,
+        seriesKey: seriesOptions?.seriesKey,
+        seriesName: seriesOptions?.seriesName,
+        matchedTagIds: seriesOptions?.matchedTagIds,
+        targetEpisodeNo: seriesOptions?.targetEpisodeNo,
+        timestamp: Date.now(),
+      });
+      setActiveTab('EPISODE_BUILDER');
+    },
+    [setActiveTab]
+  );
+
+  const launchEpisodeBuilderWithCustomClips = useCallback(
+    (
+      footageIds: string[],
+      tagId = 'TAG-0001',
+      customEpisodeTitle?: string
+    ) => {
+      setBuilderPreselectRequest({
+        tagId,
+        recipeId: 'FORMULA_2_NEW_3_FRESH',
+        customFootageIds: footageIds.slice(0, 5),
+        customEpisodeTitle,
+        timestamp: Date.now(),
+      });
+      setActiveTab('EPISODE_BUILDER');
+    },
+    [setActiveTab]
+  );
+
+  const clearBuilderPreselectRequest = useCallback(() => {
     setBuilderPreselectRequest(null);
-  };
+  }, []);
 
-  const openFootageVaultMissingDrive = () => {
+  const openFootageVaultMissingDrive = useCallback(() => {
     setFootageVaultFilterRequest({
       actionFilter: 'MISSING_DRIVE_ONLY',
       timestamp: Date.now(),
     });
     setActiveTab('FOOTAGE_LIBRARY');
-  };
+  }, [setActiveTab]);
 
-  const clearFootageVaultFilterRequest = () => {
+  const clearFootageVaultFilterRequest = useCallback(() => {
     setFootageVaultFilterRequest(null);
-  };
+  }, []);
 
-  const clearSupabaseSyncPresetFilter = () => {
+  const clearSupabaseSyncPresetFilter = useCallback(() => {
     setSupabaseSyncPresetFilter(null);
-  };
+  }, []);
 
-  const openSupabaseSyncWithFilter = (preset?: SupabaseSyncFilterPreset | null) => {
-    setSupabaseSyncPresetFilter(preset || null);
-    setIsSupabaseSyncModalOpen(true);
-  };
+  const openSupabaseSyncWithFilter = useCallback(
+    (preset?: SupabaseSyncFilterPreset | null) => {
+      setSupabaseSyncPresetFilter(preset || null);
+      setIsSupabaseSyncModalOpen(true);
+    },
+    []
+  );
 
   return {
     activeTab,
@@ -172,6 +305,7 @@ export function useCMSNavigationState() {
     isSourceSplitterModalOpen,
     setIsSourceSplitterModalOpen,
     activeSourceForSplitting,
+    activeSourceIdForSplitting,
     openSourceSplitterFor,
     traceabilityFootageId,
     setTraceabilityFootageId,
@@ -179,6 +313,9 @@ export function useCMSNavigationState() {
     setPreviewFootageId,
     selectedEpisodeDetailId,
     setSelectedEpisodeDetailId,
+    activeViewModal,
+    setActiveViewModal,
+    applyAppRoute,
     builderPreselectRequest,
     clearBuilderPreselectRequest,
     launchEpisodeBuilderForCategory,

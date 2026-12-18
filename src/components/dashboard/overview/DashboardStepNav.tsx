@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { CountUpNumber } from '../../ui/CountUpNumber';
 import {
   DashboardMetrics,
   DashboardProductionRadarData,
@@ -113,12 +114,17 @@ export const DashboardStepNav: React.FC<DashboardStepNavProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums">
-              {metrics.total} คลิป
+              <CountUpNumber value={metrics.total} suffix=" คลิป" />
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 relative z-10">
-            <span>1:1 ({metrics.directCount}) · 1:N ({metrics.splitCount})</span>
-            <span className="text-slate-600 font-semibold">{sourcesCount} ต้นฉบับ</span>
+            <span>
+              1:1 (<CountUpNumber value={metrics.directCount} />) · 1:N (
+              <CountUpNumber value={metrics.splitCount} />)
+            </span>
+            <span className="text-slate-600 font-semibold">
+              <CountUpNumber value={sourcesCount} suffix=" ต้นฉบับ" />
+            </span>
           </div>
         </motion.button>
 
@@ -159,25 +165,25 @@ export const DashboardStepNav: React.FC<DashboardStepNavProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap tabular-nums">
-              พร้อมใช้ + ใหม่ {metrics.usableTotal}
+              <CountUpNumber value={metrics.usableTotal} prefix="พร้อมใช้ + ใหม่ " />
             </span>
           </div>
           <div className="flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-slate-600 relative z-10">
             <span className="inline-flex items-center gap-1" title="คลิปใหม่">
               <span className="w-2 h-2 rounded-full bg-sky-500" />
-              {metrics.newCount}
+              <CountUpNumber value={metrics.newCount} />
             </span>
             <span className="inline-flex items-center gap-1" title="พร้อมใช้">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {metrics.readyCount}
+              <CountUpNumber value={metrics.readyCount} />
             </span>
             <span className="inline-flex items-center gap-1" title="ใช้ถี่">
               <span className="w-2 h-2 rounded-full bg-amber-500" />
-              {metrics.warningCount}
+              <CountUpNumber value={metrics.warningCount} />
             </span>
             <span className="inline-flex items-center gap-1" title="ติดคูลดาวน์">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
-              {metrics.cooldownCount}
+              <CountUpNumber value={metrics.cooldownCount} />
             </span>
           </div>
         </motion.button>
@@ -219,14 +225,23 @@ export const DashboardStepNav: React.FC<DashboardStepNavProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums">
-              {metrics.totalProducibleEps} EP
+              <CountUpNumber value={metrics.totalProducibleEps} suffix=" EP" />
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 relative z-10">
             <span className="text-emerald-700 font-semibold">
-              พร้อมทำ {productionRadar.readyCategories.length} หมวด
+              <CountUpNumber
+                value={productionRadar.readyCategories.length}
+                prefix="พร้อมทำ "
+                suffix=" หมวด"
+              />
             </span>
-            <span>ใกล้ครบ {productionRadar.almostReadyCategories.length}</span>
+            <span>
+              <CountUpNumber
+                value={productionRadar.almostReadyCategories.length}
+                prefix="ใกล้ครบ "
+              />
+            </span>
           </div>
         </motion.button>
 
@@ -267,12 +282,21 @@ export const DashboardStepNav: React.FC<DashboardStepNavProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold text-purple-700 bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums">
-              {episodesCount} EP
+              <CountUpNumber value={episodesCount} suffix=" EP" />
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 relative z-10">
-            <span>ใช้ซ้ำ {metrics.utilizationRate}%</span>
-            <span>เฉลี่ย {metrics.avgUsagePerClip}x</span>
+            <span>
+              <CountUpNumber value={metrics.utilizationRate} prefix="ใช้ซ้ำ " suffix="%" />
+            </span>
+            <span>
+              <CountUpNumber
+                value={Number(metrics.avgUsagePerClip) || 0}
+                decimals={1}
+                prefix="เฉลี่ย "
+                suffix="x"
+              />
+            </span>
           </div>
         </motion.button>
       </div>
