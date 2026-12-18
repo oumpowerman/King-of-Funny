@@ -258,6 +258,27 @@ export const AuthModal: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Legal Policy Links for Google OAuth Transparency */}
+        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-indigo-700 hover:underline font-medium"
+          >
+            นโยบายความเป็นส่วนตัว (/privacy)
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-indigo-700 hover:underline font-medium"
+          >
+            ข้อกำหนดการใช้งาน (/terms)
+          </a>
+        </div>
       </div>
     </Modal>
   );

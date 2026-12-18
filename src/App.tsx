@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { EpisodeBuilderView } from './components/episodes/EpisodeBuilderView';
@@ -35,7 +35,10 @@ import { SupabaseConfigModal } from './components/supabase/SupabaseConfigModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { PWAUpdateBanner } from './components/pwa/PWAUpdateBanner';
 import { clearPendingShareTarget } from './utils/platformDetector';
+import { getPublicLegalRouteFromLocation } from './utils/appRouteUrl';
 import { useAppUrlRouting } from './hooks/useAppUrlRouting';
+import { PublicLegalPage } from './components/legal/PublicLegalPage';
+import { LegalRouteKind } from './constants/legalDocuments';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider } from './context/AuthContext';
 import { EpisodeZipExportProvider } from './context/EpisodeZipExportContext';
@@ -140,16 +143,58 @@ const MainWorkspace: React.FC = () => {
   );
 };
 
+const DEFAULT_APP_TITLE = 'เรียงเรื่องลั่น - ระบบคลังและจัดคลิป 5 อันดับ';
+
 export default function App() {
+  const [legalRoute, setLegalRoute] = useState<LegalRouteKind | null>(() =>
+    getPublicLegalRouteFromLocation()
+  );
+
+  useEffect(() => {
+    const syncLegalRoute = () => {
+      const next = getPublicLegalRouteFromLocation();
+      setLegalRoute(next);
+      if (!next) {
+        document.title = DEFAULT_APP_TITLE;
+      }
+    };
+    window.addEventListener('popstate', syncLegalRoute);
+    return () => {
+      window.removeEventListener('popstate', syncLegalRoute);
+    };
+  }, []);
+
+  const handleNavigateLegal = useCallback((nextKind: LegalRouteKind) => {
+    const targetPath = nextKind === 'terms' ? '/terms' : '/privacy';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, document.title, targetPath);
+    }
+    setLegalRoute(nextKind);
+  }, []);
+
+  const handleEnterApp = useCallback(() => {
+    window.history.pushState({}, DEFAULT_APP_TITLE, '/dashboard');
+    document.title = DEFAULT_APP_TITLE;
+    setLegalRoute(null);
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <CMSProvider>
-          <EpisodeZipExportProvider>
-            <MainWorkspace />
-          </EpisodeZipExportProvider>
-        </CMSProvider>
-      </AuthProvider>
+      {legalRoute ? (
+        <PublicLegalPage
+          kind={legalRoute}
+          onNavigateLegal={handleNavigateLegal}
+          onEnterApp={handleEnterApp}
+        />
+      ) : (
+        <AuthProvider>
+          <CMSProvider>
+            <EpisodeZipExportProvider>
+              <MainWorkspace />
+            </EpisodeZipExportProvider>
+          </CMSProvider>
+        </AuthProvider>
+      )}
     </MotionConfig>
   );
 }

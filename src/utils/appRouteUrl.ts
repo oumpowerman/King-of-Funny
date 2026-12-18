@@ -1,4 +1,5 @@
 import type { ActiveNavTab } from '../context/cms/cms.types';
+import type { LegalRouteKind } from '../constants/legalDocuments';
 import { isShareTargetSearch } from './episodeShareUrl';
 
 export type AppGlobalModalSlug =
@@ -131,6 +132,25 @@ function normalizePathname(rawPathname: string): string {
   if (!trimmed || trimmed === '/') return '/';
   const collapsed = trimmed.replace(/\/+$/, '');
   return collapsed || '/';
+}
+
+export function getPublicLegalRouteFromLocation(
+  pathname?: string
+): LegalRouteKind | null {
+  const rawPathname =
+    typeof pathname === 'string'
+      ? pathname
+      : typeof window !== 'undefined'
+      ? window.location.pathname
+      : '/';
+  const normalized = normalizePathname(rawPathname);
+  if (normalized === '/privacy' || normalized === '/privacy-policy') {
+    return 'privacy';
+  }
+  if (normalized === '/terms' || normalized === '/terms-of-service') {
+    return 'terms';
+  }
+  return null;
 }
 
 export function parseAppRouteFromLocation(
