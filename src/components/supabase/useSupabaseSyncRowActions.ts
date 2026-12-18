@@ -44,53 +44,73 @@ export function useSupabaseSyncRowActions({
 
   const handleSelectOnlyFiltered = useCallback(() => {
     const filteredIds = new Set(filteredRows.map((fr) => fr.episode.id));
-    applyRowsUpdate((prev) =>
+    setRows((prev) =>
       prev.map((r) => ({ ...r, isSelected: filteredIds.has(r.episode.id) }))
     );
-  }, [filteredRows, applyRowsUpdate]);
+  }, [filteredRows, setRows]);
 
   const handleSelectAllFiltered = useCallback(() => {
     const filteredIds = new Set(filteredRows.map((fr) => fr.episode.id));
-    applyRowsUpdate((prev) =>
+    setRows((prev) =>
       prev.map((r) =>
         filteredIds.has(r.episode.id) ? { ...r, isSelected: true } : r
       )
     );
-  }, [filteredRows, applyRowsUpdate]);
+  }, [filteredRows, setRows]);
 
   const handleDeselectFiltered = useCallback(() => {
     const filteredIds = new Set(filteredRows.map((fr) => fr.episode.id));
-    applyRowsUpdate((prev) =>
+    setRows((prev) =>
       prev.map((r) =>
         filteredIds.has(r.episode.id) ? { ...r, isSelected: false } : r
       )
     );
-  }, [filteredRows, applyRowsUpdate]);
+  }, [filteredRows, setRows]);
 
   const handleClearSelectionsOutsideFilter = useCallback(() => {
     const filteredIds = new Set(filteredRows.map((fr) => fr.episode.id));
-    applyRowsUpdate((prev) =>
+    setRows((prev) =>
       prev.map((r) =>
         !filteredIds.has(r.episode.id) && r.isSelected
           ? { ...r, isSelected: false }
           : r
       )
     );
-  }, [filteredRows, applyRowsUpdate]);
+  }, [filteredRows, setRows]);
 
-  const handleSelectAllNew = useCallback(() => {
+  const handleDeselectSkippedDuplicates = useCallback(() => {
+    setRows((prev) =>
+      prev.map((r) =>
+        r.isSelected && r.matchStatus !== 'NEW' && r.upsertMode === 'SKIP'
+          ? { ...r, isSelected: false }
+          : r
+      )
+    );
+  }, [setRows]);
+
+  const handleSetSelectedDuplicatesToUpdate = useCallback(() => {
     applyRowsUpdate((prev) =>
-      prev.map((r) => ({ ...r, isSelected: r.matchStatus === 'NEW' }))
+      prev.map((r) =>
+        r.isSelected && r.matchStatus !== 'NEW' && r.upsertMode === 'SKIP'
+          ? { ...r, upsertMode: 'UPDATE' }
+          : r
+      )
     );
   }, [applyRowsUpdate]);
 
+  const handleSelectAllNew = useCallback(() => {
+    setRows((prev) =>
+      prev.map((r) => ({ ...r, isSelected: r.matchStatus === 'NEW' }))
+    );
+  }, [setRows]);
+
   const handleSelectAll = useCallback(() => {
-    applyRowsUpdate((prev) => prev.map((r) => ({ ...r, isSelected: true })));
-  }, [applyRowsUpdate]);
+    setRows((prev) => prev.map((r) => ({ ...r, isSelected: true })));
+  }, [setRows]);
 
   const handleDeselectAll = useCallback(() => {
-    applyRowsUpdate((prev) => prev.map((r) => ({ ...r, isSelected: false })));
-  }, [applyRowsUpdate]);
+    setRows((prev) => prev.map((r) => ({ ...r, isSelected: false })));
+  }, [setRows]);
 
   const handleResetRowsToDefaults = useCallback(() => {
     handleResetAllRowDrafts();
@@ -127,13 +147,13 @@ export function useSupabaseSyncRowActions({
 
   const handleToggleSelectRow = useCallback(
     (episodeId: string) => {
-      applyRowsUpdate((prev) =>
+      setRows((prev) =>
         prev.map((r) =>
           r.episode.id === episodeId ? { ...r, isSelected: !r.isSelected } : r
         )
       );
     },
-    [applyRowsUpdate]
+    [setRows]
   );
 
   const handleBatchSetStatus = useCallback(
@@ -316,10 +336,13 @@ export function useSupabaseSyncRowActions({
 
   return {
     applyRowsUpdate,
+    setRowsSelection: setRows,
     handleSelectOnlyFiltered,
     handleSelectAllFiltered,
     handleDeselectFiltered,
     handleClearSelectionsOutsideFilter,
+    handleDeselectSkippedDuplicates,
+    handleSetSelectedDuplicatesToUpdate,
     handleSelectAllNew,
     handleSelectAll,
     handleDeselectAll,

@@ -228,7 +228,6 @@ export function extractRowDraftOverride(
   row: SupabaseSyncRowState,
   config: SupabaseConnectionConfig
 ): SupabaseRowDraftOverride | null {
-  const defaultIsSelected = row.matchStatus === 'NEW';
   const defaultChannelId = config.targetChannelId || '';
   const defaultStatus = config.defaultStatus || '01_IDEA/DRAFT_💡';
   const defaultPlatforms =
@@ -246,10 +245,6 @@ export function extractRowDraftOverride(
   const override: SupabaseRowDraftOverride = {};
   let hasDiff = false;
 
-  if (row.isSelected !== defaultIsSelected) {
-    override.isSelected = row.isSelected;
-    hasDiff = true;
-  }
   if (row.channelId !== defaultChannelId) {
     override.channelId = row.channelId;
     hasDiff = true;

@@ -44,6 +44,8 @@ interface SupabaseSyncToolbarProps {
   isLoadingExisting: boolean;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onlySelectedFilter: boolean;
+  onToggleOnlySelectedFilter: () => void;
   stats: {
     total: number;
     filteredCount: number;
@@ -54,6 +56,8 @@ interface SupabaseSyncToolbarProps {
     selectedCount: number;
     selectedNewCount: number;
     selectedDupUpdateCount: number;
+    selectedSendableCount: number;
+    selectedSkippedCount: number;
     selectedInFilteredCount: number;
     selectedOutsideFilterCount: number;
   };
@@ -93,6 +97,8 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
   isLoadingExisting,
   searchQuery,
   onSearchChange,
+  onlySelectedFilter,
+  onToggleOnlySelectedFilter,
   stats,
   config,
   savedDraftOverridesCount,
@@ -581,15 +587,29 @@ export const SupabaseSyncToolbar: React.FC<SupabaseSyncToolbarProps> = ({
       >
         <div className="flex flex-wrap items-center gap-1.5">
           {stats.selectedCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[11px]">
-              <CheckSquare className="w-3.5 h-3.5" />
+            <button
+              type="button"
+              onClick={onToggleOnlySelectedFilter}
+              aria-pressed={onlySelectedFilter}
+              title={
+                onlySelectedFilter
+                  ? 'กำลังกรองเฉพาะรายการที่ติ๊กไว้ · คลิกเพื่อกลับไปดูทั้งหมด'
+                  : 'คลิกเพื่อดูเฉพาะรายการที่ติ๊กเลือกอยู่ทั้งหมดทุกหน้า'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                onlySelectedFilter
+                  ? 'bg-indigo-700 text-white ring-2 ring-indigo-300'
+                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+              }`}
+            >
+              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
               <span>
-                เลือกแล้ว{' '}
+                {onlySelectedFilter ? 'ดูเฉพาะที่ติ๊ก' : 'เลือกแล้ว'}{' '}
                 <span className="font-mono tabular-nums">
                   {stats.selectedCount.toLocaleString()}
                 </span>
               </span>
-            </span>
+            </button>
           ) : (
             <span className="text-[11px] font-medium text-slate-500 mr-1">
               เลือกด่วน:

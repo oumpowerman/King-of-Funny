@@ -93,6 +93,7 @@ export function useSupabaseSyncRows({
   const [readinessFilter, setReadinessFilter] =
     useState<SupabaseReadinessFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [onlySelectedFilter, setOnlySelectedFilter] = useState(false);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -121,6 +122,7 @@ export function useSupabaseSyncRows({
     archiveCategoryFilter,
     readinessFilter,
     searchQuery,
+    onlySelectedFilter,
     pageSize,
   ]);
 
@@ -130,6 +132,7 @@ export function useSupabaseSyncRows({
       autoCheckRanForOpenRef.current = false;
       setHasCheckedThisSession(false);
       setLastCheckSummary(null);
+      setOnlySelectedFilter(false);
       return;
     }
     if (presetFilter) {
@@ -138,6 +141,7 @@ export function useSupabaseSyncRows({
       setReadinessFilter(presetFilter.readiness || 'ALL');
       setSearchQuery(presetFilter.searchQuery || '');
       setActiveTab('ALL');
+      setOnlySelectedFilter(false);
       onConsumePresetFilter?.();
     }
   }, [isOpen, presetFilter, onConsumePresetFilter]);
@@ -345,6 +349,9 @@ export function useSupabaseSyncRows({
     }
   }, [onPersistEpisodeSyncUpdates, onUpdateConfig]);
 
+  const runSmartDeltaCheckRef = useRef(runSmartDeltaCheck);
+  runSmartDeltaCheckRef.current = runSmartDeltaCheck;
+
   // Instant 0ms local hydration on modal open + conditional auto-check
   useEffect(() => {
     if (!isOpen) return;
@@ -372,14 +379,14 @@ export function useSupabaseSyncRows({
         !autoCheckRanForOpenRef.current
       ) {
         autoCheckRanForOpenRef.current = true;
-        void runSmartDeltaCheck();
+        void runSmartDeltaCheckRef.current();
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [isOpen, config.url, config.anonKey, runSmartDeltaCheck]);
+  }, [isOpen, config.url, config.anonKey]);
 
   // Reconcile background `episodes` mutations (including newly stamped receipts) smoothly
   useEffect(() => {
@@ -414,11 +421,8 @@ export function useSupabaseSyncRows({
             existingRecordId: latestEp.supabaseSyncInfo.recordId,
             existingCreatedAt: latestEp.supabaseSyncInfo.syncedAt,
             existingStatus: latestEp.supabaseSyncInfo.status,
-            isSelected:
-              typeof latestRowDraftsRef.current[latestEp.id]?.isSelected ===
-              'boolean'
-                ? r.isSelected
-                : false,
+            isSelected: false,
+            upsertMode: 'SKIP',
           });
         } else {
           nextRows.push({ ...r, episode: latestEp });
@@ -461,10 +465,6 @@ export function useSupabaseSyncRows({
 
         return {
           ...row,
-          isSelected:
-            typeof draft.isSelected === 'boolean'
-              ? draft.isSelected
-              : row.isSelected,
           channelId:
             typeof draft.channelId === 'string'
               ? draft.channelId
@@ -518,6 +518,7 @@ export function useSupabaseSyncRows({
     const hasQuery = queryTokens.length > 0;
 
     return rows.filter((r) => {
+      if (onlySelectedFilter && !r.isSelected) return false;
       if (activeTab === 'NEW' && r.matchStatus !== 'NEW') return false;
       if (activeTab === 'SENT' && r.matchStatus !== 'SENT') return false;
       if (activeTab === 'DUPLICATE' && r.matchStatus !== 'DUPLICATE')
@@ -559,6 +560,7 @@ export function useSupabaseSyncRows({
     });
   }, [
     rows,
+    onlySelectedFilter,
     activeTab,
     seriesFilter,
     archiveCategoryFilter,
@@ -568,6 +570,7 @@ export function useSupabaseSyncRows({
   ]);
 
   const hasActiveFilters =
+    onlySelectedFilter ||
     activeTab !== 'ALL' ||
     seriesFilter !== 'ALL' ||
     archiveCategoryFilter !== 'ALL' ||
@@ -575,6 +578,7 @@ export function useSupabaseSyncRows({
     searchQuery.trim().length > 0;
 
   const resetAllFilters = useCallback(() => {
+    setOnlySelectedFilter(false);
     setActiveTab('ALL');
     setSeriesFilter('ALL');
     setArchiveCategoryFilter('ALL');
@@ -596,6 +600,13 @@ export function useSupabaseSyncRows({
     () => computeSupabaseSyncRowStats(rows, filteredRows),
     [rows, filteredRows]
   );
+
+  // Automatically exit "only selected" view when the user clears all selections
+  useEffect(() => {
+    if (onlySelectedFilter && stats.selectedCount === 0) {
+      setOnlySelectedFilter(false);
+    }
+  }, [onlySelectedFilter, stats.selectedCount]);
 
   const rowActions = useSupabaseSyncRowActions({
     config,
@@ -628,6 +639,8 @@ export function useSupabaseSyncRows({
     setReadinessFilter,
     searchQuery,
     setSearchQuery,
+    onlySelectedFilter,
+    setOnlySelectedFilter,
     seriesFilterOptions,
     archiveCategoryOptions,
     readinessCounts,

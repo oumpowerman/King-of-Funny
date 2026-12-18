@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Info,
   Plus,
   Search,
   Tag,
@@ -28,6 +29,7 @@ import type { ArchiveSeriesCategory } from '../../../../types/tag.types';
 import type { BuilderSeriesLaunchOptions } from '../../../../context/cms/cms.types';
 import type { CategoryRankingItem } from '../hooks/useMasterArchiveMetrics';
 import type { ShelfSequenceFilter } from '../hooks/useMasterArchiveFilter';
+import { SeriesStockBreakdownTooltip } from './SeriesStockBreakdownTooltip';
 
 interface ShelfSequenceCounts {
   all: number;
@@ -365,59 +367,87 @@ export const SeriesShelfView: React.FC<SeriesShelfViewProps> = ({
                       </button>
                     )}
 
-                    {/* Airy Flattened Stats & Pastel Gradient Utilization Strip */}
-                    <div className="pt-2.5 border-t border-indigo-100/70 space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
-                        <span className="text-slate-500">
-                          สัดส่วนคลัง{' '}
-                          <strong className="text-indigo-700 font-bold">
-                            {item.episodeSharePercent}%
-                          </strong>
-                        </span>
-                        <span
-                          className={`font-bold ${
-                            item.usableFootageInCat > 0
-                              ? 'text-emerald-700'
-                              : 'text-slate-400'
-                          }`}
-                        >
-                          ว่าง {item.usableFootageInCat} ฟุต (~{estProducible} EP)
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="h-2 w-full bg-slate-200/65 rounded-full overflow-hidden">
-                          <motion.div
-                            initial={
-                              prefersReducedMotion ? false : { scaleX: 0 }
-                            }
-                            whileInView={{ scaleX: clampedUtilization / 100 }}
-                            viewport={{ once: true, amount: 0.2 }}
-                            transition={
-                              prefersReducedMotion
-                                ? { duration: 0 }
-                                : { duration: 0.55, ease: [0.16, 1, 0.3, 1] }
-                            }
-                            style={{ originX: 0 }}
-                            className="h-full w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 rounded-full"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-slate-500">
-                          <span className="truncate">
-                            ใช้ฟุตแล้ว {item.utilizationPercent}% (
-                            {item.usedFootageInCat}/{item.totalFootageInCat})
-                          </span>
-                          {latestEp && (
-                            <span className="shrink-0 text-slate-400">
-                              ล่าสุด EP.
-                              {latestParsedEpNo ||
-                                latestEp.categoryEpisodeNo ||
-                                item.episodeCount}{' '}
-                              · {formatThaiDate(latestEp.publishDate)}
+                    {/* Airy Flattened Stats & Pastel Gradient Utilization Strip with Breakdown Tooltip */}
+                    <div className="pt-2.5 border-t border-indigo-100/70 text-xs">
+                      <SeriesStockBreakdownTooltip
+                        totalFootageInCat={item.totalFootageInCat}
+                        usedFootageInCat={item.usedFootageInCat}
+                        untouchedFootageInCat={item.untouchedFootageInCat}
+                        readyFreshFootageInCat={item.readyFreshFootageInCat}
+                        cooldownBlockedFootageInCat={
+                          item.cooldownBlockedFootageInCat
+                        }
+                        usableFootageInCat={item.usableFootageInCat}
+                        estProducibleEps={estProducible}
+                        hasMatchedTags={item.matchedTagNames.length > 0}
+                        episodeCount={item.episodeCount}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
+                            <span className="text-slate-500">
+                              สัดส่วนคลัง{' '}
+                              <strong className="text-indigo-700 font-bold">
+                                {item.episodeSharePercent}%
+                              </strong>
                             </span>
-                          )}
+                            <span
+                              className={`inline-flex items-center gap-1 font-bold ${
+                                item.usableFootageInCat > 0
+                                  ? 'text-emerald-700'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              <span>
+                                พร้อมใช้ {item.usableFootageInCat} ฟุต (~
+                                {estProducible} EP)
+                              </span>
+                              <Info className="w-3 h-3 opacity-65 shrink-0" />
+                            </span>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="h-2 w-full bg-slate-200/65 rounded-full overflow-hidden">
+                              <motion.div
+                                initial={
+                                  prefersReducedMotion
+                                    ? false
+                                    : { scaleX: 0 }
+                                }
+                                whileInView={{
+                                  scaleX: clampedUtilization / 100,
+                                }}
+                                viewport={{ once: true, amount: 0.2 }}
+                                transition={
+                                  prefersReducedMotion
+                                    ? { duration: 0 }
+                                    : {
+                                        duration: 0.55,
+                                        ease: [0.16, 1, 0.3, 1],
+                                      }
+                                }
+                                style={{ originX: 0 }}
+                                className="h-full w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 rounded-full"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-slate-500">
+                              <span className="truncate">
+                                เคยลงแล้ว {item.utilizationPercent}% (
+                                {item.usedFootageInCat}/
+                                {item.totalFootageInCat})
+                              </span>
+                              {latestEp && (
+                                <span className="shrink-0 text-slate-400">
+                                  ล่าสุด EP.
+                                  {latestParsedEpNo ||
+                                    latestEp.categoryEpisodeNo ||
+                                    item.episodeCount}{' '}
+                                  · {formatThaiDate(latestEp.publishDate)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      </SeriesStockBreakdownTooltip>
                     </div>
                   </div>
 

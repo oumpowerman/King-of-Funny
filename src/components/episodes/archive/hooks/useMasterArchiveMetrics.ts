@@ -38,6 +38,8 @@ export interface CategoryRankingItem {
   totalFootageInCat: number;
   usedFootageInCat: number;
   untouchedFootageInCat: number;
+  readyFreshFootageInCat: number;
+  cooldownBlockedFootageInCat: number;
   usableFootageInCat: number;
   utilizationPercent: number;
   sequenceAudit: SeriesSequenceAudit;
@@ -346,11 +348,14 @@ export function useMasterArchiveMetrics() {
       const untouchedFootageInCat = poolFootages.filter(
         (ft) => ft.cooldownStatus === 'NEW_UNTOUCHED'
       ).length;
-      const usableFootageInCat = poolFootages.filter(
-        (ft) =>
-          ft.cooldownStatus === 'NEW_UNTOUCHED' ||
-          ft.cooldownStatus === 'READY_FRESH'
+      const readyFreshFootageInCat = poolFootages.filter(
+        (ft) => ft.cooldownStatus === 'READY_FRESH'
       ).length;
+      const usableFootageInCat = untouchedFootageInCat + readyFreshFootageInCat;
+      const cooldownBlockedFootageInCat = Math.max(
+        0,
+        totalFootageInCat - usableFootageInCat
+      );
 
       const utilizationPercent =
         totalFootageInCat > 0
@@ -387,6 +392,8 @@ export function useMasterArchiveMetrics() {
         totalFootageInCat,
         usedFootageInCat,
         untouchedFootageInCat,
+        readyFreshFootageInCat,
+        cooldownBlockedFootageInCat,
         usableFootageInCat,
         utilizationPercent,
         sequenceAudit,
@@ -436,7 +443,7 @@ export function useMasterArchiveMetrics() {
           archiveCategories
         );
         const ftInTag = footagesByTagId.get(t.id) || [];
-        let usableCount = 0;
+        let readyFreshCount = 0;
         let newCount = 0;
         let usedCount = 0;
         for (let i = 0; i < ftInTag.length; i++) {
@@ -444,11 +451,12 @@ export function useMasterArchiveMetrics() {
           if (ft.totalUsageCount > 0) usedCount++;
           if (ft.cooldownStatus === 'NEW_UNTOUCHED') {
             newCount++;
-            usableCount++;
           } else if (ft.cooldownStatus === 'READY_FRESH') {
-            usableCount++;
+            readyFreshCount++;
           }
         }
+        const usableCount = newCount + readyFreshCount;
+        const cooldownBlockedCount = Math.max(0, ftInTag.length - usableCount);
         return {
           seriesKey: sKey,
           seriesName: t.name,
@@ -470,8 +478,13 @@ export function useMasterArchiveMetrics() {
           totalFootageInCat: ftInTag.length,
           usedFootageInCat: usedCount,
           untouchedFootageInCat: newCount,
+          readyFreshFootageInCat: readyFreshCount,
+          cooldownBlockedFootageInCat: cooldownBlockedCount,
           usableFootageInCat: usableCount,
-          utilizationPercent: 0,
+          utilizationPercent:
+            ftInTag.length > 0
+              ? Math.round((usedCount / ftInTag.length) * 100)
+              : 0,
           sequenceAudit: EMPTY_SERIES_SEQUENCE_AUDIT,
         };
       })

@@ -234,10 +234,18 @@ const SupabaseSyncRowViewComponent: React.FC<SupabaseSyncRowViewProps> = ({
         {/* 3. Unboxed Dot-Separated Export Summary (Click Row to Expand) */}
         <td className="px-3 py-2.5 align-middle text-right">
           <div className="inline-flex items-center justify-end gap-2 max-w-full">
-            {/* Highlight ONLY non-default overrides */}
+            {/* Highlight ONLY non-default overrides or selected-but-skipped rows */}
             {canUpsert && row.upsertMode === 'UPDATE' && (
               <span className="px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/90 text-amber-700 text-[10.5px] font-semibold whitespace-nowrap shrink-0">
                 อัปเดตทับ
+              </span>
+            )}
+            {canUpsert && row.isSelected && row.upsertMode === 'SKIP' && (
+              <span
+                title="คลิปนี้มีในระบบแล้วและตั้งเป็นข้าม · คลิกแถวเพื่อเปลี่ยนเป็นอัปเดตทับ"
+                className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[10.5px] font-semibold whitespace-nowrap shrink-0"
+              >
+                จะถูกข้าม
               </span>
             )}
 

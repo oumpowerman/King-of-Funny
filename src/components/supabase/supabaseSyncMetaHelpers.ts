@@ -218,6 +218,9 @@ export function computeSupabaseSyncRowStats(
     }
   }
 
+  const selectedSendableCount = selectedNewCount + selectedDupUpdateCount;
+  const selectedSkippedCount = Math.max(0, selectedCount - selectedSendableCount);
+
   return {
     total: rows.length,
     filteredCount: filteredRows.length,
@@ -228,6 +231,8 @@ export function computeSupabaseSyncRowStats(
     selectedCount,
     selectedNewCount,
     selectedDupUpdateCount,
+    selectedSendableCount,
+    selectedSkippedCount,
     selectedInFilteredCount,
     selectedOutsideFilterCount,
   };

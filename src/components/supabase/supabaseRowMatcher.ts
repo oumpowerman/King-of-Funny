@@ -141,10 +141,7 @@ export function buildRowFromEpisode(
 
   return {
     episode: ep,
-    isSelected:
-      typeof draft?.isSelected === 'boolean'
-        ? draft.isSelected
-        : matchStatus === 'NEW',
+    isSelected: matchStatus === 'NEW',
     matchStatus,
     existingRecordId,
     existingCreatedAt,

@@ -81,6 +81,8 @@ export const SupabaseContentSyncModal: React.FC<
     setReadinessFilter,
     searchQuery,
     setSearchQuery,
+    onlySelectedFilter,
+    setOnlySelectedFilter,
     seriesFilterOptions,
     archiveCategoryOptions,
     readinessCounts,
@@ -93,9 +95,12 @@ export const SupabaseContentSyncModal: React.FC<
     setPageSize,
     stats,
     applyRowsUpdate,
+    setRowsSelection,
     handleSelectOnlyFiltered,
     handleSelectAllFiltered,
     handleClearSelectionsOutsideFilter,
+    handleDeselectSkippedDuplicates,
+    handleSetSelectedDuplicatesToUpdate,
     handleSelectAllNew,
     handleDeselectAll,
     handleResetRowsToDefaults,
@@ -169,7 +174,7 @@ export const SupabaseContentSyncModal: React.FC<
   };
 
   const handleExecuteSync = async () => {
-    if (stats.selectedCount === 0) return;
+    if (stats.selectedSendableCount === 0) return;
     setIsProcessing(true);
     setSyncErrorMessage(null);
     setReport(null);
@@ -188,6 +193,7 @@ export const SupabaseContentSyncModal: React.FC<
       episodes.forEach((ep) => episodeById.set(ep.id, ep));
 
       const stampedEpisodes: Episode[] = [];
+      const stampedByEpisodeId = new Map<string, Episode>();
       res.items.forEach((item) => {
         if (
           (item.action === 'INSERTED' || item.action === 'UPDATED') &&
@@ -196,7 +202,7 @@ export const SupabaseContentSyncModal: React.FC<
         ) {
           const targetEp = episodeById.get(item.episodeId);
           if (targetEp) {
-            stampedEpisodes.push({
+            const stamped: Episode = {
               ...targetEp,
               supabaseSyncInfo: {
                 recordId: item.id,
@@ -204,12 +210,30 @@ export const SupabaseContentSyncModal: React.FC<
                 channelId: item.channelId || '',
                 status: item.status || '',
               },
-            });
+            };
+            stampedEpisodes.push(stamped);
+            stampedByEpisodeId.set(stamped.id, stamped);
           }
         }
       });
 
       if (stampedEpisodes.length > 0) {
+        applyRowsUpdate((prev) =>
+          prev.map((r) => {
+            const stamped = stampedByEpisodeId.get(r.episode.id);
+            if (!stamped || !stamped.supabaseSyncInfo) return r;
+            return {
+              ...r,
+              episode: stamped,
+              matchStatus: 'SENT',
+              existingRecordId: stamped.supabaseSyncInfo.recordId,
+              existingCreatedAt: stamped.supabaseSyncInfo.syncedAt,
+              existingStatus: stamped.supabaseSyncInfo.status,
+              isSelected: false,
+              upsertMode: 'SKIP',
+            };
+          })
+        );
         await batchUpsertEpisodes(stampedEpisodes);
       }
 
@@ -233,10 +257,8 @@ export const SupabaseContentSyncModal: React.FC<
     'ช่องเริ่มต้น';
 
   const savedDraftOverridesCount = Object.keys(rowDrafts).length;
-  const skippedSelectedCount = Math.max(
-    0,
-    stats.selectedCount - stats.selectedNewCount - stats.selectedDupUpdateCount
-  );
+  const sendableCount = stats.selectedSendableCount;
+  const skippedSelectedCount = stats.selectedSkippedCount;
 
   return (
     <>
@@ -290,45 +312,82 @@ export const SupabaseContentSyncModal: React.FC<
               {/* Concise Summary */}
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 min-w-0">
                 {stats.selectedCount > 0 ? (
-                  <span className="truncate">
-                    พร้อมส่ง:{' '}
-                    {stats.selectedNewCount > 0 && (
-                      <strong className="text-emerald-700">
-                        คลิปใหม่{' '}
-                        <span className="font-mono tabular-nums">
-                          {stats.selectedNewCount.toLocaleString()}
-                        </span>
-                      </strong>
-                    )}
-                    {stats.selectedNewCount > 0 &&
-                      stats.selectedDupUpdateCount > 0 && (
-                        <span className="text-slate-300"> · </span>
+                  <>
+                    <span className="truncate">
+                      {sendableCount > 0 ? (
+                        <>
+                          พร้อมส่งจริง{' '}
+                          <strong className="font-mono tabular-nums text-slate-800">
+                            {sendableCount.toLocaleString()}
+                          </strong>
+                          {' ('}
+                          {stats.selectedNewCount > 0 && (
+                            <strong className="text-emerald-700">
+                              ใหม่{' '}
+                              <span className="font-mono tabular-nums">
+                                {stats.selectedNewCount.toLocaleString()}
+                              </span>
+                            </strong>
+                          )}
+                          {stats.selectedNewCount > 0 &&
+                            stats.selectedDupUpdateCount > 0 && (
+                              <span className="text-slate-300"> + </span>
+                            )}
+                          {stats.selectedDupUpdateCount > 0 && (
+                            <strong className="text-amber-700">
+                              อัปเดตทับ{' '}
+                              <span className="font-mono tabular-nums">
+                                {stats.selectedDupUpdateCount.toLocaleString()}
+                              </span>
+                            </strong>
+                          )}
+                          {')'}
+                        </>
+                      ) : (
+                        <strong className="text-amber-800">
+                          ยังไม่มีรายการที่จะส่งจริง
+                        </strong>
                       )}
-                    {stats.selectedDupUpdateCount > 0 && (
-                      <strong className="text-amber-700">
-                        อัปเดตทับ{' '}
-                        <span className="font-mono tabular-nums">
-                          {stats.selectedDupUpdateCount.toLocaleString()}
-                        </span>
-                      </strong>
-                    )}
+                      <span className="text-slate-400">
+                        {' '}
+                        · ช่อง {currentChannelName}
+                      </span>
+                    </span>
+
                     {skippedSelectedCount > 0 && (
-                      <span className="text-slate-500">
-                        {stats.selectedNewCount > 0 ||
-                        stats.selectedDupUpdateCount > 0
-                          ? ' · '
-                          : ''}
-                        ข้ามซ้ำ{' '}
-                        <span className="font-mono tabular-nums">
-                          {skippedSelectedCount.toLocaleString()}
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900">
+                        <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span>
+                          ข้ามซ้ำ{' '}
+                          <strong className="font-mono tabular-nums">
+                            {skippedSelectedCount.toLocaleString()}
+                          </strong>
                         </span>
+                        <span className="text-amber-300" aria-hidden="true">
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleDeselectSkippedDuplicates}
+                          className="underline font-bold text-amber-900 hover:text-rose-700 cursor-pointer"
+                          title="ยกเลิกติ๊กเฉพาะรายการที่ส่งแล้ว/ซ้ำซึ่งตั้งค่าเป็นข้าม"
+                        >
+                          ไม่เลือกซ้ำ
+                        </button>
+                        <span className="text-amber-300" aria-hidden="true">
+                          /
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleSetSelectedDuplicatesToUpdate}
+                          className="underline font-bold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                          title="เปลี่ยนรายการที่ติ๊กไว้ทั้งหมดเป็นโหมดอัปเดตทับใน Kontent OS"
+                        >
+                          อัปเดตทับ
+                        </button>
                       </span>
                     )}
-                    <span className="text-slate-400">
-                      {' '}
-                      · ช่อง {currentChannelName}
-                    </span>
-                  </span>
+                  </>
                 ) : (
                   <span>
                     ทั้งหมด{' '}
@@ -340,19 +399,18 @@ export const SupabaseContentSyncModal: React.FC<
                 )}
 
                 {hasActiveFilters && stats.selectedOutsideFilterCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800">
-                    <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                    <AlertCircle className="w-3 h-3 text-slate-500 shrink-0" />
                     <span>
-                      นอกตัวกรอง{' '}
+                      อยู่นอกตัวกรอง{' '}
                       <strong className="font-mono tabular-nums">
                         {stats.selectedOutsideFilterCount.toLocaleString()}
-                      </strong>{' '}
-                      เรื่อง
+                      </strong>
                     </span>
                     <button
                       type="button"
                       onClick={handleClearSelectionsOutsideFilter}
-                      className="underline font-bold text-amber-900 hover:text-rose-700 cursor-pointer"
+                      className="underline font-bold text-slate-800 hover:text-rose-700 cursor-pointer"
                     >
                       ตัดออก
                     </button>
@@ -372,20 +430,27 @@ export const SupabaseContentSyncModal: React.FC<
                 <button
                   type="button"
                   onClick={handleExecuteSync}
-                  disabled={stats.selectedCount === 0 || isLoadingExisting}
+                  disabled={sendableCount === 0 || isLoadingExisting}
+                  title={
+                    stats.selectedCount > 0 && sendableCount === 0
+                      ? 'รายการที่ติ๊กไว้ทั้งหมดส่งแล้วและตั้งเป็นข้าม กด "อัปเดตทับ" หากต้องการส่งทับ หรือเลือกคลิปใหม่'
+                      : undefined
+                  }
                   className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
-                    stats.selectedCount > 0 && !isLoadingExisting
+                    sendableCount > 0 && !isLoadingExisting
                       ? 'bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-600 hover:to-sky-600 text-white shadow-xs cursor-pointer'
                       : 'bg-slate-100 text-slate-400 border border-slate-200/80 cursor-not-allowed'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>
-                    {stats.selectedCount > 0
-                      ? `ส่งเข้า Kontent OS (${stats.selectedCount.toLocaleString()})`
+                  <span className="font-mono tabular-nums">
+                    {sendableCount > 0
+                      ? `ส่งเข้า Kontent OS (${sendableCount.toLocaleString()})`
+                      : stats.selectedCount > 0
+                      ? `ข้ามซ้ำทั้งหมด (${skippedSelectedCount.toLocaleString()})`
                       : 'เลือกคลิปที่จะส่ง'}
                   </span>
-                  {stats.selectedCount > 0 && (
+                  {sendableCount > 0 && (
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   )}
                 </button>
@@ -484,6 +549,10 @@ export const SupabaseContentSyncModal: React.FC<
               isLoadingExisting={isLoadingExisting}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
+              onlySelectedFilter={onlySelectedFilter}
+              onToggleOnlySelectedFilter={() =>
+                setOnlySelectedFilter((prev) => !prev)
+              }
               stats={stats}
               config={config}
               savedDraftOverridesCount={savedDraftOverridesCount}
@@ -545,7 +614,7 @@ export const SupabaseContentSyncModal: React.FC<
                           checked={isAllCurrentPageSelected}
                           onChange={(e) => {
                             const checked = e.target.checked;
-                            applyRowsUpdate((prev) => {
+                            setRowsSelection((prev) => {
                               const idsToToggle = new Set(
                                 paginatedRows.map((pr) => pr.episode.id)
                               );
