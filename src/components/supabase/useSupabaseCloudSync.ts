@@ -5,6 +5,7 @@ import {
   SupabaseSyncRowState,
 } from '../../types/supabaseSync.types';
 import {
+  isKontentSupabaseEnvConfigured,
   loadSupabaseConfig,
   normalizeSupabaseConfig,
   saveSupabaseConfig,
@@ -14,6 +15,7 @@ import {
   clearSupabaseRowDrafts,
   extractRowDraftOverride,
 } from '../../services/supabaseService';
+import { isCmsSupabaseConfigured } from '../../firebase/cmsSupabaseConfig';
 import { firestoreService } from '../../firebase/firestoreService';
 
 export function useSupabaseCloudSync(isOpen: boolean) {
@@ -25,14 +27,30 @@ export function useSupabaseCloudSync(isOpen: boolean) {
   const [isCloudDraftsCompacted, setIsCloudDraftsCompacted] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Subscribe to Firestore `system_settings/supabase_config` and `system_settings/supabase_row_drafts`
+  // Subscribe to Cloud `system_settings/supabase_config` and `system_settings/supabase_row_drafts`
+  // (routes to Supabase cms_system_settings when CMS Supabase is active; skips Firestore if Supabase ENV is set without CMS Supabase)
   useEffect(() => {
+    const canSyncWithCloud =
+      isCmsSupabaseConfigured() || !isKontentSupabaseEnvConfigured();
+    if (!canSyncWithCloud) {
+      return () => {
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+        }
+      };
+    }
+
     const unsubConfig = firestoreService.subscribeSupabaseConfig(
       (cloudConfig) => {
         setIsCloudSynced(true);
         const localConfig = loadSupabaseConfig();
 
-        if (cloudConfig && (cloudConfig.url || cloudConfig.anonKey)) {
+        if (
+          cloudConfig &&
+          (cloudConfig.url ||
+            cloudConfig.anonKey ||
+            isKontentSupabaseEnvConfigured())
+        ) {
           const normalized = normalizeSupabaseConfig(cloudConfig);
           saveSupabaseConfig(normalized, false);
           setConfig(normalized);

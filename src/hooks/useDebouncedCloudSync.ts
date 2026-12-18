@@ -248,6 +248,38 @@ export function useDebouncedCloudSync<T extends Record<string, any>>({
     }
   }, []);
 
+  const discardItem = useCallback(
+    (id: string) => {
+      clearTimer(id);
+      seqRef.current[id] = (seqRef.current[id] || 0) + 1;
+
+      if (draftsRef.current[id]) {
+        const nextDrafts = { ...draftsRef.current };
+        delete nextDrafts[id];
+        draftsRef.current = nextDrafts;
+        if (isMountedRef.current) {
+          setDrafts(nextDrafts);
+        }
+      }
+
+      if (failedPayloadsRef.current[id]) {
+        const nextFailed = { ...failedPayloadsRef.current };
+        delete nextFailed[id];
+        failedPayloadsRef.current = nextFailed;
+      }
+
+      if (statusMapRef.current[id]) {
+        const nextStatus = { ...statusMapRef.current };
+        delete nextStatus[id];
+        statusMapRef.current = nextStatus;
+        if (isMountedRef.current) {
+          setStatusMap(nextStatus);
+        }
+      }
+    },
+    [clearTimer]
+  );
+
   // Flush any remaining pending timers if component unmounts unexpectedly
   useEffect(() => {
     return () => {
@@ -336,6 +368,7 @@ export function useDebouncedCloudSync<T extends Record<string, any>>({
     flushAll,
     retryItem,
     retryAllFailed,
+    discardItem,
     resetSession,
   };
 }

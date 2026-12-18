@@ -61,8 +61,9 @@ export async function loadSavedLineProductionOrigin(): Promise<string | null> {
         return normalizePublicOriginInput(row.productionOrigin);
       }
     } catch {
-      // fallback to Firestore
+      // ignore Supabase read error when Supabase is active
     }
+    return null;
   }
 
   try {
@@ -102,9 +103,9 @@ export async function saveLineProductionOriginToCloud(
       payload as unknown as Record<string, unknown>,
       true
     );
+    return normalized;
   }
 
-  // Also mirror to Firestore bootstrap settings for fallback consistency
   try {
     await setDoc(
       doc(db, 'system_settings', LINE_OA_CONFIG_DOC_ID),
@@ -112,7 +113,7 @@ export async function saveLineProductionOriginToCloud(
       { merge: true }
     );
   } catch {
-    // non-fatal if Firestore quota exhausted while Supabase succeeded
+    // ignore Firestore error
   }
 
   return normalized;

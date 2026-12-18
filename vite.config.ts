@@ -134,6 +134,62 @@ function lineWebhookDevPlugin(): Plugin {
   };
 }
 
+/**
+ * Dev-only middleware (never runs in `vite build` / production deploy):
+ * 1) Serves a self-destroying Service Worker at /dev-sw.js & /sw.js so any browser
+ *    previously stuck on an old dev SW unregisters itself and clears stale Workbox caches.
+ * 2) Prevents dev HTML navigations from being cached with stale Vite `?v=` dep hashes.
+ */
+function devServiceWorkerCleanupPlugin(): Plugin {
+  const selfDestructSwScript = `
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch {}
+    try {
+      await self.registration.unregister();
+    } catch {}
+    try {
+      const clients = await self.clients.matchAll({ type: 'window' });
+      clients.forEach((client) => client.navigate(client.url));
+    } catch {}
+  })());
+});
+`.trim();
+
+  return {
+    name: 'rrl-dev-sw-cleanup',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const rawUrl = req.url || '';
+        const pathname = rawUrl.split('?')[0];
+        if (pathname === '/dev-sw.js' || pathname === '/sw.js') {
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader(
+            'Cache-Control',
+            'no-store, no-cache, must-revalidate, proxy-revalidate'
+          );
+          res.end(selfDestructSwScript);
+          return;
+        }
+        if (pathname === '/' || pathname === '/index.html') {
+          res.setHeader(
+            'Cache-Control',
+            'no-store, no-cache, must-revalidate, proxy-revalidate'
+          );
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(() => {
   const buildMeta = createBuildVersionMetadata();
 
@@ -146,6 +202,7 @@ export default defineConfig(() => {
       tailwindcss(),
       autoDeployVersionManifestPlugin(buildMeta),
       lineWebhookDevPlugin(),
+      devServiceWorkerCleanupPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,
@@ -243,7 +300,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),

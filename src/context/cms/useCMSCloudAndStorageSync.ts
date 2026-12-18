@@ -11,6 +11,7 @@ import {
 import {
   bootstrapCmsSupabaseConfigFromCloud,
   isCmsSupabaseConfigured,
+  isCmsSupabaseEnvConfigured,
   loadCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
 } from '../../firebase/cmsSupabaseConfig';
@@ -70,7 +71,9 @@ export function useCMSCloudAndStorageSync(
   });
 
   useEffect(() => {
-    void bootstrapCmsSupabaseConfigFromCloud();
+    if (!isCmsSupabaseEnvConfigured()) {
+      void bootstrapCmsSupabaseConfigFromCloud();
+    }
     return subscribeCmsSupabaseDbConfig((cfg) => {
       const nextKey = isCmsSupabaseConfigured(cfg)
         ? `supabase::${cfg.url}::${cfg.anonKey}`

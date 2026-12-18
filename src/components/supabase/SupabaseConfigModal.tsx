@@ -21,11 +21,14 @@ import {
   SUPABASE_TARGET_PLATFORMS,
 } from '../../types/supabaseSync.types';
 import {
+  getSafeKontentSupabaseHost,
+  isKontentSupabaseEnvConfigured,
   loadSupabaseConfig,
   normalizeSupabaseConfig,
   saveSupabaseConfig,
   testSupabaseConnection,
 } from '../../services/supabaseService';
+import { isCmsSupabaseConfigured } from '../../firebase/cmsSupabaseConfig';
 import { firestoreService } from '../../firebase/firestoreService';
 import { isValidUUID } from '../../utils/supabasePayloadMapper';
 
@@ -53,6 +56,9 @@ export const SupabaseConfigModal: React.FC<SupabaseConfigModalProps> = ({
   const [newChannelId, setNewChannelId] = useState('');
   const [showAddChannel, setShowAddChannel] = useState(false);
 
+  const isEnvLocked = isKontentSupabaseEnvConfigured();
+  const safeHost = getSafeKontentSupabaseHost(config);
+
   useEffect(() => {
     if (isOpen) {
       const current = loadSupabaseConfig();
@@ -63,9 +69,17 @@ export const SupabaseConfigModal: React.FC<SupabaseConfigModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (!isCmsSupabaseConfigured() && isKontentSupabaseEnvConfigured()) {
+      return;
+    }
     const unsub = firestoreService.subscribeSupabaseConfig(
       (cloudConfig) => {
-        if (cloudConfig && (cloudConfig.url || cloudConfig.anonKey)) {
+        if (
+          cloudConfig &&
+          (cloudConfig.url ||
+            cloudConfig.anonKey ||
+            isKontentSupabaseEnvConfigured())
+        ) {
           const normalized = normalizeSupabaseConfig(cloudConfig);
           saveSupabaseConfig(normalized, false);
           setConfig(normalized);
@@ -209,50 +223,74 @@ export const SupabaseConfigModal: React.FC<SupabaseConfigModalProps> = ({
         )}
 
         {/* 1. API Credentials */}
-        <section className="p-4 rounded-2xl bg-slate-50/70 border border-indigo-100/80 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-indigo-500" />
-              <span>ข้อมูลเชื่อมต่อ Supabase</span>
+        <section className="p-4 rounded-2xl bg-stone-50/75 border border-stone-200/80 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">ข้อมูลเชื่อมต่อ Supabase</span>
             </span>
             <a
               href="https://supabase.com/dashboard"
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1"
+              className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1 shrink-0"
             >
               <span>Dashboard</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
 
+          {isEnvLocked && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="font-medium truncate">
+                ใช้ค่าจาก Vercel ENV อัตโนมัติ
+                {safeHost ? (
+                  <span className="font-mono text-emerald-700"> · {safeHost}</span>
+                ) : null}
+              </span>
+            </div>
+          )}
+
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-500 block">
+            <label className="text-[11px] font-semibold text-stone-500 block">
               Project URL
             </label>
             <input
               type="text"
+              readOnly={isEnvLocked}
               value={config.url}
-              onChange={(e) =>
-                setConfig((prev) => ({ ...prev, url: e.target.value }))
-              }
+              onChange={(e) => {
+                if (isEnvLocked) return;
+                setConfig((prev) => ({ ...prev, url: e.target.value }));
+              }}
               placeholder="https://your-project.supabase.co"
-              className="w-full px-3 py-2 rounded-xl border border-indigo-100 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200/70"
+              className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none ${
+                isEnvLocked
+                  ? 'border-stone-200 bg-stone-100/80 text-stone-600 cursor-not-allowed'
+                  : 'border-indigo-100 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-200/70'
+              }`}
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-500 block">
+            <label className="text-[11px] font-semibold text-stone-500 block">
               API Key (Anon / Service Role)
             </label>
             <input
               type="password"
-              value={config.anonKey}
-              onChange={(e) =>
-                setConfig((prev) => ({ ...prev, anonKey: e.target.value }))
-              }
+              readOnly={isEnvLocked}
+              value={isEnvLocked ? '••••••••••••••••••••••••••••••••' : config.anonKey}
+              onChange={(e) => {
+                if (isEnvLocked) return;
+                setConfig((prev) => ({ ...prev, anonKey: e.target.value }));
+              }}
               placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-              className="w-full px-3 py-2 rounded-xl border border-indigo-100 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200/70"
+              className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none ${
+                isEnvLocked
+                  ? 'border-stone-200 bg-stone-100/80 text-stone-600 cursor-not-allowed'
+                  : 'border-indigo-100 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-200/70'
+              }`}
             />
           </div>
         </section>

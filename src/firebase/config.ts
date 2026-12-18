@@ -87,12 +87,23 @@ function createResilientFirestore(): Firestore {
 
 export const db = createResilientFirestore();
 
-// Connection test as required by Firebase Integration Skill
+// Connection test (completely skipped when Supabase CMS ENV or storage config is active)
 export async function testFirestoreConnection(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return false;
   }
   try {
+    const envUrl = cleanEnvValue(env.VITE_CMS_SUPABASE_URL);
+    const envKey = cleanEnvValue(env.VITE_CMS_SUPABASE_ANON_KEY);
+    if (
+      envUrl &&
+      /^https?:\/\/.+/i.test(envUrl) &&
+      envKey &&
+      envKey.length > 15
+    ) {
+      return true;
+    }
+
     const raw =
       typeof localStorage !== 'undefined'
         ? localStorage.getItem('riangrueanglan_cms_supabase_db_config_v1')

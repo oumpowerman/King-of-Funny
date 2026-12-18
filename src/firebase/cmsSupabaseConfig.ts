@@ -13,11 +13,47 @@ export interface CmsSupabaseDbConfig {
 const CMS_SUPABASE_DB_STORAGE_KEY = 'riangrueanglan_cms_supabase_db_config_v1';
 const FIRESTORE_BOOTSTRAP_DOC_ID = 'cms_supabase_db_config';
 
+function normalizeCmsUrl(raw: string | undefined): string {
+  return (raw || '').trim().replace(/\/+$/, '');
+}
+
+function normalizeCmsAnonKey(raw: string | undefined): string {
+  return (raw || '').trim();
+}
+
+function hasValidCmsCreds(url: string, anonKey: string): boolean {
+  return Boolean(
+    url &&
+      /^https?:\/\/.+/i.test(url) &&
+      anonKey &&
+      anonKey.length > 15
+  );
+}
+
 export const DEFAULT_CMS_SUPABASE_DB_CONFIG: CmsSupabaseDbConfig = {
-  url: (import.meta.env.VITE_CMS_SUPABASE_URL as string) || '',
-  anonKey: (import.meta.env.VITE_CMS_SUPABASE_ANON_KEY as string) || '',
+  url: normalizeCmsUrl(import.meta.env.VITE_CMS_SUPABASE_URL as string),
+  anonKey: normalizeCmsAnonKey(import.meta.env.VITE_CMS_SUPABASE_ANON_KEY as string),
   enabled: true,
 };
+
+export function isCmsSupabaseEnvConfigured(): boolean {
+  return hasValidCmsCreds(
+    DEFAULT_CMS_SUPABASE_DB_CONFIG.url,
+    DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey
+  );
+}
+
+export function getSafeCmsSupabaseHost(
+  config: CmsSupabaseDbConfig = loadCmsSupabaseDbConfig()
+): string | null {
+  const url = normalizeCmsUrl(config.url);
+  if (!url) return null;
+  try {
+    return new URL(url).hostname || null;
+  } catch {
+    return null;
+  }
+}
 
 const cmsClientCache = new Map<string, SupabaseClient>();
 let bootstrapAttempted = false;
@@ -25,13 +61,24 @@ let bootstrapAttempted = false;
 const configListeners = new Set<(config: CmsSupabaseDbConfig) => void>();
 
 export function loadCmsSupabaseDbConfig(): CmsSupabaseDbConfig {
+  // Always prioritize Vercel / build-time VITE_CMS_SUPABASE_* ENV over localStorage
+  if (isCmsSupabaseEnvConfigured()) {
+    return {
+      url: DEFAULT_CMS_SUPABASE_DB_CONFIG.url,
+      anonKey: DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey,
+      enabled: true,
+    };
+  }
+
   try {
     const raw = localStorage.getItem(CMS_SUPABASE_DB_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<CmsSupabaseDbConfig>;
       return {
-        url: (parsed.url || DEFAULT_CMS_SUPABASE_DB_CONFIG.url).trim(),
-        anonKey: (parsed.anonKey || DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey).trim(),
+        url: normalizeCmsUrl(parsed.url || DEFAULT_CMS_SUPABASE_DB_CONFIG.url),
+        anonKey: normalizeCmsAnonKey(
+          parsed.anonKey || DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey
+        ),
         enabled: parsed.enabled !== undefined ? Boolean(parsed.enabled) : true,
         updatedAt: parsed.updatedAt,
       };
@@ -46,9 +93,27 @@ export function saveCmsSupabaseDbConfig(
   config: CmsSupabaseDbConfig,
   syncToCloudBootstrap = true
 ): CmsSupabaseDbConfig {
+  // When Vercel ENV is configured, lock credentials & active state to ENV and never touch Firestore
+  if (isCmsSupabaseEnvConfigured()) {
+    const lockedEnvConfig: CmsSupabaseDbConfig = {
+      url: DEFAULT_CMS_SUPABASE_DB_CONFIG.url,
+      anonKey: DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey,
+      enabled: true,
+      updatedAt: new Date().toISOString(),
+    };
+    configListeners.forEach((fn) => {
+      try {
+        fn(lockedEnvConfig);
+      } catch (e) {
+        console.warn('CMS Supabase config listener error:', e);
+      }
+    });
+    return lockedEnvConfig;
+  }
+
   const normalized: CmsSupabaseDbConfig = {
-    url: (config.url || '').trim().replace(/\/+$/, ''),
-    anonKey: (config.anonKey || '').trim(),
+    url: normalizeCmsUrl(config.url),
+    anonKey: normalizeCmsAnonKey(config.anonKey),
     enabled: config.enabled !== undefined ? Boolean(config.enabled) : true,
     updatedAt: new Date().toISOString(),
   };
@@ -61,7 +126,7 @@ export function saveCmsSupabaseDbConfig(
     }
   });
 
-  // Also store in Firestore bootstrap document so other browsers/devices can auto-discover it
+  // Also store in Firestore bootstrap document only when ENV is not configured
   if (syncToCloudBootstrap && isCmsSupabaseConfigured(normalized)) {
     void setDoc(
       doc(db, 'system_settings', FIRESTORE_BOOTSTRAP_DOC_ID),
@@ -74,11 +139,16 @@ export function saveCmsSupabaseDbConfig(
 }
 
 /**
- * If this browser does not have a Supabase CMS config in localStorage yet,
- * attempts a single 1-read lookup from Firestore `system_settings/cms_supabase_db_config`
- * so peer devices automatically connect without re-typing the API key.
+ * If neither Vercel ENV nor localStorage provides Supabase CMS credentials yet,
+ * attempts a single 1-read lookup from Firestore `system_settings/cms_supabase_db_config`.
+ * Completely skipped when Vercel ENV is configured.
  */
 export async function bootstrapCmsSupabaseConfigFromCloud(): Promise<CmsSupabaseDbConfig | null> {
+  if (isCmsSupabaseEnvConfigured()) {
+    bootstrapAttempted = true;
+    return loadCmsSupabaseDbConfig();
+  }
+
   if (bootstrapAttempted) return null;
   bootstrapAttempted = true;
 
@@ -121,12 +191,12 @@ export function subscribeCmsSupabaseDbConfig(
 export function isCmsSupabaseConfigured(
   config: CmsSupabaseDbConfig = loadCmsSupabaseDbConfig()
 ): boolean {
+  if (isCmsSupabaseEnvConfigured()) {
+    return true;
+  }
   return Boolean(
     config.enabled &&
-      config.url &&
-      /^https?:\/\/.+/i.test(config.url) &&
-      config.anonKey &&
-      config.anonKey.length > 15
+      hasValidCmsCreds(normalizeCmsUrl(config.url), normalizeCmsAnonKey(config.anonKey))
   );
 }
 
@@ -134,10 +204,30 @@ export function getCmsSupabaseClient(
   overrideConfig?: CmsSupabaseDbConfig
 ): SupabaseClient | null {
   const cfg = overrideConfig || loadCmsSupabaseDbConfig();
-  if (!isCmsSupabaseConfigured(cfg)) return null;
+  if (!overrideConfig && isCmsSupabaseEnvConfigured()) {
+    const envUrl = DEFAULT_CMS_SUPABASE_DB_CONFIG.url;
+    const envKey = DEFAULT_CMS_SUPABASE_DB_CONFIG.anonKey;
+    const cacheKey = `${envUrl}::${envKey}`;
+    const cached = cmsClientCache.get(cacheKey);
+    if (cached) return cached;
+    const client = createClient(envUrl, envKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'rrl-cms-supabase-auth-v1',
+      },
+    });
+    cmsClientCache.set(cacheKey, client);
+    return client;
+  }
 
-  const url = cfg.url.trim().replace(/\/+$/, '');
-  const anonKey = cfg.anonKey.trim();
+  if (!hasValidCmsCreds(normalizeCmsUrl(cfg.url), normalizeCmsAnonKey(cfg.anonKey)) || !cfg.enabled) {
+    return null;
+  }
+
+  const url = normalizeCmsUrl(cfg.url);
+  const anonKey = normalizeCmsAnonKey(cfg.anonKey);
   const key = `${url}::${anonKey}`;
   const cached = cmsClientCache.get(key);
   if (cached) {

@@ -126,9 +126,11 @@ export function compareAppVersions(vA?: string | null, vB?: string | null): numb
 }
 
 // Live Server Version Probe State (detects new deploys via /version.json or Service Worker)
+const VERSION_PROBE_COOLDOWN_MS = 30_000;
 let detectedServerBuild: AppBuildMetadata | null = null;
 let swNeedRefreshFlag = false;
 let inFlightVersionProbe: Promise<AppBuildMetadata | null> | null = null;
+let lastVersionProbeAt = 0;
 const versionListeners = new Set<() => void>();
 
 function notifyVersionListeners() {
@@ -168,16 +170,27 @@ export function subscribeServerVersionChanges(listener: () => void): () => void 
 /**
  * Fetches /version.json from the server with cache-busting query string
  * to detect if a new deployment occurred since this browser tab was opened.
- * Coalesces concurrent calls (e.g. visibilitychange + online listeners) into a single network request.
+ * Skipped during Vite local dev / Dev Preview to avoid hitting proxy rate limits,
+ * and throttled with a 30s cooldown in production.
  */
 export async function probeServerDeployVersion(): Promise<AppBuildMetadata | null> {
-  if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+  if (
+    import.meta.env.DEV ||
+    typeof window === 'undefined' ||
+    (typeof navigator !== 'undefined' && !navigator.onLine)
+  ) {
     return detectedServerBuild;
   }
 
   if (inFlightVersionProbe) {
     return inFlightVersionProbe;
   }
+
+  const now = Date.now();
+  if (now - lastVersionProbeAt < VERSION_PROBE_COOLDOWN_MS) {
+    return detectedServerBuild;
+  }
+  lastVersionProbeAt = now;
 
   const probePromise = (async (): Promise<AppBuildMetadata | null> => {
     try {

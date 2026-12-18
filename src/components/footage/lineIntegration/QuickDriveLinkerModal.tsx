@@ -8,7 +8,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
 import { useDebouncedCloudSync } from '../../../hooks/useDebouncedCloudSync';
-import type { Footage } from '../../../types/footage.types';
+import type { ComputedFootage, Footage } from '../../../types/footage.types';
 import { extractGoogleDriveFolderId } from '../../../services/driveScannerService';
 import {
   BatchLocalVideoDraft,
@@ -30,6 +30,7 @@ import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
 import { DriveAutoUploadControlPanel } from './DriveAutoUploadControlPanel';
 import { DriveSettingsAndHealthPanel } from './DriveSettingsAndHealthPanel';
 import { MultiLocalMp4BatchPanel } from './MultiLocalMp4BatchPanel';
+import { QuickDriveDeleteConfirmModal } from './QuickDriveDeleteConfirmModal';
 import { QuickDriveFilterBar } from './QuickDriveFilterBar';
 import { QuickDriveLinkerRowCard } from './QuickDriveLinkerRowCard';
 import {
@@ -55,7 +56,9 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
 }) => {
   const {
     computedFootage,
+    computedFootageMap,
     updateFootage,
+    batchDeleteFootage,
     settings,
     updateSettings,
     traceabilityFootageId,
@@ -116,6 +119,12 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   >([]);
   const [skipAlreadyLinkedLocalTargets, setSkipAlreadyLinkedLocalTargets] =
     useState<boolean>(true);
+  const [pendingDeleteTarget, setPendingDeleteTarget] = useState<{
+    footage: ComputedFootage;
+    liveTitle: string;
+  } | null>(null);
+  const [isDeletingFootage, setIsDeletingFootage] = useState<boolean>(false);
+  const [deleteCloudError, setDeleteCloudError] = useState<string | null>(null);
   const cardRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const {
@@ -127,6 +136,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     flushAll,
     retryItem,
     retryAllFailed,
+    discardItem,
     resetSession,
   } = useDebouncedCloudSync<Footage>({
     delayMs: DEBOUNCE_DELAY_MS,
@@ -266,6 +276,9 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       resetBatchState();
       setLocalVideoDrafts([]);
       setSkipAlreadyLinkedLocalTargets(true);
+      setPendingDeleteTarget(null);
+      setIsDeletingFootage(false);
+      setDeleteCloudError(null);
       setActiveTab('QUEUE');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,6 +306,62 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     void flushAll();
     onClose();
   }, [abortBatch, flushAll, onClose]);
+
+  const handleRequestDeleteFootage = useCallback(
+    (ft: Footage) => {
+      if (isDeletingFootage) return;
+      const computed = computedFootageMap[ft.id] || {
+        ...ft,
+        usageHistory: [],
+        lastUsedDate: null,
+        totalUsageCount: 0,
+        cooldownStatus: 'READY_FRESH' as const,
+        daysRemaining: 0,
+      };
+      setDeleteCloudError(null);
+      setPendingDeleteTarget({
+        footage: computed,
+        liveTitle: getFieldValue(ft.id, 'title', ft.title),
+      });
+    },
+    [computedFootageMap, getFieldValue, isDeletingFootage]
+  );
+
+  const handleConfirmDeleteFootage = useCallback(
+    async (footageId: string) => {
+      if (isDeletingFootage) return;
+      setIsDeletingFootage(true);
+      setDeleteCloudError(null);
+      discardItem(footageId);
+      try {
+        const result = await batchDeleteFootage([footageId]);
+        setSessionTargetIds((prev) => prev.filter((id) => id !== footageId));
+        setLocalVideoDrafts((prev) =>
+          prev.map((d) =>
+            d.matchedFootageId === footageId
+              ? {
+                  ...d,
+                  matchedFootageId: null,
+                  matchSource: 'UNMATCHED',
+                  status: d.status === 'SKIPPED' ? 'PENDING' : d.status,
+                  errorMessage: undefined,
+                }
+              : d
+          )
+        );
+        if (result.cloudSynced) {
+          setPendingDeleteTarget(null);
+        } else {
+          setDeleteCloudError(
+            result.cloudError || 'ไม่สามารถซิงก์คำสั่งลบบน Cloud ได้'
+          );
+        }
+      } finally {
+        setIsDeletingFootage(false);
+      }
+    },
+    [batchDeleteFootage, discardItem, isDeletingFootage]
+  );
 
   const handleCopyFileName = async (id: string, fileName: string) => {
     try {
@@ -458,7 +527,8 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   );
 
   const isStackedModalOpen = Boolean(
-    traceabilityFootageId ||
+    pendingDeleteTarget ||
+      traceabilityFootageId ||
       selectedEpisodeDetailId ||
       isSourceSplitterModalOpen ||
       previewFootageId
@@ -626,6 +696,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                         }
                       : undefined
                   }
+                  onRequestDelete={handleRequestDeleteFootage}
                 />
               );
             })
@@ -704,6 +775,20 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
           healthMonitor={healthMonitor}
         />
       )}
+
+      <QuickDriveDeleteConfirmModal
+        isOpen={Boolean(pendingDeleteTarget)}
+        footage={pendingDeleteTarget?.footage || null}
+        liveTitle={pendingDeleteTarget?.liveTitle || ''}
+        isDeleting={isDeletingFootage}
+        cloudError={deleteCloudError}
+        onClose={() => {
+          if (isDeletingFootage) return;
+          setPendingDeleteTarget(null);
+          setDeleteCloudError(null);
+        }}
+        onConfirmDelete={(id) => void handleConfirmDeleteFootage(id)}
+      />
     </BaseModal>
   );
 };

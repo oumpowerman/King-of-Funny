@@ -156,7 +156,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
-    testFirestoreConnection();
+    if (!isCmsSupabaseConfigured()) {
+      void testFirestoreConnection();
+    }
 
     // Listen to direct Google Identity Services (GIS) auth session state
     const unsubscribe = authService.onAuthChange(async (user) => {

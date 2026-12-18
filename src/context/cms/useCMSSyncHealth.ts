@@ -12,6 +12,7 @@ import {
   subscribeFirestoreQuotaChange,
   subscribeOutboxState,
 } from '../../firebase/firestoreService';
+import { isCmsSupabaseConfigured } from '../../firebase/cmsSupabaseConfig';
 import { cmsRepository } from '../../services/cmsRepository';
 import { syncHistoryService } from '../../services/syncHistoryService';
 import {
@@ -110,7 +111,7 @@ export function useCMSSyncHealth({
     typeof navigator === 'undefined' ? true : navigator.onLine
   );
   const [isQuotaExhausted, setIsQuotaExhausted] = useState<boolean>(() =>
-    getIsFirestoreQuotaExhausted()
+    isCmsSupabaseConfigured() ? false : getIsFirestoreQuotaExhausted()
   );
   const [outbox, setOutbox] = useState<OutboxQueueSnapshot>({
     items: [],
@@ -130,14 +131,18 @@ export function useCMSSyncHealth({
   useEffect(() => {
     const unsubAutoRetry = initOutboxAutoRetry();
     const unsubOutbox = subscribeOutboxState(setOutbox);
-    const unsubQuota = subscribeFirestoreQuotaChange(setIsQuotaExhausted);
+    const unsubQuota = isCmsSupabaseConfigured()
+      ? () => {}
+      : subscribeFirestoreQuotaChange(setIsQuotaExhausted);
     const unsubServerVersion = subscribeServerVersionChanges(() => {
       setServerBuildState(getDetectedServerBuild());
     });
 
-    void probeServerDeployVersion();
+    if (!import.meta.env.DEV) {
+      void probeServerDeployVersion();
+    }
     const probeIntervalId =
-      typeof window !== 'undefined'
+      !import.meta.env.DEV && typeof window !== 'undefined'
         ? window.setInterval(() => {
             void probeServerDeployVersion();
           }, VERSION_PROBE_INTERVAL_MS)
@@ -145,11 +150,17 @@ export function useCMSSyncHealth({
 
     const handleOnline = () => {
       setIsOnline(true);
-      void probeServerDeployVersion();
+      if (!import.meta.env.DEV) {
+        void probeServerDeployVersion();
+      }
     };
     const handleOffline = () => setIsOnline(false);
     const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (
+        !import.meta.env.DEV &&
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible'
+      ) {
         void probeServerDeployVersion();
       }
     };
@@ -157,7 +168,9 @@ export function useCMSSyncHealth({
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleOnline);
       window.addEventListener('offline', handleOffline);
-      document.addEventListener('visibilitychange', handleVisibilityChange);
+      if (!import.meta.env.DEV) {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
     }
 
     return () => {
@@ -171,7 +184,9 @@ export function useCMSSyncHealth({
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        if (!import.meta.env.DEV) {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        }
       }
     };
   }, []);
@@ -317,10 +332,12 @@ export function useCMSSyncHealth({
           episodes: rawDrift.cloudEpisodes,
           sources: rawDrift.cloudSources,
         },
-        diffSummary: `ตรวจพบยอดไม่ตรงกับ Firestore (${rawDrift.totalAbsDiff} รายการ)`,
+        diffSummary: `ตรวจพบยอดไม่ตรงกับ${isCmsSupabaseConfigured() ? ' Supabase' : ' Firestore'} (${rawDrift.totalAbsDiff} รายการ)`,
       });
     } else if (!rawDrift.hasRawMismatch && isIdbHydrated && !isManualSyncing) {
-      syncHistoryService.resolveActiveConflicts('ข้อมูลในเครื่องและ Firestore ตรงกัน 100%');
+      syncHistoryService.resolveActiveConflicts(
+        `ข้อมูลในเครื่องและ${isCmsSupabaseConfigured() ? ' Supabase' : ' Firestore'} ตรงกัน 100%`
+      );
     }
   }, [
     drift.hasDrift,

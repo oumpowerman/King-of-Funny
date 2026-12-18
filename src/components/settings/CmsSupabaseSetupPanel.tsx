@@ -17,7 +17,9 @@ import {
 import {
   CMS_SUPABASE_SQL_SCHEMA,
   CmsSupabaseDbConfig,
+  getSafeCmsSupabaseHost,
   isCmsSupabaseConfigured,
+  isCmsSupabaseEnvConfigured,
   loadCmsSupabaseDbConfig,
   saveCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
@@ -66,6 +68,8 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
     useState<CmsRealtimeConnectionState>(getCmsRealtimeStatus);
 
   const isActive = isCmsSupabaseConfigured(config);
+  const isEnvLocked = isCmsSupabaseEnvConfigured();
+  const safeHost = getSafeCmsSupabaseHost(config);
 
   useEffect(() => {
     return subscribeCmsRealtimeStatus(setRealtimeState);
@@ -74,13 +78,15 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
   useEffect(() => {
     const unsub = subscribeCmsSupabaseDbConfig((nextCfg) => {
       setConfig(nextCfg);
-      if (isCmsSupabaseConfigured(nextCfg)) {
-        void handleVerifyConnection(nextCfg, false);
-      }
     });
     return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!isExpanded || !isActive || checkResult || isTesting) return;
+    void handleVerifyConnection(config, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isExpanded, isActive]);
 
   const handleCopySql = async () => {
     try {
@@ -151,12 +157,16 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
     localCounts.categories;
 
   const statusDisplay =
-    isActive && checkResult?.tablesReady
+    isActive && (checkResult?.tablesReady || isEnvLocked)
       ? {
           icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
           text:
             realtimeState === 'connected'
-              ? 'ซิงก์สด Realtime'
+              ? isEnvLocked
+                ? 'ซิงก์สด Realtime · Vercel ENV'
+                : 'ซิงก์สด Realtime'
+              : isEnvLocked
+              ? 'เชื่อมต่อผ่าน Vercel ENV'
               : 'เชื่อมต่อ Supabase แล้ว',
           tone: 'text-emerald-700',
         }
@@ -204,11 +214,23 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
       </button>
 
       {isExpanded && (
-        <div className="p-3.5 space-y-3 border-t border-slate-100">
+        <div className="p-3.5 space-y-3 border-t border-stone-100">
+          {isEnvLocked && (
+            <div className="rounded-xl px-3 py-2 bg-emerald-50/75 border border-emerald-200/80 text-emerald-900 flex items-center gap-2 text-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="font-medium truncate">
+                ใช้ค่าจาก Vercel ENV อัตโนมัติ (ปิดการเรียก Firestore แล้ว)
+                {safeHost ? (
+                  <span className="font-mono text-emerald-700"> · {safeHost}</span>
+                ) : null}
+              </span>
+            </div>
+          )}
+
           {/* Credentials Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-stone-700">
                 <span className="inline-flex items-center gap-1">
                   <Link2 className="w-3 h-3 text-indigo-500" />
                   <span>Project URL</span>
@@ -227,45 +249,63 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               </div>
               <input
                 type="url"
+                readOnly={isEnvLocked}
                 value={config.url}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, url: e.target.value }))
-                }
+                onChange={(e) => {
+                  if (isEnvLocked) return;
+                  setConfig((prev) => ({ ...prev, url: e.target.value }));
+                }}
                 placeholder="https://your-project.supabase.co"
-                className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400"
+                className={`w-full px-3 py-1.5 text-xs font-mono border rounded-xl placeholder:text-stone-400 focus:outline-hidden ${
+                  isEnvLocked
+                    ? 'bg-stone-50/90 border-stone-200 text-stone-600 cursor-not-allowed'
+                    : 'bg-white border-slate-200 text-slate-800 focus:border-indigo-400'
+                }`}
               />
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-stone-700">
                 <span className="inline-flex items-center gap-1">
                   <KeyRound className="w-3 h-3 text-indigo-500" />
                   <span>Anon Key</span>
                 </span>
-                <label className="inline-flex items-center gap-1 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={config.enabled}
-                    onChange={(e) => {
-                      const next = { ...config, enabled: e.target.checked };
-                      const saved = saveCmsSupabaseDbConfig(next);
-                      setConfig(saved);
-                    }}
-                    className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-                  />
-                  <span className="text-[11px] font-semibold text-emerald-800">
-                    เปิดใช้งาน
+                {isEnvLocked ? (
+                  <span className="text-[11px] font-medium text-emerald-700">
+                    ล็อกค่าจาก ENV
                   </span>
-                </label>
+                ) : (
+                  <label className="inline-flex items-center gap-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={config.enabled}
+                      onChange={(e) => {
+                        const next = { ...config, enabled: e.target.checked };
+                        const saved = saveCmsSupabaseDbConfig(next);
+                        setConfig(saved);
+                      }}
+                      className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-semibold text-emerald-800">
+                      เปิดใช้งาน
+                    </span>
+                  </label>
+                )}
               </div>
               <input
                 type="password"
-                value={config.anonKey}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, anonKey: e.target.value }))
-                }
+                readOnly={isEnvLocked}
+                value={isEnvLocked ? '••••••••••••••••••••••••••••••••' : config.anonKey}
+                onChange={(e) => {
+                  if (isEnvLocked) return;
+                  setConfig((prev) => ({ ...prev, anonKey: e.target.value }));
+                }}
                 placeholder="eyJhbGciOi..."
-                className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-indigo-400"
+                className={`w-full px-3 py-1.5 text-xs font-mono border rounded-xl placeholder:text-stone-400 focus:outline-hidden ${
+                  isEnvLocked
+                    ? 'bg-stone-50/90 border-stone-200 text-stone-600 cursor-not-allowed'
+                    : 'bg-white border-slate-200 text-slate-800 focus:border-indigo-400'
+                }`}
               />
             </div>
           </div>
@@ -276,7 +316,7 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               type="button"
               onClick={handleCopySql}
               title="คัดลอกสคริปต์ SQL สำหรับรันใน SQL Editor ของ Supabase"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-semibold transition-colors cursor-pointer"
             >
               {copiedSql ? (
                 <>
@@ -296,15 +336,15 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               disabled={
                 isTesting || isMigrating || !config.url.trim() || !config.anonKey.trim()
               }
-              onClick={() => void handleVerifyConnection(config, true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-sky-50 disabled:opacity-50 border border-slate-200 text-sky-800 text-xs font-semibold transition-colors cursor-pointer"
+              onClick={() => void handleVerifyConnection(config, !isEnvLocked)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-sky-50 disabled:opacity-50 border border-stone-200 text-sky-800 text-xs font-semibold transition-colors cursor-pointer"
             >
               {isTesting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600 shrink-0" />
               ) : (
                 <RefreshCw className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               )}
-              <span>2. บันทึกและตรวจตาราง</span>
+              <span>{isEnvLocked ? '2. ตรวจตาราง' : '2. บันทึกและตรวจตาราง'}</span>
             </button>
 
             <button
@@ -342,9 +382,9 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
           </div>
 
           {showSqlPreview && (
-            <div className="rounded-xl bg-slate-900 text-slate-100 p-3 space-y-2">
+            <div className="rounded-xl bg-stone-100/90 border border-stone-200 text-stone-800 p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-mono text-emerald-300 font-semibold">
+                <span className="font-mono text-emerald-800 font-semibold">
                   SQL Schema
                 </span>
                 <button
@@ -352,13 +392,13 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
                   onClick={handleCopySql}
                   title="คัดลอก SQL ทั้งหมด"
                   aria-label="คัดลอก SQL ทั้งหมด"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 font-semibold cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
                   <span>{copiedSql ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
                 </button>
               </div>
-              <pre className="text-[11px] font-mono overflow-x-auto max-h-44 scrollbar-thin leading-relaxed text-slate-200 select-all">
+              <pre className="text-[11px] font-mono overflow-x-auto max-h-44 scrollbar-thin leading-relaxed text-stone-700 select-all">
                 {CMS_SUPABASE_SQL_SCHEMA}
               </pre>
             </div>

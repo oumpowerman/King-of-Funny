@@ -42,6 +42,34 @@ export const PWAUpdateBanner: React.FC = () => {
       return;
     }
 
+    // In Vite Dev Preview, never register a Service Worker so cached dev bundles cannot cause blank screens.
+    // Proactively unregister any leftover dev SW & Workbox CacheStorage without touching production deploys.
+    if (import.meta.env.DEV) {
+      void (async () => {
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(
+            registrations.map((reg) => reg.unregister().catch(() => false))
+          );
+        } catch {
+          // Ignore SW cleanup errors in restricted iframes
+        }
+        try {
+          if ('caches' in window) {
+            const keys = await window.caches.keys();
+            await Promise.all(
+              keys
+                .filter((k) => /workbox|vite-pwa|precache/i.test(k))
+                .map((k) => window.caches.delete(k).catch(() => false))
+            );
+          }
+        } catch {
+          // Ignore CacheStorage cleanup errors
+        }
+      })();
+      return;
+    }
+
     const hadControllerOnLoad = Boolean(navigator.serviceWorker.controller);
     let registrationRef: ServiceWorkerRegistration | undefined;
     let intervalId: number | null = null;

@@ -9,6 +9,7 @@ import {
   Loader2,
   Quote,
   SlidersHorizontal,
+  Trash2,
   UploadCloud,
 } from 'lucide-react';
 import { CloudSyncItemStatus } from '../../../hooks/useDebouncedCloudSync';
@@ -52,6 +53,7 @@ interface QuickDriveLinkerRowCardProps {
   onFlushItem: (footageId: string) => void;
   onRetrySyncItem: (footageId: string) => void;
   onOpenFullEdit?: (footageId: string) => void;
+  onRequestDelete?: (footage: Footage) => void;
 }
 
 export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = ({
@@ -78,6 +80,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
   onFlushItem,
   onRetrySyncItem,
   onOpenFullEdit,
+  onRequestDelete,
 }) => {
   const liveStandardFileName = generateStandardFileName(footage.id, liveTitle);
   const isDriveReady = hasRealDriveLink(liveDriveUrl);
@@ -228,6 +231,24 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
               className="w-7 h-7 rounded-lg border bg-white/90 hover:bg-violet-50 border-slate-200/90 hover:border-violet-300 text-violet-700 flex items-center justify-center transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Icon 5: Delete Footage (opens confirm modal) */}
+          {onRequestDelete && (
+            <button
+              type="button"
+              disabled={isRowUploading || isBatchActive}
+              onClick={() => onRequestDelete(footage)}
+              aria-label={`ลบฟุตเทจ ${footage.id}`}
+              title={
+                isRowUploading || isBatchActive
+                  ? 'ไม่สามารถลบขณะกำลังอัปโหลดคลิปนี้'
+                  : `ลบฟุตเทจ ${footage.id} ออกจากคลัง`
+              }
+              className="w-7 h-7 rounded-lg border bg-white/90 hover:bg-rose-50 disabled:opacity-45 disabled:cursor-not-allowed border-slate-200/90 hover:border-rose-300 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
