@@ -168,6 +168,26 @@ export function subscribeServerVersionChanges(listener: () => void): () => void 
 }
 
 /**
+ * Returns true when running in Vite dev mode or inside a preview/local hostname
+ * (AI Studio .run.app, localhost, 127.0.0.1, .local, .internal, or git preview branches).
+ * Returns false on Vercel Production domains.
+ */
+export function isPreviewOrDevRuntime(): boolean {
+  if (import.meta.env.DEV) return true;
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').trim().toLowerCase();
+  if (!host) return false;
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.run.app') ||
+    host.includes('-git-')
+  );
+}
+
+/**
  * Fetches /version.json from the server with cache-busting query string
  * to detect if a new deployment occurred since this browser tab was opened.
  * Skipped during Vite local dev / Dev Preview to avoid hitting proxy rate limits,
@@ -175,7 +195,7 @@ export function subscribeServerVersionChanges(listener: () => void): () => void 
  */
 export async function probeServerDeployVersion(): Promise<AppBuildMetadata | null> {
   if (
-    import.meta.env.DEV ||
+    isPreviewOrDevRuntime() ||
     typeof window === 'undefined' ||
     (typeof navigator !== 'undefined' && !navigator.onLine)
   ) {

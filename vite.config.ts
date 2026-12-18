@@ -96,15 +96,23 @@ function autoDeployVersionManifestPlugin(
   buildMeta: ReturnType<typeof createBuildVersionMetadata>
 ): Plugin {
   const jsonPayload = JSON.stringify(buildMeta, null, 2);
+  const attachVersionMiddleware = (
+    middlewares: { use: (route: string, fn: (_req: IncomingMessage, res: ServerResponse) => void) => void }
+  ) => {
+    middlewares.use('/version.json', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.end(jsonPayload);
+    });
+  };
 
   return {
     name: 'rrl-auto-deploy-version-manifest',
     configureServer(server) {
-      server.middlewares.use('/version.json', (_req, res) => {
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-        res.end(jsonPayload);
-      });
+      attachVersionMiddleware(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      attachVersionMiddleware(server.middlewares);
     },
     generateBundle() {
       this.emitFile({
@@ -135,10 +143,10 @@ function lineWebhookDevPlugin(): Plugin {
 }
 
 /**
- * Dev-only middleware (never runs in `vite build` / production deploy):
+ * Dev & AI Studio Preview middleware (never runs in Vercel Production):
  * 1) Serves a self-destroying Service Worker at /dev-sw.js & /sw.js so any browser
  *    previously stuck on an old dev SW unregisters itself and clears stale Workbox caches.
- * 2) Prevents dev HTML navigations from being cached with stale Vite `?v=` dep hashes.
+ * 2) Prevents dev HTML navigations from being cached with stale asset hashes.
  */
 function devServiceWorkerCleanupPlugin(): Plugin {
   const selfDestructSwScript = `
@@ -162,30 +170,48 @@ self.addEventListener('activate', (event) => {
 });
 `.trim();
 
+  const attachCleanup = (
+    middlewares: {
+      use: (
+        fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void
+      ) => void;
+    }
+  ) => {
+    middlewares.use((req, res, next) => {
+      const rawUrl = req.url || '';
+      const pathname = rawUrl.split('?')[0];
+      if (pathname === '/dev-sw.js' || pathname === '/sw.js') {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader(
+          'Cache-Control',
+          'no-store, no-cache, must-revalidate, proxy-revalidate'
+        );
+        res.end(selfDestructSwScript);
+        return;
+      }
+      if (pathname === '/' || pathname === '/index.html') {
+        res.setHeader(
+          'Cache-Control',
+          'no-store, no-cache, must-revalidate, proxy-revalidate'
+        );
+      }
+      next();
+    });
+  };
+
+  const isAiStudioPreview = (process.env.APP_URL || '')
+    .toLowerCase()
+    .includes('.run.app');
+
   return {
     name: 'rrl-dev-sw-cleanup',
-    apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const rawUrl = req.url || '';
-        const pathname = rawUrl.split('?')[0];
-        if (pathname === '/dev-sw.js' || pathname === '/sw.js') {
-          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-          res.setHeader(
-            'Cache-Control',
-            'no-store, no-cache, must-revalidate, proxy-revalidate'
-          );
-          res.end(selfDestructSwScript);
-          return;
-        }
-        if (pathname === '/' || pathname === '/index.html') {
-          res.setHeader(
-            'Cache-Control',
-            'no-store, no-cache, must-revalidate, proxy-revalidate'
-          );
-        }
-        next();
-      });
+      attachCleanup(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      if (isAiStudioPreview) {
+        attachCleanup(server.middlewares);
+      }
     },
   };
 }
@@ -311,11 +337,17 @@ export default defineConfig(() => {
       },
     },
     server: {
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+    preview: {
+      port: 3000,
+      host: '0.0.0.0',
+      allowedHosts: true as const,
     },
   };
 });

@@ -21,6 +21,7 @@ import {
   compareAppVersions,
   formatVersionDisplayLabel,
   getDetectedServerBuild,
+  isPreviewOrDevRuntime,
   probeServerDeployVersion,
   subscribeServerVersionChanges,
 } from '../../constants/appVersion';
@@ -129,6 +130,7 @@ export function useCMSSyncHealth({
 
   // 1. Online/Offline + Quota + Outbox + Live Server /version.json Probe subscriptions
   useEffect(() => {
+    const isPreviewRuntime = isPreviewOrDevRuntime();
     const unsubAutoRetry = initOutboxAutoRetry();
     const unsubOutbox = subscribeOutboxState(setOutbox);
     const unsubQuota = isCmsSupabaseConfigured()
@@ -138,11 +140,11 @@ export function useCMSSyncHealth({
       setServerBuildState(getDetectedServerBuild());
     });
 
-    if (!import.meta.env.DEV) {
+    if (!isPreviewRuntime) {
       void probeServerDeployVersion();
     }
     const probeIntervalId =
-      !import.meta.env.DEV && typeof window !== 'undefined'
+      !isPreviewRuntime && typeof window !== 'undefined'
         ? window.setInterval(() => {
             void probeServerDeployVersion();
           }, VERSION_PROBE_INTERVAL_MS)
@@ -150,14 +152,14 @@ export function useCMSSyncHealth({
 
     const handleOnline = () => {
       setIsOnline(true);
-      if (!import.meta.env.DEV) {
+      if (!isPreviewRuntime) {
         void probeServerDeployVersion();
       }
     };
     const handleOffline = () => setIsOnline(false);
     const handleVisibilityChange = () => {
       if (
-        !import.meta.env.DEV &&
+        !isPreviewRuntime &&
         typeof document !== 'undefined' &&
         document.visibilityState === 'visible'
       ) {
@@ -168,7 +170,7 @@ export function useCMSSyncHealth({
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleOnline);
       window.addEventListener('offline', handleOffline);
-      if (!import.meta.env.DEV) {
+      if (!isPreviewRuntime) {
         document.addEventListener('visibilitychange', handleVisibilityChange);
       }
     }
@@ -184,7 +186,7 @@ export function useCMSSyncHealth({
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
-        if (!import.meta.env.DEV) {
+        if (!isPreviewRuntime) {
           document.removeEventListener('visibilitychange', handleVisibilityChange);
         }
       }
@@ -386,11 +388,13 @@ export function useCMSSyncHealth({
       };
     }, [serverBuildState]);
 
+  const effectiveQuotaExhausted = isQuotaExhausted && !isCmsSupabaseConfigured();
+
   const status: SyncHealthStatus = useMemo(() => {
     if (isManualSyncing || outbox.isFlushing || isSeedingToCloud || isClearingClips) {
       return 'syncing';
     }
-    if (!isOnline || isQuotaExhausted) {
+    if (!isOnline || effectiveQuotaExhausted) {
       return 'offline_or_quota';
     }
     if (outbox.count > 0) {
@@ -407,7 +411,7 @@ export function useCMSSyncHealth({
     isSeedingToCloud,
     isClearingClips,
     isOnline,
-    isQuotaExhausted,
+    effectiveQuotaExhausted,
     drift.hasDrift,
     isOutdatedVersion,
   ]);
@@ -419,7 +423,7 @@ export function useCMSSyncHealth({
     () => ({
       status,
       isOnline,
-      isQuotaExhausted,
+      isQuotaExhausted: effectiveQuotaExhausted,
       isManualSyncing,
       lastSyncedAt: effectiveLastSyncedAt,
       appVersion: APP_VERSION,
@@ -434,7 +438,7 @@ export function useCMSSyncHealth({
     [
       status,
       isOnline,
-      isQuotaExhausted,
+      effectiveQuotaExhausted,
       isManualSyncing,
       effectiveLastSyncedAt,
       cloudRequiredVersion,

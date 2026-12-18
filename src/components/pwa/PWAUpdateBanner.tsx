@@ -7,6 +7,7 @@ import {
   APP_VERSION,
   compareAppVersions,
   hardReloadAndPurgeBrowserCaches,
+  isPreviewOrDevRuntime,
   markServiceWorkerUpdateAvailable,
   probeServerDeployVersion,
 } from '../../constants/appVersion';
@@ -42,9 +43,9 @@ export const PWAUpdateBanner: React.FC = () => {
       return;
     }
 
-    // In Vite Dev Preview, never register a Service Worker so cached dev bundles cannot cause blank screens.
-    // Proactively unregister any leftover dev SW & Workbox CacheStorage without touching production deploys.
-    if (import.meta.env.DEV) {
+    // In Vite Dev / AI Studio Preview, never register a Service Worker so cached bundles cannot cause blank screens.
+    // Proactively unregister any leftover preview SW & Workbox CacheStorage without touching production deploys.
+    if (isPreviewOrDevRuntime()) {
       void (async () => {
         try {
           const registrations = await navigator.serviceWorker.getRegistrations();
