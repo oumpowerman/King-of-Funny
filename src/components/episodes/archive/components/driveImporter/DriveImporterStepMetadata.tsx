@@ -4,6 +4,7 @@ import {
   Clapperboard,
   CloudUpload,
   FileVideo,
+  Info,
   Link2,
   Loader2,
   X,
@@ -15,11 +16,13 @@ import type {
 import type { CategoryTag } from '../../../../../types/tag.types';
 import type { CoverChannelOption } from '../../../../../services/episodeCoverDriveService';
 import type { EpisodeMediaUploadProgress } from '../../../../../services/episodeMediaDriveService';
+import type { DriveEpisodeDuplicateCheckResult } from '../../../../../utils/driveEpisodeDuplicateCheck';
 import { formatDriveFileSize } from '../../../../../utils/driveEpisodeImporterHelpers';
 import type { CategoryRankingItem } from '../../hooks/useMasterArchiveMetrics';
 import type { DriveMasterAttachMode } from '../../hooks/useDriveEpisodeImporter';
 
 interface DriveImporterStepMetadataProps {
+  filledRanksCount: number;
   categoryRanking: CategoryRankingItem[];
   tier1Tags: CategoryTag[];
   selectedSeriesKey: string;
@@ -30,6 +33,8 @@ interface DriveImporterStepMetadataProps {
   onChangeMainCategoryTagId: (tagId: string) => void;
   episodeNo: number;
   onChangeEpisodeNo: (epNo: number) => void;
+  onPickSuggestedEpisodeNo: (epNo: number) => void;
+  duplicateCheck: DriveEpisodeDuplicateCheckResult;
   title: string;
   onChangeTitle: (title: string) => void;
   publishDate: string;
@@ -58,6 +63,7 @@ interface DriveImporterStepMetadataProps {
 export const DriveImporterStepMetadata: React.FC<
   DriveImporterStepMetadataProps
 > = ({
+  filledRanksCount,
   categoryRanking,
   tier1Tags,
   selectedSeriesKey,
@@ -68,6 +74,8 @@ export const DriveImporterStepMetadata: React.FC<
   onChangeMainCategoryTagId,
   episodeNo,
   onChangeEpisodeNo,
+  onPickSuggestedEpisodeNo,
+  duplicateCheck,
   title,
   onChangeTitle,
   publishDate,
@@ -92,13 +100,21 @@ export const DriveImporterStepMetadata: React.FC<
   onCancelUpload,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const selectedSeriesItem =
-    selectedSeriesKey !== '__NEW__'
-      ? categoryRanking.find((c) => c.seriesKey === selectedSeriesKey) || null
-      : null;
 
   return (
     <div className="space-y-4">
+      {filledRanksCount < 5 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/75 px-3.5 py-2 flex items-center gap-2 text-xs text-amber-950 font-medium">
+          <Info className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            กำลังสร้าง EP ด้วย{' '}
+            <span className="font-mono tabular-nums font-bold">
+              {filledRanksCount}/5
+            </span>{' '}
+            อันดับ (ช่องที่เว้นว่างไว้จะถูกบันทึกเป็นช่องว่างและสามารถมาเติมเพิ่มภายหลังได้)
+          </span>
+        </div>
+      )}
       {/* Section 1: Series, EP No, Title, Schedule */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
         <div className="sm:col-span-7 space-y-1">
@@ -164,13 +180,12 @@ export const DriveImporterStepMetadata: React.FC<
             value={episodeNo}
             onChange={(e) => onChangeEpisodeNo(Number(e.target.value))}
             disabled={isSaving}
-            className="w-full px-3 py-2 rounded-xl bg-white border border-indigo-200/90 text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-indigo-400 min-h-[40px]"
+            className={`w-full px-3 py-2 rounded-xl border text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none min-h-[40px] ${
+              duplicateCheck.isNumberDuplicate
+                ? 'bg-rose-50/50 border-rose-400 focus:border-rose-500 text-rose-900'
+                : 'bg-white border-indigo-200/90 focus:border-indigo-400'
+            }`}
           />
-          {selectedSeriesItem?.sequenceAudit?.isFillingMissing && (
-            <div className="text-[11px] font-mono text-amber-700 font-semibold">
-              แนะนำ EP.{selectedSeriesItem.sequenceAudit.recommendedNextEpisodeNo} (ขาด)
-            </div>
-          )}
         </div>
 
         <div className="sm:col-span-9 space-y-1">
@@ -183,9 +198,125 @@ export const DriveImporterStepMetadata: React.FC<
             onChange={(e) => onChangeTitle(e.target.value)}
             disabled={isSaving}
             placeholder="5 อันดับ ... สุดฮา! EP.1"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-indigo-200/90 text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-400 min-h-[40px]"
+            className={`w-full px-3 py-2 rounded-xl border text-xs font-bold text-slate-900 focus:outline-none min-h-[40px] ${
+              duplicateCheck.isTitleDuplicate
+                ? 'bg-rose-50/50 border-rose-400 focus:border-rose-500 text-rose-900'
+                : 'bg-white border-indigo-200/90 focus:border-indigo-400'
+            }`}
           />
         </div>
+
+        {/* Real-time EP Duplicate Guard & Missing Sequence Helper */}
+        {(duplicateCheck.hasDuplicate ||
+          duplicateCheck.seriesEpisodeCount > 0) && (
+          <div className="sm:col-span-12 space-y-2">
+            {duplicateCheck.hasDuplicate ? (
+              <div className="rounded-xl border border-rose-300 bg-rose-50/85 px-3.5 py-2.5 space-y-1.5 text-xs text-rose-900">
+                <div className="flex items-start gap-2 font-bold">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div>
+                      {duplicateCheck.duplicateMessage ||
+                        'พบเลข EP หรือชื่อตอนซ้ำในซีรีส์นี้'}
+                    </div>
+                    <div className="text-[11px] font-medium text-rose-700">
+                      ห้ามสร้าง EP ซ้ำ กรุณาเปลี่ยนเลขตอนหรือชื่อตอนให้ไม่ซ้ำก่อนบันทึก (สามารถข้ามเลขตอนได้)
+                    </div>
+                  </div>
+                </div>
+
+                {duplicateCheck.seriesEpisodeCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pl-6 pt-0.5">
+                    <span className="text-[11px] font-semibold text-rose-800">
+                      {duplicateCheck.audit.missingEpisodeNos.length > 0
+                        ? 'เลือกเลขที่ขาดหรือถัดไป:'
+                        : 'ใช้เลขถัดไป:'}
+                    </span>
+                    {duplicateCheck.audit.missingEpisodeNos
+                      .slice(0, 8)
+                      .map((missingNo) => (
+                        <button
+                          key={missingNo}
+                          type="button"
+                          onClick={() => onPickSuggestedEpisodeNo(missingNo)}
+                          disabled={isSaving}
+                          className="px-2 py-0.5 rounded-md bg-white hover:bg-indigo-50 text-indigo-700 border border-rose-200 font-mono tabular-nums text-[11px] font-bold cursor-pointer"
+                        >
+                          EP.{missingNo}
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPickSuggestedEpisodeNo(
+                          duplicateCheck.audit.nextSequentialEpisodeNo
+                        )
+                      }
+                      disabled={isSaving}
+                      className="px-2 py-0.5 rounded-md bg-white hover:bg-indigo-50 text-slate-700 border border-rose-200 font-mono tabular-nums text-[11px] font-bold cursor-pointer"
+                    >
+                      ถัดไป EP.{duplicateCheck.audit.nextSequentialEpisodeNo}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-indigo-100/90 bg-slate-50/75 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-600">
+                  <span className="font-mono tabular-nums font-semibold text-slate-700">
+                    ซีรีส์นี้มีแล้ว {duplicateCheck.seriesEpisodeCount} ตอน (สูงสุด EP.
+                    {duplicateCheck.audit.maxEpisodeNo})
+                  </span>
+                  {duplicateCheck.isSkippingNumber && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-300">
+                        ·
+                      </span>
+                      <span className="font-semibold text-indigo-700">
+                        ข้ามไป EP.{episodeNo} (ยังไม่ซ้ำ · บันทึกได้)
+                      </span>
+                    </>
+                  )}
+                  {duplicateCheck.isFillingMissing && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-300">
+                        ·
+                      </span>
+                      <span className="font-semibold text-emerald-700">
+                        กำลังเติม EP.{episodeNo} ที่ขาดอยู่
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {duplicateCheck.audit.missingEpisodeNos.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-slate-500 font-semibold">
+                      เลขที่ขาด:
+                    </span>
+                    {duplicateCheck.audit.missingEpisodeNos
+                      .slice(0, 6)
+                      .map((missingNo) => (
+                        <button
+                          key={missingNo}
+                          type="button"
+                          onClick={() => onPickSuggestedEpisodeNo(missingNo)}
+                          disabled={isSaving}
+                          className={`px-2 py-0.5 rounded-md border font-mono tabular-nums font-bold cursor-pointer ${
+                            episodeNo === missingNo
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
+                          }`}
+                        >
+                          EP.{missingNo}
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="sm:col-span-4 space-y-1">
           <label className="block text-xs font-bold text-slate-700">

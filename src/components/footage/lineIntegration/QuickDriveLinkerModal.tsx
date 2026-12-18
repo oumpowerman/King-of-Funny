@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   FolderCheck,
   RotateCcw,
-  Search,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useCMS } from '../../../context/CMSContext';
@@ -28,11 +27,17 @@ import {
 } from '../../../utils/thaiDateHierarchy';
 import { BaseModal } from '../../ui/BaseModal';
 import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
-import { DateHierarchyFilterBar } from '../DateHierarchyFilterBar';
 import { DriveAutoUploadControlPanel } from './DriveAutoUploadControlPanel';
+import { DriveSettingsAndHealthPanel } from './DriveSettingsAndHealthPanel';
 import { MultiLocalMp4BatchPanel } from './MultiLocalMp4BatchPanel';
+import { QuickDriveFilterBar } from './QuickDriveFilterBar';
 import { QuickDriveLinkerRowCard } from './QuickDriveLinkerRowCard';
+import {
+  QuickDriveModalTab,
+  QuickDriveModalTabBar,
+} from './QuickDriveModalTabBar';
 import { useCloudDriveAutoUploadConfig } from './useCloudDriveAutoUploadConfig';
+import { useProviderHealthMonitor } from './useProviderHealthMonitor';
 import { useQuickDriveBatchUpload } from './useQuickDriveBatchUpload';
 
 interface QuickDriveLinkerModalProps {
@@ -42,16 +47,6 @@ interface QuickDriveLinkerModalProps {
 }
 
 const DEBOUNCE_DELAY_MS = 550;
-const TOP_DROPZONE_COLLAPSED_PREF_KEY =
-  'cms_quick_drive_top_dropzone_collapsed';
-
-function readInitialTopDropzoneOpen(): boolean {
-  try {
-    return window.localStorage.getItem(TOP_DROPZONE_COLLAPSED_PREF_KEY) !== '1';
-  } catch {
-    return true;
-  }
-}
 
 export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   isOpen,
@@ -76,6 +71,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     signInWithGoogle,
   } = useAuth();
 
+  const [activeTab, setActiveTab] = useState<QuickDriveModalTab>('QUEUE');
   const [scopeFilter, setScopeFilter] = useState<'SOCIAL_ONLY' | 'ALL_MISSING'>(
     'ALL_MISSING'
   );
@@ -108,32 +104,19 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     userEmail: currentUser?.email || userProfile?.displayName,
   });
 
+  const healthMonitor = useProviderHealthMonitor(isOpen);
+
   const [dragOverFootageId, setDragOverFootageId] = useState<string | null>(
     null
   );
   const [isSigningInDrive, setIsSigningInDrive] = useState<boolean>(false);
   const [autoFollowActive, setAutoFollowActive] = useState<boolean>(true);
-  const [isMultiMp4Open, setIsMultiMp4Open] = useState<boolean>(
-    readInitialTopDropzoneOpen
-  );
   const [localVideoDrafts, setLocalVideoDrafts] = useState<
     BatchLocalVideoDraft[]
   >([]);
   const [skipAlreadyLinkedLocalTargets, setSkipAlreadyLinkedLocalTargets] =
     useState<boolean>(true);
   const cardRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
-
-  const handleSetMultiMp4Open = useCallback((nextOpen: boolean) => {
-    setIsMultiMp4Open(nextOpen);
-    try {
-      window.localStorage.setItem(
-        TOP_DROPZONE_COLLAPSED_PREF_KEY,
-        nextOpen ? '0' : '1'
-      );
-    } catch {
-      // ignore storage quota errors for harmless UI preference
-    }
-  }, []);
 
   const {
     summary: syncSummary,
@@ -283,6 +266,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       resetBatchState();
       setLocalVideoDrafts([]);
       setSkipAlreadyLinkedLocalTargets(true);
+      setActiveTab('QUEUE');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -295,14 +279,14 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
 
   // Smoothly auto-scroll to the active card during batch execution when Auto-Follow is enabled
   useEffect(() => {
-    if (!autoFollowActive || !activeBatchFootageId) {
+    if (!autoFollowActive || !activeBatchFootageId || activeTab !== 'QUEUE') {
       return;
     }
     const el = cardRefsMap.current.get(activeBatchFootageId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [autoFollowActive, activeBatchFootageId]);
+  }, [autoFollowActive, activeBatchFootageId, activeTab]);
 
   const handleCloseModal = useCallback(() => {
     abortBatch();
@@ -428,6 +412,10 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const hasResolvedRootFolder = Boolean(
     extractGoogleDriveFolderId(autoUploadConfig.rootParentFolderUrlOrId)
   );
+  const hasSettingsAttention =
+    !hasResolvedRootFolder ||
+    healthMonitor.healthSnapshot.rapidApiQuota?.status === 'EXHAUSTED' ||
+    healthMonitor.healthSnapshot.rapidApiQuota?.status === 'AUTH_ERROR';
 
   const headerRight = (
     <div className="flex items-center gap-2 text-xs font-mono tabular-nums shrink-0 pr-1">
@@ -448,53 +436,14 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   );
 
   const headerContent = (
-    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-      <div className="grid grid-cols-2 sm:flex items-center gap-1 p-0.5 bg-indigo-50/75 border border-indigo-100 rounded-xl shrink-0">
-        <button
-          type="button"
-          onClick={() => setScopeFilter('ALL_MISSING')}
-          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-            scopeFilter === 'ALL_MISSING'
-              ? 'bg-white text-indigo-950 shadow-2xs border border-indigo-200/80'
-              : 'text-slate-600 hover:text-indigo-900 border border-transparent'
-          }`}
-        >
-          ทั้งหมด ({remainingMissingCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setScopeFilter('SOCIAL_ONLY')}
-          className={`py-1 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-            scopeFilter === 'SOCIAL_ONLY'
-              ? 'bg-white text-indigo-950 shadow-2xs border border-indigo-200/80'
-              : 'text-slate-600 hover:text-indigo-900 border border-transparent'
-          }`}
-        >
-          มีลิงก์ Social ({socialOnlyCount})
-        </button>
-      </div>
-
-      <div className="relative flex-1 min-w-0">
-        <Search className="w-3.5 h-3.5 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="ค้นหารหัส ชื่อคลิป หรือคำสร้อย..."
-          className="w-full pl-8 pr-7 py-1.5 text-xs bg-white/85 border border-indigo-100 rounded-xl focus:outline-hidden focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/50 text-slate-800 placeholder:text-slate-400 transition-colors"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label="ล้างคำค้นหา"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-    </div>
+    <QuickDriveModalTabBar
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      remainingMissingCount={remainingMissingCount}
+      localDraftCount={localVideoDrafts.length}
+      isLocalBatchUploading={localBatchUploadStatus.isRunning}
+      hasSettingsAttention={hasSettingsAttention}
+    />
   );
 
   const footer = (
@@ -528,193 +477,232 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
       footer={footer}
       maxWidthClass="max-w-5xl"
       heightClass="h-[92dvh] max-h-[92dvh] sm:h-[88vh] sm:max-h-[88vh]"
-      bodyClassName="p-3 sm:p-4 bg-white/45 space-y-2"
+      bodyClassName="p-3 sm:p-4 bg-white/45 space-y-2.5"
     >
-      {/* Compact 1-Line Drive Auto-Upload Control Strip */}
-      <DriveAutoUploadControlPanel
-        config={autoUploadConfig}
-        onUpdateConfig={handleUpdateAutoUploadConfig}
-        savedFolders={savedFolders}
-        cloudSyncState={cloudSyncState}
-        cloudSyncError={cloudSyncError}
-        folderResolutionStatus={folderResolutionStatus}
-        folderResolutionMessage={folderResolutionMessage}
-        deletingFolderId={deletingFolderId}
-        onSelectSavedFolder={(preset) =>
-          void handleSelectSavedFolderPreset(preset)
-        }
-        onDeleteSavedFolder={(folderId) =>
-          void handleDeleteSavedFolderPreset(folderId)
-        }
-        onRetryCloudSync={handleRetryCloudSync}
-        isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
-        isSigningInDrive={isSigningInDrive}
-        onConnectGoogleDrive={handleConnectGoogleDrive}
-        eligibleSocialQueueCount={eligibleSocialQueueItems.length}
-        batchStatus={batchStatus}
-        autoFollowActive={autoFollowActive}
-        onToggleAutoFollow={() => setAutoFollowActive((prev) => !prev)}
-        onStartBatchQueue={() => void handleStartBatchQueue()}
-        onStopBatchQueue={handleStopBatchQueue}
-        isMultiMp4Open={isMultiMp4Open}
-        multiMp4Count={localVideoDrafts.length}
-        isLocalBatchUploading={localBatchUploadStatus.isRunning}
-        onToggleMultiMp4={() => handleSetMultiMp4Open(!isMultiMp4Open)}
-      />
+      {activeTab === 'QUEUE' && (
+        <>
+          {/* Slim 1-Line Drive Control & Run Queue Strip */}
+          <DriveAutoUploadControlPanel
+            config={autoUploadConfig}
+            savedFolders={savedFolders}
+            isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
+            isSigningInDrive={isSigningInDrive}
+            onConnectGoogleDrive={handleConnectGoogleDrive}
+            eligibleSocialQueueCount={eligibleSocialQueueItems.length}
+            batchStatus={batchStatus}
+            autoFollowActive={autoFollowActive}
+            onToggleAutoFollow={() => setAutoFollowActive((prev) => !prev)}
+            onStartBatchQueue={() => void handleStartBatchQueue()}
+            onStopBatchQueue={handleStopBatchQueue}
+            isLocalBatchUploading={localBatchUploadStatus.isRunning}
+            healthMonitor={healthMonitor}
+            onOpenSettingsTab={() => setActiveTab('SETTINGS')}
+          />
 
-      {/* Always-Visible Collapsible Slim Multi-File .mp4 Dropzone & Preview Panel */}
-      <MultiLocalMp4BatchPanel
-        isOpen={isMultiMp4Open}
-        drafts={localVideoDrafts}
-        queueFootages={queueFootages}
-        getLiveTitle={getLiveFootageTitle}
-        getLiveDriveUrl={getLiveFootageDriveUrl}
-        hasRootFolder={hasResolvedRootFolder}
-        isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
-        skipAlreadyLinked={skipAlreadyLinkedLocalTargets}
-        uploadStatus={localBatchUploadStatus}
-        onToggleSkipAlreadyLinked={handleToggleSkipAlreadyLinked}
-        onAddFiles={handleAddLocalVideoFiles}
-        onChangeTarget={handleChangeLocalDraftTarget}
-        onRemoveDraft={handleRemoveLocalDraft}
-        onClearDrafts={handleClearLocalDrafts}
-        onStartUpload={() =>
-          void handleStartLocalFilesBatchUpload({
-            drafts: localVideoDrafts,
-            queueFootages,
-            skipAlreadyLinked: skipAlreadyLinkedLocalTargets,
-            onUpdateDraftStatus: handleUpdateLocalDraftStatus,
-          })
-        }
-        onStopUpload={handleStopLocalFilesBatchUpload}
-        onReconnectDrive={() => void handleConnectGoogleDrive()}
-        onCollapse={() => handleSetMultiMp4Open(false)}
-      />
+          {/* Single-Row Search + Scope + Type + On-Demand Date Filter */}
+          <QuickDriveFilterBar
+            items={queueFootages}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            scopeFilter={scopeFilter}
+            onScopeChange={setScopeFilter}
+            allMissingCount={remainingMissingCount}
+            socialOnlyCount={socialOnlyCount}
+            dateFilter={dateHierarchyFilter}
+            onDateFilterChange={setDateHierarchyFilter}
+          />
 
-      {/* 4-Tier Hierarchy Filter Strip (Year -> Month -> Day -> 2 Workflow Subfolders) */}
-      <DateHierarchyFilterBar
-        items={queueFootages}
-        filter={dateHierarchyFilter}
-        onChange={setDateHierarchyFilter}
-        compact
-      />
-
-      {filteredItems.length === 0 ? (
-        <div className="min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <h3 className="text-sm font-bold text-slate-900">
-            ไม่พบรายการที่ตรงกับตัวกรอง
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {isDateHierarchyFilterActive(dateHierarchyFilter) || searchQuery
-              ? 'ลองเปลี่ยนปี / เดือน / วันที่ / โฟลเดอร์ย่อย หรือกดล้างตัวกรองเพื่อดูรายการทั้งหมด'
-              : 'ฟุตเทจทั้งหมดในหมวดนี้มีลิงก์ครบถ้วนแล้ว'}
-          </p>
-          {(isDateHierarchyFilterActive(dateHierarchyFilter) || searchQuery) && (
-            <button
-              type="button"
-              onClick={() => {
-                setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
-                setSearchQuery('');
-              }}
-              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-              <span>ล้างตัวกรองทั้งหมด</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        filteredItems.map((ft) => {
-          const basePunchline =
-            typeof ft.punchlineNote === 'string'
-              ? ft.punchlineNote
-              : extractDefaultRankFields(ft).punchlineNote;
-
-          return (
-            <QuickDriveLinkerRowCard
-              key={ft.id}
-              footage={ft}
-              liveTitle={getFieldValue(ft.id, 'title', ft.title)}
-              livePunchline={
-                getFieldValue(ft.id, 'punchlineNote', basePunchline) ?? ''
-              }
-              liveDriveUrl={getFieldValue(
-                ft.id,
-                'driveFileUrl',
-                ft.driveFileUrl || ''
+          {filteredItems.length === 0 ? (
+            <div className="min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">
+                ไม่พบรายการที่ตรงกับตัวกรอง
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isDateHierarchyFilterActive(dateHierarchyFilter) || searchQuery
+                  ? 'ลองเปลี่ยนเงื่อนไขวันที่ ประเภท หรือคำค้นหา หรือกดล้างตัวกรองเพื่อดูรายการทั้งหมด'
+                  : 'ฟุตเทจทั้งหมดในหมวดนี้มีลิงก์ครบถ้วนแล้ว'}
+              </p>
+              {(isDateHierarchyFilterActive(dateHierarchyFilter) ||
+                searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
+                    setSearchQuery('');
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                  <span>ล้างตัวกรองทั้งหมด</span>
+                </button>
               )}
-              autoUploadConfig={autoUploadConfig}
-              isCopied={copiedId === ft.id}
-              rowSyncStatus={getItemStatus(ft.id)}
-              uploadProgress={itemUploadProgressMap[ft.id]}
-              isBatchActive={
-                (batchStatus.isRunning &&
-                  batchStatus.currentFootageId === ft.id) ||
-                (localBatchUploadStatus.isRunning &&
-                  localBatchUploadStatus.currentFootageId === ft.id)
-              }
-              cardRef={(el) => {
-                if (el) {
-                  cardRefsMap.current.set(ft.id, el);
-                } else {
-                  cardRefsMap.current.delete(ft.id);
-                }
-              }}
-              isDragOver={dragOverFootageId === ft.id}
-              onDragOverCard={(id, e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (dragOverFootageId !== id) {
-                  setDragOverFootageId(id);
-                }
-              }}
-              onDragLeaveCard={(id, e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (dragOverFootageId === id) {
-                  setDragOverFootageId(null);
-                }
-              }}
-              onDropFileOnCard={handleCardFileDrop}
-              onAutoUploadItem={(item, file) => {
-                void handleSingleItemAutoUpload(item, file);
-              }}
-              onCopyFileName={(id, name) => {
-                void handleCopyFileName(id, name);
-              }}
-              onTitleChange={(id, nextTitle) => {
-                scheduleUpdate(id, { title: nextTitle });
-              }}
-              onPunchlineChange={(id, nextPunchline) => {
-                const synced = buildFootageCatchphraseUpdate(ft, {
-                  punchlineNote: nextPunchline,
-                });
-                scheduleUpdate(id, synced);
-              }}
-              onDriveUrlChange={(id, nextUrl) => {
-                scheduleUpdate(id, { driveFileUrl: nextUrl });
-              }}
-              onDrivePaste={handleDrivePaste}
-              onFlushItem={(id) => {
-                void flushItem(id);
-              }}
-              onRetrySyncItem={(id) => {
-                void retryItem(id);
-              }}
-              onOpenFullEdit={
-                onSelectForTraceability
-                  ? (id) => {
-                      void flushAll();
-                      onSelectForTraceability(id);
+            </div>
+          ) : (
+            filteredItems.map((ft) => {
+              const basePunchline =
+                typeof ft.punchlineNote === 'string'
+                  ? ft.punchlineNote
+                  : extractDefaultRankFields(ft).punchlineNote;
+
+              return (
+                <QuickDriveLinkerRowCard
+                  key={ft.id}
+                  footage={ft}
+                  liveTitle={getFieldValue(ft.id, 'title', ft.title)}
+                  livePunchline={
+                    getFieldValue(ft.id, 'punchlineNote', basePunchline) ?? ''
+                  }
+                  liveDriveUrl={getFieldValue(
+                    ft.id,
+                    'driveFileUrl',
+                    ft.driveFileUrl || ''
+                  )}
+                  autoUploadConfig={autoUploadConfig}
+                  isCopied={copiedId === ft.id}
+                  rowSyncStatus={getItemStatus(ft.id)}
+                  uploadProgress={itemUploadProgressMap[ft.id]}
+                  isBatchActive={
+                    (batchStatus.isRunning &&
+                      batchStatus.currentFootageId === ft.id) ||
+                    (localBatchUploadStatus.isRunning &&
+                      localBatchUploadStatus.currentFootageId === ft.id)
+                  }
+                  cardRef={(el) => {
+                    if (el) {
+                      cardRefsMap.current.set(ft.id, el);
+                    } else {
+                      cardRefsMap.current.delete(ft.id);
                     }
-                  : undefined
-              }
-            />
-          );
-        })
+                  }}
+                  isDragOver={dragOverFootageId === ft.id}
+                  onDragOverCard={(id, e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragOverFootageId !== id) {
+                      setDragOverFootageId(id);
+                    }
+                  }}
+                  onDragLeaveCard={(id, e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragOverFootageId === id) {
+                      setDragOverFootageId(null);
+                    }
+                  }}
+                  onDropFileOnCard={handleCardFileDrop}
+                  onAutoUploadItem={(item, file) => {
+                    void handleSingleItemAutoUpload(item, file);
+                  }}
+                  onCopyFileName={(id, name) => {
+                    void handleCopyFileName(id, name);
+                  }}
+                  onTitleChange={(id, nextTitle) => {
+                    scheduleUpdate(id, { title: nextTitle });
+                  }}
+                  onPunchlineChange={(id, nextPunchline) => {
+                    const synced = buildFootageCatchphraseUpdate(ft, {
+                      punchlineNote: nextPunchline,
+                    });
+                    scheduleUpdate(id, synced);
+                  }}
+                  onDriveUrlChange={(id, nextUrl) => {
+                    scheduleUpdate(id, { driveFileUrl: nextUrl });
+                  }}
+                  onDrivePaste={handleDrivePaste}
+                  onFlushItem={(id) => {
+                    void flushItem(id);
+                  }}
+                  onRetrySyncItem={(id) => {
+                    void retryItem(id);
+                  }}
+                  onOpenFullEdit={
+                    onSelectForTraceability
+                      ? (id) => {
+                          void flushAll();
+                          onSelectForTraceability(id);
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })
+          )}
+        </>
+      )}
+
+      {activeTab === 'MULTI_MP4' && (
+        <div className="space-y-2.5">
+          {!hasResolvedRootFolder && (
+            <div className="px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-950">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>ยังไม่ได้เลือกโฟลเดอร์ Google Drive หลักสำหรับเก็บไฟล์</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('SETTINGS')}
+                className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-bold cursor-pointer shrink-0"
+              >
+                ไปตั้งค่าโฟลเดอร์
+              </button>
+            </div>
+          )}
+
+          <MultiLocalMp4BatchPanel
+            isOpen
+            standalone
+            drafts={localVideoDrafts}
+            queueFootages={queueFootages}
+            getLiveTitle={getLiveFootageTitle}
+            getLiveDriveUrl={getLiveFootageDriveUrl}
+            hasRootFolder={hasResolvedRootFolder}
+            isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
+            skipAlreadyLinked={skipAlreadyLinkedLocalTargets}
+            uploadStatus={localBatchUploadStatus}
+            onToggleSkipAlreadyLinked={handleToggleSkipAlreadyLinked}
+            onAddFiles={handleAddLocalVideoFiles}
+            onChangeTarget={handleChangeLocalDraftTarget}
+            onRemoveDraft={handleRemoveLocalDraft}
+            onClearDrafts={handleClearLocalDrafts}
+            onStartUpload={() =>
+              void handleStartLocalFilesBatchUpload({
+                drafts: localVideoDrafts,
+                queueFootages,
+                skipAlreadyLinked: skipAlreadyLinkedLocalTargets,
+                onUpdateDraftStatus: handleUpdateLocalDraftStatus,
+              })
+            }
+            onStopUpload={handleStopLocalFilesBatchUpload}
+            onReconnectDrive={() => void handleConnectGoogleDrive()}
+          />
+        </div>
+      )}
+
+      {activeTab === 'SETTINGS' && (
+        <DriveSettingsAndHealthPanel
+          config={autoUploadConfig}
+          onUpdateConfig={handleUpdateAutoUploadConfig}
+          savedFolders={savedFolders}
+          cloudSyncState={cloudSyncState}
+          cloudSyncError={cloudSyncError}
+          folderResolutionStatus={folderResolutionStatus}
+          folderResolutionMessage={folderResolutionMessage}
+          deletingFolderId={deletingFolderId}
+          onSelectSavedFolder={(preset) =>
+            void handleSelectSavedFolderPreset(preset)
+          }
+          onDeleteSavedFolder={(folderId) =>
+            void handleDeleteSavedFolderPreset(folderId)
+          }
+          onRetryCloudSync={handleRetryCloudSync}
+          isDriveConnected={isGoogleDriveConnected && Boolean(driveAccessToken)}
+          isSigningInDrive={isSigningInDrive}
+          onConnectGoogleDrive={handleConnectGoogleDrive}
+          healthMonitor={healthMonitor}
+        />
       )}
     </BaseModal>
   );

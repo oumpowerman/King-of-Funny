@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  Database,
   FolderSearch,
   Loader2,
   X,
@@ -17,6 +18,7 @@ interface DriveImporterStepScanProps {
   scanError: string | null;
   onScanFolder: () => void;
   onCancelScan: () => void;
+  onOpenVaultRankMode: () => void;
 }
 
 export const DriveImporterStepScan: React.FC<DriveImporterStepScanProps> = ({
@@ -29,6 +31,7 @@ export const DriveImporterStepScan: React.FC<DriveImporterStepScanProps> = ({
   scanError,
   onScanFolder,
   onCancelScan,
+  onOpenVaultRankMode,
 }) => {
   return (
     <div className="space-y-4">
@@ -119,8 +122,19 @@ export const DriveImporterStepScan: React.FC<DriveImporterStepScanProps> = ({
             </button>
           )}
         </div>
-        <div className="text-[11px] text-slate-500">
-          รองรับโฟลเดอร์ที่มีฟุต 5 คลิปหรือมากกว่า · คลิปที่เคยลงคลังไปแล้วจะถูกดึงมาแสดงและเลือกใช้ซ้ำได้โดยไม่สร้างรายการฟุตซ้ำ
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>
+            รองรับโฟลเดอร์ที่มีฟุต 1–5+ คลิป · คละและสลับใช้ฟุตที่มีในคลังระบบได้ในขั้นตอนถัดไป
+          </span>
+          <button
+            type="button"
+            onClick={onOpenVaultRankMode}
+            disabled={isScanning}
+            className="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-800 font-bold cursor-pointer disabled:opacity-50"
+          >
+            <Database className="w-3.5 h-3.5" />
+            <span>หรือเลือกจากคลังฟุตในระบบเลย</span>
+          </button>
         </div>
       </div>
 

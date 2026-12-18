@@ -145,16 +145,6 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
           <span className="text-slate-300" aria-hidden="true">
             ·
           </span>
-          <span
-            className="font-mono tabular-nums text-indigo-700 font-semibold truncate max-w-[260px] sm:max-w-[380px]"
-            title={`โครงสร้างโฟลเดอร์ปลายทางบน Google Drive: ${target4TierFolderPath}`}
-          >
-            {target4TierFolderPath}
-          </span>
-
-          <span className="text-slate-300" aria-hidden="true">
-            ·
-          </span>
           {isDriveReady ? (
             <span className="inline-flex items-center gap-0.5 font-bold text-emerald-700">
               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -288,6 +278,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             onBlur={() => onFlushItem(footage.id)}
             placeholder="แปะลิงก์ Google Drive..."
             aria-label="ลิงก์ Google Drive"
+            title={`โฟลเดอร์ปลายทาง: ${target4TierFolderPath}`}
             className={`w-full h-full min-h-[34px] pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-xl border focus:outline-hidden transition-colors ${
               isDriveReady
                 ? 'bg-white border-emerald-300/90 text-emerald-950 focus:ring-2 focus:ring-emerald-200/50'

@@ -1,10 +1,14 @@
+import type { EpisodeRankingSlot } from '../types/episode.types';
 import type { ComputedFootage } from '../types/footage.types';
 import type { RankNumber } from '../components/episodes/builder/builder.types';
 import type { DiscoveredDriveVideo } from '../services/driveScannerService';
 import { extractGoogleDriveFileId } from '../services/driveScannerService';
-import { cleanFootageTitle } from './fileNameGenerator';
+import { extractDefaultRankFields } from './episodeScriptGenerator';
+import { cleanFootageTitle, hasRealDriveLink } from './fileNameGenerator';
 
 export const RANK_DISPLAY_ORDER_5_TO_1: RankNumber[] = [5, 4, 3, 2, 1];
+
+export type DriveRankSlotSourceType = 'DRIVE' | 'VAULT';
 
 export interface DriveCandidateClip {
   driveFileId: string;
@@ -27,7 +31,9 @@ export interface DriveCandidateClip {
 
 export interface DriveRankSlotDraft {
   rank: RankNumber;
+  sourceType: DriveRankSlotSourceType | null;
   candidate: DriveCandidateClip | null;
+  vaultFootage: ComputedFootage | null;
   rankTitle: string;
   punchlineNote: string;
   mascotScript: string;
@@ -132,14 +138,41 @@ export function matchDriveVideosToVault(
   });
 }
 
-export function createEmptyDriveRankSlots(): DriveRankSlotDraft[] {
-  return RANK_DISPLAY_ORDER_5_TO_1.map((rank) => ({
+export function createEmptyRankSlotDraft(rank: RankNumber): DriveRankSlotDraft {
+  return {
     rank,
+    sourceType: null,
     candidate: null,
+    vaultFootage: null,
     rankTitle: '',
     punchlineNote: '',
     mascotScript: '',
-  }));
+  };
+}
+
+export function createEmptyDriveRankSlots(): DriveRankSlotDraft[] {
+  return RANK_DISPLAY_ORDER_5_TO_1.map(createEmptyRankSlotDraft);
+}
+
+export function isRankSlotFilled(slot: DriveRankSlotDraft): boolean {
+  return Boolean(
+    (slot.sourceType === 'DRIVE' && slot.candidate) ||
+      (slot.sourceType === 'VAULT' && slot.vaultFootage) ||
+      slot.candidate ||
+      slot.vaultFootage
+  );
+}
+
+export function getRankSlotResolvedFootageId(
+  slot: DriveRankSlotDraft
+): string | null {
+  if (slot.sourceType === 'VAULT' && slot.vaultFootage) {
+    return slot.vaultFootage.id;
+  }
+  if (slot.candidate?.matchedFootage) {
+    return slot.candidate.matchedFootage.id;
+  }
+  return null;
 }
 
 export function buildRankSlotDraftFromCandidate(
@@ -147,15 +180,64 @@ export function buildRankSlotDraftFromCandidate(
   candidate: DriveCandidateClip
 ): DriveRankSlotDraft {
   const matched = candidate.matchedFootage;
+  const extracted = extractDefaultRankFields(matched);
   return {
     rank,
+    sourceType: 'DRIVE',
     candidate,
-    rankTitle: matched?.title || candidate.cleanTitle,
-    punchlineNote: matched?.punchlineNote || '',
+    vaultFootage: null,
+    rankTitle: extracted.rankTitle || matched?.title || candidate.cleanTitle,
+    punchlineNote: extracted.punchlineNote || matched?.punchlineNote || '',
     mascotScript: matched?.mascotNotes
       ? `อันดับที่ ${rank}: ${matched.mascotNotes}`
       : `อันดับที่ ${rank}: ${candidate.cleanTitle}`,
   };
+}
+
+export function buildRankSlotDraftFromVaultFootage(
+  rank: RankNumber,
+  footage: ComputedFootage
+): DriveRankSlotDraft {
+  const extracted = extractDefaultRankFields(footage);
+  const displayTitle = extracted.rankTitle || footage.title;
+  return {
+    rank,
+    sourceType: 'VAULT',
+    candidate: null,
+    vaultFootage: footage,
+    rankTitle: displayTitle,
+    punchlineNote: extracted.punchlineNote || footage.punchlineNote || '',
+    mascotScript: footage.mascotNotes
+      ? `อันดับที่ ${rank}: ${footage.mascotNotes}`
+      : `อันดับที่ ${rank}: ${displayTitle}`,
+  };
+}
+
+const COOLDOWN_SORT_PRIORITY: Record<ComputedFootage['cooldownStatus'], number> = {
+  NEW_UNTOUCHED: 0,
+  READY_FRESH: 1,
+  HIGH_VELOCITY_WARNING: 2,
+  RECENT_COOLDOWN: 3,
+};
+
+export function sortVaultFootagesForPicker(
+  footages: ComputedFootage[]
+): ComputedFootage[] {
+  return [...footages].sort((a, b) => {
+    const aHasDrive = hasRealDriveLink(a.driveFileUrl) ? 0 : 1;
+    const bHasDrive = hasRealDriveLink(b.driveFileUrl) ? 0 : 1;
+    if (aHasDrive !== bHasDrive) return aHasDrive - bHasDrive;
+
+    const aPrio = COOLDOWN_SORT_PRIORITY[a.cooldownStatus] ?? 9;
+    const bPrio = COOLDOWN_SORT_PRIORITY[b.cooldownStatus] ?? 9;
+    if (aPrio !== bPrio) return aPrio - bPrio;
+
+    if (a.totalUsageCount !== b.totalUsageCount) {
+      return a.totalUsageCount - b.totalUsageCount;
+    }
+
+    return a.title.localeCompare(b.title, 'th');
+  });
 }
 
 /**
@@ -201,13 +283,7 @@ export function buildAutoRankedSlotsFromCandidates(
   return RANK_DISPLAY_ORDER_5_TO_1.map((rank) => {
     const cand = slotMap.get(rank) || null;
     if (!cand) {
-      return {
-        rank,
-        candidate: null,
-        rankTitle: '',
-        punchlineNote: '',
-        mascotScript: '',
-      };
+      return createEmptyRankSlotDraft(rank);
     }
     return buildRankSlotDraftFromCandidate(rank, cand);
   });
@@ -220,6 +296,68 @@ export function formatDriveFileSize(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function buildResolvedRankingsForSave(
+  rankSlots: DriveRankSlotDraft[],
+  newIdByDriveFileId: Map<string, string>
+): EpisodeRankingSlot[] {
+  return rankSlots.map((slot) => {
+    if (slot.sourceType === 'VAULT' && slot.vaultFootage) {
+      const ft = slot.vaultFootage;
+      const resolvedTitle = slot.rankTitle.trim() || ft.title;
+      return {
+        rank: slot.rank,
+        footageId: ft.id,
+        rankTitle: resolvedTitle,
+        punchlineNote: slot.punchlineNote.trim(),
+        isCustomOverride: Boolean(
+          slot.rankTitle.trim() && slot.rankTitle.trim() !== ft.title
+        ),
+        mascotScript:
+          slot.mascotScript || `อันดับที่ ${slot.rank}: ${resolvedTitle}`,
+        snapshotNote:
+          ft.totalUsageCount > 0
+            ? `เลือกจากคลังระบบ (ใช้ซ้ำครั้งที่ ${ft.totalUsageCount + 1})`
+            : 'เลือกจากคลังระบบ',
+      };
+    }
+
+    if (slot.sourceType === 'DRIVE' && slot.candidate) {
+      const cand = slot.candidate;
+      const resolvedFootageId =
+        cand.matchedFootage?.id ||
+        newIdByDriveFileId.get(cand.driveFileId) ||
+        null;
+      const resolvedTitle = slot.rankTitle.trim() || cand.cleanTitle;
+      return {
+        rank: slot.rank,
+        footageId: resolvedFootageId,
+        rankTitle: resolvedTitle,
+        punchlineNote: slot.punchlineNote.trim(),
+        isCustomOverride: Boolean(
+          slot.rankTitle.trim() &&
+            slot.rankTitle.trim() !==
+              (cand.matchedFootage?.title || cand.cleanTitle)
+        ),
+        mascotScript:
+          slot.mascotScript || `อันดับที่ ${slot.rank}: ${resolvedTitle}`,
+        snapshotNote: cand.matchedFootage
+          ? cand.usageCount > 0
+            ? `นำเข้าจาก Drive (ใช้ซ้ำครั้งที่ ${cand.usageCount + 1})`
+            : 'นำเข้าจาก Drive (ฟุตที่มีในคลัง)'
+          : 'นำเข้าจาก Drive โฟลเดอร์ใหม่',
+      };
+    }
+
+    return {
+      rank: slot.rank,
+      footageId: null,
+      rankTitle: '',
+      punchlineNote: '',
+      mascotScript: '',
+    };
+  });
 }
 
 /**

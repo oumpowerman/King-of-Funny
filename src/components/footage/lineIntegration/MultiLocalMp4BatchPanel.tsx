@@ -42,7 +42,8 @@ interface MultiLocalMp4BatchPanelProps {
   onStartUpload: () => void;
   onStopUpload: () => void;
   onReconnectDrive: () => void;
-  onCollapse: () => void;
+  onCollapse?: () => void;
+  standalone?: boolean;
 }
 
 const MATCH_SOURCE_META: Record<
@@ -90,6 +91,7 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
   onStopUpload,
   onReconnectDrive,
   onCollapse,
+  standalone = false,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -268,16 +270,18 @@ export const MultiLocalMp4BatchPanel: React.FC<MultiLocalMp4BatchPanelProps> = (
                   <span>เลือกไฟล์</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={uploadStatus.isRunning}
-                  onClick={onCollapse}
-                  aria-label="ซ่อนแถบลากไฟล์ด้านบน"
-                  title="ซ่อนแถบลากไฟล์ด้านบน"
-                  className="w-7 h-7 rounded-lg border border-slate-200/80 bg-white/85 hover:bg-slate-100 disabled:opacity-40 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
-                >
-                  <ChevronUp className="w-3.5 h-3.5" />
-                </button>
+                {!standalone && onCollapse && (
+                  <button
+                    type="button"
+                    disabled={uploadStatus.isRunning}
+                    onClick={onCollapse}
+                    aria-label="ซ่อนแถบลากไฟล์ด้านบน"
+                    title="ซ่อนแถบลากไฟล์ด้านบน"
+                    className="w-7 h-7 rounded-lg border border-slate-200/80 bg-white/85 hover:bg-slate-100 disabled:opacity-40 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 

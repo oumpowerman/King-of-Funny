@@ -20,6 +20,7 @@ interface DriveImporterStepDoneProps {
   createdEpisode: Episode;
   createdNewFootages: Footage[];
   reusedCountOnSave: number;
+  savedRanksCount: number;
   isDownloadingMaster: boolean;
   masterDownloadPercent: number | null;
   isExportingZip: boolean;
@@ -36,6 +37,7 @@ export const DriveImporterStepDone: React.FC<DriveImporterStepDoneProps> = ({
   createdEpisode,
   createdNewFootages,
   reusedCountOnSave,
+  savedRanksCount,
   isDownloadingMaster,
   masterDownloadPercent,
   isExportingZip,
@@ -61,7 +63,8 @@ export const DriveImporterStepDone: React.FC<DriveImporterStepDoneProps> = ({
           </span>
         </div>
         <div className="text-xs text-emerald-900/85 font-mono tabular-nums pl-6">
-          เพิ่มฟุตใหม่เข้าคลัง {createdNewFootages.length} คลิป · ใช้ฟุตเดิมที่มีในคลัง{' '}
+          ทั้งหมด {savedRanksCount} อันดับ · เพิ่มฟุตใหม่เข้าคลัง{' '}
+          {createdNewFootages.length} คลิป · ใช้ฟุตเดิม/คลังระบบ{' '}
           {reusedCountOnSave} คลิป
           {hasMasterVideo ? ' · แนบคลิปหลังตัดเสร็จบน Drive แล้ว' : ''}
         </div>
@@ -103,7 +106,7 @@ export const DriveImporterStepDone: React.FC<DriveImporterStepDoneProps> = ({
           <span className="truncate font-mono tabular-nums">
             {isExportingZip && zipProgress
               ? `กำลังรวม ZIP ${zipProgress.percent}%`
-              : 'ดาวน์โหลดชุด 5 ฟุต + สคริปต์ (.zip)'}
+              : `ดาวน์โหลดชุด ${savedRanksCount} ฟุต + สคริปต์ (.zip)`}
           </span>
         </button>
 
@@ -128,7 +131,7 @@ export const DriveImporterStepDone: React.FC<DriveImporterStepDoneProps> = ({
 
       {zipResult && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-900 font-mono tabular-nums">
-          ดาวน์โหลด {zipResult.zipFileName} สำเร็จ ({zipResult.includedVideosCount}/5 คลิป)
+          ดาวน์โหลด {zipResult.zipFileName} สำเร็จ ({zipResult.includedVideosCount}/{savedRanksCount} คลิป)
         </div>
       )}
 

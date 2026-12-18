@@ -18,12 +18,6 @@ import {
   parseManualMediaLink,
   uploadEpisodeMediaToDrive,
 } from '../../../../services/episodeMediaDriveService';
-import {
-  EpisodeZipExportError,
-  EpisodeZipExportProgress,
-  EpisodeZipExportResult,
-  exportEpisodeProductionZip,
-} from '../../../../services/episodeZipExportService';
 import type {
   Episode,
   EpisodeRankingSlot,
@@ -31,7 +25,7 @@ import type {
   MasterVideoInfo,
   PublishSlot,
 } from '../../../../types/episode.types';
-import type { ComputedFootage, Footage } from '../../../../types/footage.types';
+import type { Footage } from '../../../../types/footage.types';
 import type { CategoryTag } from '../../../../types/tag.types';
 import { getReferenceTodayDate } from '../../../../utils/cooldownCalculator';
 import {
@@ -46,20 +40,23 @@ import {
 } from '../../../../utils/fileNameGenerator';
 import {
   buildAutoRankedSlotsFromCandidates,
-  buildRankSlotDraftFromCandidate,
-  createEmptyDriveRankSlots,
-  downloadAuthenticatedDriveFileToDisk,
+  buildResolvedRankingsForSave,
   DriveCandidateClip,
-  DriveRankSlotDraft,
+  isRankSlotFilled,
   matchDriveVideosToVault,
-  RANK_DISPLAY_ORDER_5_TO_1,
 } from '../../../../utils/driveEpisodeImporterHelpers';
-import type { RankNumber } from '../../builder/builder.types';
+import { checkDriveEpisodeDuplicate } from '../../../../utils/driveEpisodeDuplicateCheck';
 import type { CategoryRankingItem } from './useMasterArchiveMetrics';
+import { useDriveImporterExport } from './useDriveImporterExport';
+import { useDriveRankSlots } from './useDriveRankSlots';
 
 export type DriveImporterStep = 'SCAN' | 'RANK' | 'METADATA' | 'DONE';
-export type DriveCandidateFilterMode = 'ALL' | 'NEW_ONLY' | 'EXISTING_ONLY';
 export type DriveMasterAttachMode = 'NONE' | 'UPLOAD_FILE' | 'DRIVE_LINK';
+export type {
+  DriveCandidateFilterMode,
+  DrivePickerSourceTab,
+  VaultReadinessFilterMode,
+} from './useDriveRankSlots';
 
 interface UseDriveEpisodeImporterProps {
   isOpen: boolean;
@@ -99,13 +96,11 @@ export function useDriveEpisodeImporter({
   const [candidates, setCandidates] = useState<DriveCandidateClip[]>([]);
   const scanAbortRef = useRef<AbortController | null>(null);
 
-  // Step 2: Candidate selection & Ranking 5..1
-  const [candidateSearch, setCandidateSearch] = useState('');
-  const [candidateFilter, setCandidateFilter] =
-    useState<DriveCandidateFilterMode>('ALL');
-  const [rankSlots, setRankSlots] = useState<DriveRankSlotDraft[]>(
-    createEmptyDriveRankSlots
-  );
+  // Step 2: Unified Drive + System Vault ranking state
+  const rankState = useDriveRankSlots({
+    candidates,
+    computedFootage,
+  });
 
   // Step 3: Episode metadata & Master video attachment
   const [selectedSeriesKey, setSelectedSeriesKey] = useState<string>('__NEW__');
@@ -135,22 +130,11 @@ export function useDriveEpisodeImporter({
   const [saveError, setSaveError] = useState<string | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
 
-  // Step 4: Completion + Downloads
+  // Step 4: Created summary & export delegation
   const [createdEpisode, setCreatedEpisode] = useState<Episode | null>(null);
   const [createdNewFootages, setCreatedNewFootages] = useState<Footage[]>([]);
   const [reusedCountOnSave, setReusedCountOnSave] = useState(0);
-  const [isDownloadingMaster, setIsDownloadingMaster] = useState(false);
-  const [masterDownloadPercent, setMasterDownloadPercent] = useState<number | null>(
-    null
-  );
-  const [isExportingZip, setIsExportingZip] = useState(false);
-  const [zipProgress, setZipProgress] =
-    useState<EpisodeZipExportProgress | null>(null);
-  const [zipResult, setZipResult] = useState<EpisodeZipExportResult | null>(
-    null
-  );
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const downloadAbortRef = useRef<AbortController | null>(null);
+  const [savedRanksCountOnSave, setSavedRanksCountOnSave] = useState(0);
 
   const channelOptions = useMemo(
     () => resolveAvailableCoverChannels(settings),
@@ -185,6 +169,15 @@ export function useDriveEpisodeImporter({
     return map;
   }, [tags]);
 
+  const exportState = useDriveImporterExport({
+    driveAccessToken,
+    signInWithGoogle,
+    computedFootageMap,
+    tagMap,
+    createdEpisode,
+    createdNewFootages,
+  });
+
   const selectedSeriesItem = useMemo(
     () =>
       selectedSeriesKey !== '__NEW__'
@@ -193,12 +186,26 @@ export function useDriveEpisodeImporter({
     [selectedSeriesKey, categoryRanking]
   );
 
+  const duplicateCheck = useMemo(
+    () =>
+      checkDriveEpisodeDuplicate({
+        episodes,
+        selectedSeriesKey,
+        customSeriesName,
+        episodeNo,
+        title,
+        tagMap,
+      }),
+    [episodes, selectedSeriesKey, customSeriesName, episodeNo, title, tagMap]
+  );
+
   const applySeriesDefaults = useCallback(
     (seriesKey: string) => {
       setSelectedSeriesKey(seriesKey);
       const found = categoryRanking.find((c) => c.seriesKey === seriesKey);
       if (found) {
-        const nextNo = found.sequenceAudit?.recommendedNextEpisodeNo || found.episodeCount + 1;
+        const nextNo =
+          found.sequenceAudit?.recommendedNextEpisodeNo || found.episodeCount + 1;
         setEpisodeNo(nextNo);
         setMainCategoryTagId(
           found.builderTargetTagId || tier1Tags[0]?.id || STAGING_TAG_ID
@@ -214,10 +221,13 @@ export function useDriveEpisodeImporter({
     [categoryRanking, tier1Tags]
   );
 
+  const { resetRankSlotsState, setRankSlots } = rankState;
+  const { resetExportState, abortExport } = exportState;
+
   const resetWorkflow = useCallback(() => {
     scanAbortRef.current?.abort();
     uploadAbortRef.current?.abort();
-    downloadAbortRef.current?.abort();
+    abortExport();
     setStep('SCAN');
     setFolderUrlInput('');
     setIsScanning(false);
@@ -225,16 +235,16 @@ export function useDriveEpisodeImporter({
     setScanError(null);
     setScannedFolderName('');
     setCandidates([]);
-    setCandidateSearch('');
-    setCandidateFilter('ALL');
-    setRankSlots(createEmptyDriveRankSlots());
+    resetRankSlotsState();
     setPublishDate(getReferenceTodayDate());
     setPublishSlot('MORNING_0600');
     setWorkflowStage('3_VIDEO_EDITING');
     setMasterMode('NONE');
     setMasterLocalFile(null);
     setMasterDriveLinkInput('');
-    setSelectedChannelId(channelOptions[0]?.channelId || DEFAULT_COVER_CHANNEL_ID);
+    setSelectedChannelId(
+      channelOptions[0]?.channelId || DEFAULT_COVER_CHANNEL_ID
+    );
     setIsSaving(false);
     setSavePhaseLabel('');
     setUploadProgress(null);
@@ -242,12 +252,8 @@ export function useDriveEpisodeImporter({
     setCreatedEpisode(null);
     setCreatedNewFootages([]);
     setReusedCountOnSave(0);
-    setIsDownloadingMaster(false);
-    setMasterDownloadPercent(null);
-    setIsExportingZip(false);
-    setZipProgress(null);
-    setZipResult(null);
-    setDownloadError(null);
+    setSavedRanksCountOnSave(0);
+    resetExportState();
 
     if (initialSeriesKey && initialSeriesKey.startsWith('SERIES::')) {
       applySeriesDefaults(initialSeriesKey);
@@ -259,17 +265,35 @@ export function useDriveEpisodeImporter({
       setIsTitleManuallyEdited(false);
       setMainCategoryTagId(tier1Tags[0]?.id || STAGING_TAG_ID);
     }
-  }, [applySeriesDefaults, channelOptions, initialSeriesKey, tier1Tags]);
+  }, [
+    abortExport,
+    applySeriesDefaults,
+    channelOptions,
+    initialSeriesKey,
+    resetExportState,
+    resetRankSlotsState,
+    tier1Tags,
+  ]);
 
+  const wasOpenRef = useRef(false);
+  const resetWorkflowRef = useRef(resetWorkflow);
+  const abortExportRef = useRef(abortExport);
+  resetWorkflowRef.current = resetWorkflow;
+  abortExportRef.current = abortExport;
+
+  // Reset workflow strictly when transitioning closed -> open so background CMS syncs
+  // or polling updates never wipe user-pasted links or active ranking slots mid-session.
   useEffect(() => {
-    if (isOpen) {
-      resetWorkflow();
-    } else {
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      resetWorkflowRef.current();
+    } else if (!isOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
       scanAbortRef.current?.abort();
       uploadAbortRef.current?.abort();
-      downloadAbortRef.current?.abort();
+      abortExportRef.current();
     }
-  }, [isOpen, resetWorkflow]);
+  }, [isOpen]);
 
   const handleSelectSeriesKey = (nextKey: string) => {
     if (nextKey === '__NEW__') {
@@ -306,6 +330,25 @@ export function useDriveEpisodeImporter({
       if (baseName) {
         setTitle(buildStandardizedSeriesEpisodeTitle(baseName, safeNo));
       }
+    }
+  };
+
+  const handlePickSuggestedEpisodeNo = (suggestedNo: number) => {
+    const safeNo = Math.max(1, Math.floor(suggestedNo || 1));
+    setEpisodeNo(safeNo);
+    const baseName =
+      selectedSeriesItem?.seriesName ||
+      cleanSeriesDisplayName(customSeriesName || scannedFolderName);
+    if (isTitleManuallyEdited && title.trim()) {
+      if (/(?:EP\.?\s*|ตอนที่\s*|#)\d+\b/i.test(title)) {
+        setTitle(
+          title.replace(/(?:EP\.?\s*|ตอนที่\s*|#)\d+\b/i, `EP.${safeNo}`)
+        );
+      } else {
+        setTitle(`${title.trim()} EP.${safeNo}`);
+      }
+    } else if (baseName) {
+      setTitle(buildStandardizedSeriesEpisodeTitle(baseName, safeNo));
     }
   };
 
@@ -347,14 +390,15 @@ export function useDriveEpisodeImporter({
       setCandidates(matched);
 
       if (matched.length === 0) {
-        setScanError('ไม่พบไฟล์วิดีโอในโฟลเดอร์นี้ กรุณาตรวจสอบลิงก์หรือโฟลเดอร์ย่อย');
+        setScanError(
+          'ไม่พบไฟล์วิดีโอในโฟลเดอร์นี้ กรุณาตรวจสอบลิงก์หรือเลือกใช้ฟุตจากคลังในระบบแทนได้'
+        );
         return;
       }
 
       const initialSlots = buildAutoRankedSlotsFromCandidates(matched);
       setRankSlots(initialSlots);
 
-      // Suggest master video if folder already contains one outside the 5 selected slots
       const pickedIds = new Set(
         initialSlots.map((s) => s.candidate?.driveFileId).filter(Boolean)
       );
@@ -367,7 +411,6 @@ export function useDriveEpisodeImporter({
         setWorkflowStage('4_PUBLISHED');
       }
 
-      // If no series was pre-selected, try matching folder name or pre-fill clean folder name
       if (selectedSeriesKey === '__NEW__' && !customSeriesName.trim()) {
         const cleanFolder = cleanSeriesDisplayName(scanResult.rootFolderName);
         if (cleanFolder) {
@@ -398,163 +441,20 @@ export function useDriveEpisodeImporter({
     }
   };
 
-  // Ranking helpers
-  const selectedCandidateIdsSet = useMemo(() => {
-    const ids = new Set<string>();
-    for (const s of rankSlots) {
-      if (s.candidate) ids.add(s.candidate.driveFileId);
-    }
-    return ids;
-  }, [rankSlots]);
-
-  const filledRanksCount = useMemo(
-    () => rankSlots.filter((s) => Boolean(s.candidate)).length,
-    [rankSlots]
-  );
-
-  const assignCandidateToRank = (
-    candidate: DriveCandidateClip,
-    targetRank: RankNumber
-  ) => {
-    setRankSlots((prev) =>
-      prev.map((slot) => {
-        if (
-          slot.candidate?.driveFileId === candidate.driveFileId &&
-          slot.rank !== targetRank
-        ) {
-          return {
-            rank: slot.rank,
-            candidate: null,
-            rankTitle: '',
-            punchlineNote: '',
-            mascotScript: '',
-          };
-        }
-        if (slot.rank !== targetRank) return slot;
-        return buildRankSlotDraftFromCandidate(targetRank, candidate);
-      })
-    );
-  };
-
-  const toggleCandidateSelection = (candidate: DriveCandidateClip) => {
-    const existingSlot = rankSlots.find(
-      (s) => s.candidate?.driveFileId === candidate.driveFileId
-    );
-    if (existingSlot) {
-      setRankSlots((prev) =>
-        prev.map((s) =>
-          s.rank === existingSlot.rank
-            ? {
-                rank: s.rank,
-                candidate: null,
-                rankTitle: '',
-                punchlineNote: '',
-                mascotScript: '',
-              }
-            : s
-        )
-      );
-      return;
-    }
-
-    const firstEmpty = rankSlots.find((s) => !s.candidate);
-    if (firstEmpty) {
-      assignCandidateToRank(candidate, firstEmpty.rank);
-    }
-  };
-
-  const clearRankSlot = (rank: RankNumber) => {
-    setRankSlots((prev) =>
-      prev.map((s) =>
-        s.rank === rank
-          ? {
-              rank: s.rank,
-              candidate: null,
-              rankTitle: '',
-              punchlineNote: '',
-              mascotScript: '',
-            }
-          : s
-      )
-    );
-  };
-
-  const swapRankSlots = (fromRank: RankNumber, toRank: RankNumber) => {
-    if (fromRank === toRank) return;
-    setRankSlots((prev) => {
-      const fromSlot = prev.find((s) => s.rank === fromRank);
-      const toSlot = prev.find((s) => s.rank === toRank);
-      if (!fromSlot || !toSlot) return prev;
-
-      return prev.map((s) => {
-        if (s.rank === fromRank) {
-          return { ...toSlot, rank: fromRank };
-        }
-        if (s.rank === toRank) {
-          return { ...fromSlot, rank: toRank };
-        }
-        return s;
-      });
-    });
-  };
-
-  const moveRankStep = (rank: RankNumber, direction: 'UP' | 'DOWN') => {
-    const idx = RANK_DISPLAY_ORDER_5_TO_1.indexOf(rank);
-    if (idx === -1) return;
-    const neighborIdx = direction === 'UP' ? idx - 1 : idx + 1;
-    if (neighborIdx < 0 || neighborIdx >= RANK_DISPLAY_ORDER_5_TO_1.length) {
-      return;
-    }
-    swapRankSlots(rank, RANK_DISPLAY_ORDER_5_TO_1[neighborIdx]);
-  };
-
-  const autoArrangeRankSlots = () => {
-    setRankSlots(buildAutoRankedSlotsFromCandidates(candidates));
-  };
-
-  const updateRankSlotField = (
-    rank: RankNumber,
-    field: 'rankTitle' | 'punchlineNote',
-    value: string
-  ) => {
-    setRankSlots((prev) =>
-      prev.map((s) => (s.rank === rank ? { ...s, [field]: value } : s))
-    );
-  };
-
-  const filteredCandidates = useMemo(() => {
-    const q = candidateSearch.trim().toLowerCase();
-    return candidates.filter((c) => {
-      if (candidateFilter === 'NEW_ONLY' && c.isDuplicateInVault) return false;
-      if (candidateFilter === 'EXISTING_ONLY' && !c.isDuplicateInVault) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.cleanTitle.toLowerCase().includes(q) ||
-        (c.matchedFootage?.id || '').toLowerCase().includes(q)
-      );
-    });
-  }, [candidates, candidateFilter, candidateSearch]);
-
-  const vaultBreakdown = useMemo(() => {
-    let newCount = 0;
-    let existingCount = 0;
-    let usedCount = 0;
-    for (const c of candidates) {
-      if (c.isDuplicateInVault) {
-        existingCount++;
-        if (c.usageCount > 0) usedCount++;
-      } else {
-        newCount++;
-      }
-    }
-    return { total: candidates.length, newCount, existingCount, usedCount };
-  }, [candidates]);
+  const handleEnterVaultOnlyRankMode = useCallback(() => {
+    rankState.setPickerTab('SYSTEM_VAULT');
+    setStep('RANK');
+  }, [rankState]);
 
   const handleSaveEpisodeFromDrive = async () => {
-    if (isSaving || filledRanksCount < 5 || !title.trim()) return;
+    if (isSaving || rankState.filledRanksCount < 1 || !title.trim()) return;
+    if (duplicateCheck.hasDuplicate) {
+      setSaveError(
+        duplicateCheck.duplicateMessage ||
+          'เลขตอนหรือชื่อตอนซ้ำกับตอนที่มีอยู่ในซีรีส์นี้แล้ว'
+      );
+      return;
+    }
     setSaveError(null);
     setIsSaving(true);
     setUploadProgress(null);
@@ -565,21 +465,25 @@ export function useDriveEpisodeImporter({
         episodes.map((e) => e.id)
       );
 
-      // 1. Register ONLY brand-new Drive clips into the Footage Vault (existing clips keep their FT-ID)
-      const selectedSlots = rankSlots.filter((s) => Boolean(s.candidate));
+      // 1. Register ONLY brand-new Drive clips into Footage Vault; reuse existing/vault clips
+      const filledSlots = rankState.rankSlots.filter((s) => isRankSlotFilled(s));
       const newCandidatesToCreate: DriveCandidateClip[] = [];
       let reusedCount = 0;
 
-      for (const slot of selectedSlots) {
-        const cand = slot.candidate!;
-        if (cand.matchedFootage) {
+      for (const slot of filledSlots) {
+        if (slot.sourceType === 'VAULT' && slot.vaultFootage) {
           reusedCount++;
-        } else if (
-          !newCandidatesToCreate.some(
-            (n) => n.driveFileId === cand.driveFileId
-          )
-        ) {
-          newCandidatesToCreate.push(cand);
+        } else if (slot.sourceType === 'DRIVE' && slot.candidate) {
+          const cand = slot.candidate;
+          if (cand.matchedFootage) {
+            reusedCount++;
+          } else if (
+            !newCandidatesToCreate.some(
+              (n) => n.driveFileId === cand.driveFileId
+            )
+          ) {
+            newCandidatesToCreate.push(cand);
+          }
         }
       }
 
@@ -611,32 +515,10 @@ export function useDriveEpisodeImporter({
         }
       });
 
-      const resolvedRankings: EpisodeRankingSlot[] = rankSlots.map((slot) => {
-        const cand = slot.candidate!;
-        const resolvedFootageId =
-          cand.matchedFootage?.id ||
-          newIdByDriveFileId.get(cand.driveFileId) ||
-          null;
-        return {
-          rank: slot.rank,
-          footageId: resolvedFootageId,
-          rankTitle: slot.rankTitle.trim() || cand.cleanTitle,
-          punchlineNote: slot.punchlineNote.trim(),
-          isCustomOverride: Boolean(
-            slot.rankTitle.trim() &&
-              slot.rankTitle.trim() !==
-                (cand.matchedFootage?.title || cand.cleanTitle)
-          ),
-          mascotScript:
-            slot.mascotScript ||
-            `อันดับที่ ${slot.rank}: ${slot.rankTitle.trim() || cand.cleanTitle}`,
-          snapshotNote: cand.matchedFootage
-            ? cand.usageCount > 0
-              ? `นำเข้าจาก Drive (ใช้ซ้ำครั้งที่ ${cand.usageCount + 1})`
-              : 'นำเข้าจาก Drive (ฟุตที่มีในคลัง)'
-            : 'นำเข้าจาก Drive โฟลเดอร์ใหม่',
-        };
-      });
+      const resolvedRankings: EpisodeRankingSlot[] = buildResolvedRankingsForSave(
+        rankState.rankSlots,
+        newIdByDriveFileId
+      );
 
       const effectiveSeriesName =
         selectedSeriesItem?.seriesName ||
@@ -657,9 +539,9 @@ export function useDriveEpisodeImporter({
 
       let masterInfoPatch: Partial<MasterVideoInfo> = {
         masterFileName: autoMasterFileName,
-        performanceNote: `สร้างจากโฟลเดอร์ Google Drive${
-          scannedFolderName ? ` (${scannedFolderName})` : ''
-        }`,
+        performanceNote: scannedFolderName
+          ? `สร้างจากโฟลเดอร์ Google Drive (${scannedFolderName})`
+          : 'สร้างจากคลังฟุตเทจและ Drive',
       };
 
       // 2. Upload Master MP4 if user selected a local edited file
@@ -743,11 +625,10 @@ export function useDriveEpisodeImporter({
         }
       }
 
-      // 3. Persist the Episode into Master Archive
+      // 3. Persist Episode into Master Archive
       setSavePhaseLabel('กำลังบันทึกตอนใหม่ลงคลังคลิปหลัก...');
-      const finalWorkflowStage: EpisodeWorkflowStage = masterInfoPatch.masterDriveFileId
-        ? '4_PUBLISHED'
-        : workflowStage;
+      const finalWorkflowStage: EpisodeWorkflowStage =
+        masterInfoPatch.masterDriveFileId ? '4_PUBLISHED' : workflowStage;
 
       const created = saveEpisode({
         id: nextEpId,
@@ -763,7 +644,7 @@ export function useDriveEpisodeImporter({
         publishSlot,
         workflowStage: finalWorkflowStage,
         introMascotScript:
-          'สวัสดีครับชาวเรียงเรื่องลั่น! วันนี้คัด 5 อันดับช็อตเด็ดมาฝากกันครับ!',
+          'สวัสดีครับชาวเรียงเรื่องลั่น! วันนี้คัดช็อตเด็ดมาฝากกันครับ!',
         outroMascotScript:
           'ชอบอันดับไหนคอมเมนต์บอกกันได้ แล้วเจอกันตอนหน้าครับ!',
         rankings: resolvedRankings,
@@ -772,6 +653,7 @@ export function useDriveEpisodeImporter({
 
       setCreatedNewFootages(createdFootagesList);
       setReusedCountOnSave(reusedCount);
+      setSavedRanksCountOnSave(filledSlots.length);
       setCreatedEpisode(created);
       setStep('DONE');
     } catch (err) {
@@ -787,123 +669,6 @@ export function useDriveEpisodeImporter({
     } finally {
       setIsSaving(false);
       setSavePhaseLabel('');
-    }
-  };
-
-  const handleDownloadMasterVideo = async () => {
-    if (!createdEpisode || isDownloadingMaster) return;
-    const driveFileId =
-      createdEpisode.masterVideoInfo?.masterDriveFileId ||
-      extractGoogleDriveFileId(
-        createdEpisode.masterVideoInfo?.masterDriveUrl || ''
-      );
-    if (!driveFileId || driveFileId.startsWith('MASTER-')) {
-      setDownloadError('ตอนนี้ยังไม่มีไฟล์คลิปหลังตัดเสร็จบน Google Drive');
-      return;
-    }
-
-    setDownloadError(null);
-    setIsDownloadingMaster(true);
-    setMasterDownloadPercent(0);
-    const controller = new AbortController();
-    downloadAbortRef.current = controller;
-
-    try {
-      let token = driveAccessToken;
-      if (!token) {
-        token = await signInWithGoogle();
-      }
-      const fileName =
-        createdEpisode.masterVideoInfo?.masterVideoFileName ||
-        createdEpisode.masterVideoInfo?.masterFileName ||
-        `${createdEpisode.id}.mp4`;
-
-      await downloadAuthenticatedDriveFileToDisk({
-        fileId: driveFileId,
-        fileName,
-        accessToken: token,
-        signal: controller.signal,
-        onProgress: (loaded, total) => {
-          if (total > 0) {
-            setMasterDownloadPercent(
-              Math.min(100, Math.round((loaded / total) * 100))
-            );
-          }
-        },
-      });
-      setMasterDownloadPercent(100);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
-        setDownloadError(
-          'สิทธิ์ Google Drive หมดอายุ กรุณากดเชื่อมต่อ Google ใหม่แล้วลองดาวน์โหลดอีกครั้ง'
-        );
-      } else {
-        setDownloadError(
-          err instanceof Error ? err.message : 'ดาวน์โหลดคลิปหลังตัดเสร็จไม่สำเร็จ'
-        );
-      }
-    } finally {
-      setIsDownloadingMaster(false);
-    }
-  };
-
-  const handleExportZipPackage = async () => {
-    if (!createdEpisode || isExportingZip) return;
-    setDownloadError(null);
-    setIsExportingZip(true);
-    setZipProgress(null);
-
-    const controller = new AbortController();
-    downloadAbortRef.current = controller;
-
-    try {
-      let token = driveAccessToken;
-      if (!token) {
-        token = await signInWithGoogle();
-      }
-
-      // Ensure brand-new footages just added are present immediately in map
-      const mergedMap: Record<string, ComputedFootage> = { ...computedFootageMap };
-      for (const ft of createdNewFootages) {
-        if (!mergedMap[ft.id]) {
-          mergedMap[ft.id] = {
-            ...ft,
-            totalUsageCount: 1,
-            usageCount: 1,
-            usageLast30Days: 1,
-            usageLast90Days: 1,
-            daysSinceLastUsed: 0,
-            daysSinceLastUse: 0,
-            daysSinceCreated: 0,
-            averageDaysBetweenUses: null,
-            lastUsedDate: createdEpisode.publishDate,
-            usageHistory: [],
-            coUsedWithMap: {},
-            cooldownStatus: 'RECENT_COOLDOWN',
-            velocitySummaryText: 'เพิ่งสร้างจาก Google Drive',
-          };
-        }
-      }
-
-      const res = await exportEpisodeProductionZip({
-        episode: createdEpisode,
-        computedFootageMap: mergedMap,
-        tagMap,
-        accessToken: token,
-        signal: controller.signal,
-        onProgress: setZipProgress,
-      });
-      setZipResult(res);
-    } catch (err) {
-      if (err instanceof EpisodeZipExportError && err.code === 'ABORTED') {
-        return;
-      }
-      setDownloadError(
-        err instanceof Error ? err.message : 'ส่งออกชุดไฟล์ ZIP ไม่สำเร็จ'
-      );
-    } finally {
-      setIsExportingZip(false);
     }
   };
 
@@ -928,26 +693,13 @@ export function useDriveEpisodeImporter({
     scannedFolderName,
     candidates,
     handleScanFolder,
+    handleEnterVaultOnlyRankMode,
     cancelScan: () => scanAbortRef.current?.abort(),
     // Step 2
-    candidateSearch,
-    setCandidateSearch,
-    candidateFilter,
-    setCandidateFilter,
-    filteredCandidates,
-    vaultBreakdown,
-    rankSlots,
-    selectedCandidateIdsSet,
-    filledRanksCount,
-    assignCandidateToRank,
-    toggleCandidateSelection,
-    clearRankSlot,
-    moveRankStep,
-    autoArrangeRankSlots,
-    updateRankSlotField,
+    ...rankState,
+    tier1Tags,
     // Step 3
     categoryRanking,
-    tier1Tags,
     selectedSeriesKey,
     handleSelectSeriesKey,
     customSeriesName,
@@ -956,6 +708,8 @@ export function useDriveEpisodeImporter({
     setMainCategoryTagId,
     episodeNo,
     handleChangeEpisodeNo,
+    handlePickSuggestedEpisodeNo,
+    duplicateCheck,
     title,
     setTitle: (val: string) => {
       setIsTitleManuallyEdited(true);
@@ -987,14 +741,8 @@ export function useDriveEpisodeImporter({
     createdEpisode,
     createdNewFootages,
     reusedCountOnSave,
-    isDownloadingMaster,
-    masterDownloadPercent,
-    isExportingZip,
-    zipProgress,
-    zipResult,
-    downloadError,
-    handleDownloadMasterVideo,
-    handleExportZipPackage,
+    savedRanksCountOnSave,
+    ...exportState,
     handleOpenCreatedEpisodeDetail,
     resetWorkflow,
   };
