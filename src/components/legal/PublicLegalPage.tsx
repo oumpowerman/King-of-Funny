@@ -9,7 +9,7 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import logoImg from '../../assets/logo.png';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
 import {
   APP_LEGAL_META,
   LEGAL_DOCUMENTS,
@@ -31,12 +31,14 @@ export const PublicLegalPage: React.FC<PublicLegalPageProps> = ({
   onEnterApp,
 }) => {
   const [langMode, setLangMode] = useState<LegalLanguageMode>('bilingual');
+  const { brand, logoSrc } = useChannelBrand();
   const docSpec = LEGAL_DOCUMENTS[kind];
 
   useEffect(() => {
-    document.title = docSpec.pageTitle;
+    const prefix = kind === 'terms' ? 'Terms of Service' : 'Privacy Policy';
+    document.title = `${prefix} | ${brand.channelName}`;
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [docSpec.pageTitle, kind]);
+  }, [brand.channelName, kind]);
 
   const showEn = langMode === 'bilingual' || langMode === 'en';
   const showTh = langMode === 'bilingual' || langMode === 'th';
@@ -62,22 +64,22 @@ export const PublicLegalPage: React.FC<PublicLegalPageProps> = ({
                 onEnterApp();
               }}
               className="flex items-center gap-2.5 min-w-0 group focus-visible:outline-none"
-              title="กลับเข้าสู่ระบบจัดการเรียงเรื่องลั่น"
+              title={`กลับเข้าสู่ระบบจัดการ ${brand.channelName}`}
             >
               <img
-                src={logoImg}
-                alt="โลโก้เรียงเรื่องลั่น"
-                className="w-8 h-8 object-contain shrink-0"
+                src={logoSrc}
+                alt={`โลโก้${brand.channelName}`}
+                className="w-8 h-8 object-contain rounded-lg shrink-0"
                 onError={(e) => {
                   e.currentTarget.src = '/logo.png';
                 }}
               />
               <div className="min-w-0">
                 <div className="text-sm font-extrabold text-slate-900 tracking-tight truncate">
-                  {APP_LEGAL_META.appNameTh}
+                  {brand.channelName}
                 </div>
                 <div className="hidden sm:block text-[11px] font-mono text-slate-500 truncate">
-                  {APP_LEGAL_META.appNameEn}
+                  {brand.channelSubtitle || APP_LEGAL_META.appNameEn}
                 </div>
               </div>
             </a>

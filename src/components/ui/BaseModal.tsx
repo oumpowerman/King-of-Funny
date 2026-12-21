@@ -117,53 +117,56 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div
-          className={`fixed inset-0 ${zIndexClass} flex overscroll-contain ${
+        <motion.div
+          key="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className={`fixed inset-0 ${zIndexClass} overscroll-contain ${
+            useLightStackedBackdrop
+              ? 'bg-indigo-950/12'
+              : 'bg-indigo-950/28 backdrop-blur-xs'
+          }`}
+          onClick={closeOnBackdropClick ? onClose : undefined}
+        />
+      )}
+
+      {isOpen && (
+        <motion.div
+          key="modal-surface"
+          role="dialog"
+          aria-modal="true"
+          initial={
+            isBottomSheet
+              ? { y: '100%' }
+              : { opacity: 0, scale: fullScreen ? 1 : 0.96, y: fullScreen ? 0 : 10 }
+          }
+          animate={
+            isBottomSheet
+              ? { y: 0 }
+              : { opacity: 1, scale: 1, y: 0 }
+          }
+          exit={
+            isBottomSheet
+              ? { y: '100%' }
+              : { opacity: 0, scale: fullScreen ? 1 : 0.96, y: fullScreen ? 0 : 8 }
+          }
+          transition={
+            isBottomSheet
+              ? { type: 'spring', stiffness: 400, damping: 36 }
+              : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+          }
+          className={`fixed inset-0 ${zIndexClass} flex pointer-events-none overscroll-contain ${
             fullScreen
               ? 'items-center justify-center p-0'
               : 'items-end sm:items-center justify-center p-0 sm:p-4'
           }`}
-          role="dialog"
-          aria-modal="true"
         >
-          {/* Motion Backdrop Layer (full blur on base layer; softer non-blurring veil on stacked modals) */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className={`fixed inset-0 ${
-              useLightStackedBackdrop
-                ? 'bg-indigo-950/12'
-                : 'bg-indigo-950/28 backdrop-blur-xs'
-            }`}
-            onClick={closeOnBackdropClick ? onClose : undefined}
-          />
-
-          {/* Motion Dialog Surface: Slide-Up Bottom Sheet on Mobile (<640px), Centered Fade on Desktop (>=640px) */}
-          <motion.div
-            initial={
-              isBottomSheet
-                ? { y: '100%' }
-                : { opacity: 0, scale: fullScreen ? 1 : 0.98 }
-            }
-            animate={
-              isBottomSheet
-                ? { y: 0 }
-                : { opacity: 1, scale: 1 }
-            }
-            exit={
-              isBottomSheet
-                ? { y: '100%' }
-                : { opacity: 0, scale: fullScreen ? 1 : 0.98 }
-            }
-            transition={
-              isBottomSheet
-                ? { type: 'spring', stiffness: 420, damping: 36 }
-                : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
-            }
+          {/* Dialog Panel Surface */}
+          <div
             onClick={(e) => e.stopPropagation()}
-            className={`relative z-10 flex flex-col overflow-hidden ios-glass-modal border border-white/90 ${
+            className={`relative z-10 pointer-events-auto flex flex-col overflow-hidden ios-glass-modal border border-white/90 ${
               fullScreen
                 ? 'w-screen h-dvh rounded-none'
                 : `w-full ${maxWidthClass} ${heightClass} rounded-t-3xl sm:rounded-3xl`
@@ -242,8 +245,8 @@ export const BaseModal: React.FC<BaseModalProps> = ({
                 {footer}
               </footer>
             )}
-          </motion.div>
-        </div>
+          </div>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body

@@ -9,6 +9,7 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
 
 interface IOSShortcutGuideDrawerProps {
   defaultExpanded?: boolean;
@@ -28,7 +29,8 @@ export const IOSShortcutGuideDrawer: React.FC<IOSShortcutGuideDrawerProps> = ({
       ? `${window.location.origin}/?share-target=1&text=`
       : '/?share-target=1&text=';
 
-  const shortcutName = 'ส่งเข้า เรียงเรื่องลั่น';
+  const { brand } = useChannelBrand();
+  const shortcutName = `ส่งเข้า ${brand.channelName}`;
 
   const handleToggleExpand = () => {
     setIsExpanded((prev) => {
@@ -115,7 +117,8 @@ export const IOSShortcutGuideDrawer: React.FC<IOSShortcutGuideDrawerProps> = ({
             <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-indigo-200/60 text-xs text-slate-700">
               <p className="text-[11px] text-slate-600 leading-relaxed">
                 ทำให้เวลาดูคลิปใน <strong>IG, TikTok, Facebook, YouTube</strong> บน iPhone แล้วกดปุ่ม{' '}
-                <strong>แชร์ (Share)</strong> จะมีปุ่ม <strong>&quot;ส่งเข้า เรียงเรื่องลั่น&quot;</strong>{' '}
+                <strong>แชร์ (Share)</strong> จะมีปุ่ม{' '}
+                <strong>&quot;{shortcutName}&quot;</strong>{' '}
                 ให้กดเด้งเข้าหน้าบันทึกฟุตเทจทันที:
               </p>
 

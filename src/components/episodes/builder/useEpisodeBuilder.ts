@@ -348,6 +348,7 @@ export function useEpisodeBuilder() {
     handleApplyRuleToAllSlots: step2.handleApplyRuleToAllSlots,
     handleApplyCustomSlotMix: step2.handleApplyCustomSlotMix,
     handleSaveCustomMixPreset: step2.handleSaveCustomMixPreset,
+    handleApplyBuiltInMixPreset: step2.handleApplyBuiltInMixPreset,
     handleApplySavedMixPreset: step2.handleApplySavedMixPreset,
     handleDeleteSavedMixPreset: step2.handleDeleteSavedMixPreset,
 

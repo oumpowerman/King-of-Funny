@@ -26,7 +26,7 @@ import {
   APP_VERSION,
   hardReloadAndPurgeBrowserCaches,
 } from '../../constants/appVersion';
-import logoImg from '../../assets/logo.png';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
 import {
   buildVaultTriageSummary,
   VaultTriageCornerDot,
@@ -44,6 +44,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { brand, logoSrc } = useChannelBrand();
   const {
     activeTab,
     setActiveTab,
@@ -176,9 +177,9 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-11 h-11 flex items-center justify-center shrink-0">
                       <img
-                        src={logoImg}
-                        alt="โลโก้เรียงเรื่องลั่น"
-                        className="w-full h-full object-contain drop-shadow-xs"
+                        src={logoSrc}
+                        alt={`โลโก้${brand.channelName}`}
+                        className="w-full h-full object-contain drop-shadow-xs rounded-xl"
                         onError={(e) => {
                           e.currentTarget.src = '/logo.png';
                         }}
@@ -186,7 +187,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-extrabold text-slate-900 tracking-tight truncate">
-                        เรียงเรื่องลั่น
+                        {brand.channelName}
                       </div>
                       <div className="text-[11px] text-emerald-700 font-semibold font-mono tabular-nums truncate">
                         <CountUpNumber

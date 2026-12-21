@@ -19,7 +19,7 @@ import {
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
 import { LATEST_RELEASE_NOTE } from '../../constants/releaseNotes';
 import { useAuth } from '../../context/AuthContext';
-import logoImg from '../../assets/logo.png';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
 import {
   buildVaultTriageSummary,
   VaultTriageCornerDot,
@@ -76,6 +76,7 @@ export const Sidebar: React.FC = () => {
   );
 
   const { role, studioMember, setIsAuthModalOpen } = useAuth();
+  const { brand, logoSrc } = useChannelBrand();
   const [isHovered, setIsHovered] = useState(false);
   const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
   const hoverTimerRef = useRef<number | null>(null);
@@ -228,9 +229,9 @@ export const Sidebar: React.FC = () => {
               title="กลับหน้าภาพรวม"
             >
               <img
-                src={logoImg}
-                alt="โลโก้เรียงเรื่องลั่น"
-                className="w-full h-full object-contain drop-shadow-xs"
+                src={logoSrc}
+                alt={`โลโก้${brand.channelName}`}
+                className="w-full h-full object-contain drop-shadow-xs rounded-xl"
                 onError={(e) => {
                   e.currentTarget.src = '/logo.png';
                 }}
@@ -252,10 +253,10 @@ export const Sidebar: React.FC = () => {
                   className="min-w-0 flex-1 overflow-hidden whitespace-nowrap cursor-pointer"
                 >
                   <div className="text-base font-bold text-slate-900 tracking-tight truncate">
-                    เรียงเรื่องลั่น
+                    {brand.channelName}
                   </div>
                   <div className="text-xs text-indigo-500/85 font-medium truncate">
-                    Footage Utilization CMS
+                    {brand.channelSubtitle}
                   </div>
                 </motion.div>
               )}

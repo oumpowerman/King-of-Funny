@@ -78,6 +78,7 @@ export const EpisodeBuilderView: React.FC = () => {
     handleApplyRuleToAllSlots,
     handleApplyCustomSlotMix,
     handleSaveCustomMixPreset,
+    handleApplyBuiltInMixPreset,
     handleApplySavedMixPreset,
     handleDeleteSavedMixPreset,
 
@@ -345,6 +346,7 @@ export const EpisodeBuilderView: React.FC = () => {
         onApplyRuleToAllSlots={handleApplyRuleToAllSlots}
         onApplyCustomSlotMix={() => handleApplyCustomSlotMix()}
         onSaveCustomMixPreset={handleSaveCustomMixPreset}
+        onApplyBuiltInMixPreset={handleApplyBuiltInMixPreset}
         onApplySavedMixPreset={handleApplySavedMixPreset}
         onDeleteSavedMixPreset={handleDeleteSavedMixPreset}
       />

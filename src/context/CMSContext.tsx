@@ -26,6 +26,7 @@ import { useCMSNavigationState } from './cms/useCMSNavigationState';
 import { useCMSConflictResolution } from './cms/useCMSConflictResolution';
 import { useAuth } from './AuthContext';
 import { FootageActorSnapshot } from '../types/transaction.types';
+import { syncActiveChannelBrandFromSettings } from '../utils/channelBrandUtils';
 
 export type {
   ActiveNavTab,
@@ -40,7 +41,8 @@ export type {
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
 export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { studioMember, currentUser } = useAuth();
+  const { studioMember, currentUser, role } = useAuth();
+  const isAdmin = role === 'ADMIN';
   const currentActorName =
     studioMember?.displayName || currentUser?.displayName || currentUser?.email || '';
   const currentActor: FootageActorSnapshot | null = useMemo(() => {
@@ -97,6 +99,11 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshAuthAndFlushOutboxNow,
     clearOutboxNow,
   } = useCMSCloudAndStorageSync(navigationState.setSelectedTagFilter);
+
+  // 2.5 Keep global channel brand, favicon, title, and script template store in sync with Supabase settings
+  useEffect(() => {
+    syncActiveChannelBrandFromSettings(settings);
+  }, [settings]);
 
   // 3. Computed Analytics, Maps & 2-Tier Category Matrix
   const analytics = useCMSAnalytics({
@@ -243,6 +250,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedTagFilter: navigationState.setSelectedTagFilter,
     settings,
     setSettings,
+    isAdmin,
   });
 
   // 4.5 Automatic Duplicate Tag Merge when Cloud Sync settles & duplicate names exist

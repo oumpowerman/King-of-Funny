@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Bookmark,
   Flame,
   Gem,
   Globe,
+  LayoutGrid,
   ShieldCheck,
   Shuffle,
   SlidersHorizontal,
@@ -12,11 +13,16 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { SavedMixPreset, SlotMixRule } from '../../../types/mixPreset.types';
+import {
+  BuiltInMixPreset,
+  SavedMixPreset,
+  SlotMixRule,
+} from '../../../types/mixPreset.types';
 import { MixRecipeId } from '../../../utils/collisionDetector';
 import { RankNumber, RecipeShortfallNotice } from './builder.types';
 import { BuilderCustomSlotMixPanel } from './BuilderCustomSlotMixPanel';
 import { RecipeShortfallNoticeBanner } from './RecipeShortfallNoticeBanner';
+import { MixPresetLibraryModal } from './MixPresetLibraryModal';
 
 export const QUICK_MIX_RECIPES: {
   id: MixRecipeId;
@@ -86,7 +92,8 @@ interface BuilderStep2QuickRecipeBarProps {
   onApplyRuleToAllSlots?: (sourceRule: SlotMixRule) => void;
   onApplyCustomSlotMix?: () => void;
   onSaveCustomMixPreset?: (name: string) => void;
-  onApplySavedMixPreset?: (preset: SavedMixPreset) => void;
+  onApplyBuiltInMixPreset?: (preset: BuiltInMixPreset) => void;
+  onApplySavedMixPreset?: (preset: SavedMixPreset, enforceMin5?: boolean) => void;
   onDeleteSavedMixPreset?: (presetId: string) => void;
 }
 
@@ -121,9 +128,11 @@ export const BuilderStep2QuickRecipeBar: React.FC<
   onApplyRuleToAllSlots,
   onApplyCustomSlotMix,
   onSaveCustomMixPreset,
+  onApplyBuiltInMixPreset,
   onApplySavedMixPreset,
   onDeleteSavedMixPreset,
 }) => {
+  const [isPresetLibraryOpen, setIsPresetLibraryOpen] = useState(false);
   return (
     <div
       className={`ios-glass-card border border-white/90 rounded-2xl ${
@@ -196,6 +205,20 @@ export const BuilderStep2QuickRecipeBar: React.FC<
               สด {selectedFreshCount}
             </span>
           </div>
+
+          {/* Open 20-Preset Library Modal */}
+          {onApplyBuiltInMixPreset && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setIsPresetLibraryOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer whitespace-nowrap bg-white/90 hover:bg-indigo-50 text-indigo-700 border-indigo-200/90"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+              <span>คลังสูตร 20 แบบ</span>
+            </motion.button>
+          )}
 
           {/* Toggle Custom Slot Mix Builder */}
           {onToggleCustomMixOpen && customSlotRules && (
@@ -356,6 +379,22 @@ export const BuilderStep2QuickRecipeBar: React.FC<
           onEnableCrossCategoryAndRefill?.()
         }
       />
+
+      {onApplyBuiltInMixPreset && (
+        <MixPresetLibraryModal
+          isOpen={isPresetLibraryOpen}
+          onClose={() => setIsPresetLibraryOpen(false)}
+          currentSeriesLookbackCount={seriesLookbackCount}
+          seriesEpisodesCount={seriesEpisodesCount}
+          activeCustomPresetId={activeCustomPresetId}
+          savedMixPresets={savedMixPresets}
+          onApplyBuiltInPreset={onApplyBuiltInMixPreset}
+          onApplySavedPreset={(preset, enforceMin5) =>
+            onApplySavedMixPreset?.(preset, enforceMin5)
+          }
+          onDeleteSavedPreset={onDeleteSavedMixPreset}
+        />
+      )}
     </div>
   );
 };

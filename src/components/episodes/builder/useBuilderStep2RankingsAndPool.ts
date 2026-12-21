@@ -5,7 +5,12 @@ import {
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
 import { ComputedFootage } from '../../../types/footage.types';
-import { SavedMixPreset, SlotMixRule } from '../../../types/mixPreset.types';
+import {
+  BuiltInMixPreset,
+  SavedMixPreset,
+  SlotMixRule,
+} from '../../../types/mixPreset.types';
+import { MIX_PRESET_MIN_LOOKBACK_GUARD } from '../../../constants/mixPresetCatalog';
 import { CategoryTag, SystemSettings } from '../../../types/tag.types';
 import {
   MixRecipeId,
@@ -251,7 +256,11 @@ export function useBuilderStep2RankingsAndPool({
   }, []);
 
   const handleApplyCustomSlotMix = useCallback(
-    (overrideRules?: SlotMixRule[], overrideLookbackGuard?: number) => {
+    (
+      overrideRules?: SlotMixRule[],
+      overrideLookbackGuard?: number,
+      enforceLookbackOnHistory = false
+    ) => {
       const rulesToRun = overrideRules || customSlotRules;
       const cleanFacets = selectedFacetTagIds.filter(
         (id) => Boolean(id) && id !== mainCategoryTagId
@@ -273,6 +282,7 @@ export function useBuilderStep2RankingsAndPool({
         globalAllowCrossCategory: allowCrossCategory,
         seriesEpisodes,
         seriesLookbackBlockedIds: effectiveBlockedIds,
+        enforceLookbackOnHistory,
       });
 
       const nextRankings = buildRankingsFromCustomMixOutcomes({
@@ -339,9 +349,16 @@ export function useBuilderStep2RankingsAndPool({
     [customSlotRules, seriesLookbackCount, settings.savedMixPresets, updateSettings]
   );
 
-  const handleApplySavedMixPreset = useCallback(
-    (preset: SavedMixPreset) => {
-      setSeriesLookbackCount(preset.lookbackGuardCount);
+  const handleApplyBuiltInMixPreset = useCallback(
+    (preset: BuiltInMixPreset) => {
+      const enforcedLookback = Math.max(
+        MIX_PRESET_MIN_LOOKBACK_GUARD,
+        preset.minLookbackGuard,
+        seriesLookbackCount
+      );
+      if (enforcedLookback !== seriesLookbackCount) {
+        setSeriesLookbackCount(enforcedLookback);
+      }
       const mergedRules = customSlotRules.map((currentRule) => {
         if (currentRule.locked) return currentRule;
         const presetRule = preset.slotRules.find(
@@ -353,9 +370,40 @@ export function useBuilderStep2RankingsAndPool({
       });
       setCustomSlotRules(mergedRules);
       setActiveCustomPresetId(preset.id);
-      handleApplyCustomSlotMix(mergedRules, preset.lookbackGuardCount);
+      handleApplyCustomSlotMix(mergedRules, enforcedLookback, true);
     },
-    [customSlotRules, handleApplyCustomSlotMix]
+    [
+      customSlotRules,
+      handleApplyCustomSlotMix,
+      seriesLookbackCount,
+      setSeriesLookbackCount,
+    ]
+  );
+
+  const handleApplySavedMixPreset = useCallback(
+    (preset: SavedMixPreset, enforceMin5 = false) => {
+      const effectiveGuard = enforceMin5
+        ? Math.max(
+            MIX_PRESET_MIN_LOOKBACK_GUARD,
+            preset.lookbackGuardCount,
+            seriesLookbackCount
+          )
+        : preset.lookbackGuardCount;
+      setSeriesLookbackCount(effectiveGuard);
+      const mergedRules = customSlotRules.map((currentRule) => {
+        if (currentRule.locked) return currentRule;
+        const presetRule = preset.slotRules.find(
+          (r) => r.rank === currentRule.rank
+        );
+        return presetRule
+          ? { ...presetRule, locked: false }
+          : currentRule;
+      });
+      setCustomSlotRules(mergedRules);
+      setActiveCustomPresetId(preset.id);
+      handleApplyCustomSlotMix(mergedRules, effectiveGuard, enforceMin5);
+    },
+    [customSlotRules, handleApplyCustomSlotMix, seriesLookbackCount, setSeriesLookbackCount]
   );
 
   const handleDeleteSavedMixPreset = useCallback(
@@ -647,6 +695,7 @@ export function useBuilderStep2RankingsAndPool({
     handleApplyRuleToAllSlots,
     handleApplyCustomSlotMix,
     handleSaveCustomMixPreset,
+    handleApplyBuiltInMixPreset,
     handleApplySavedMixPreset,
     handleDeleteSavedMixPreset,
 

@@ -237,6 +237,11 @@ export function generateCustomSlotMix(params: {
   globalAllowCrossCategory: boolean;
   seriesEpisodes: SeriesOrderedEpisode[];
   seriesLookbackBlockedIds: Set<string>;
+  /**
+   * When true, SERIES_HISTORY (callback) slots strictly respect `seriesLookbackBlockedIds`
+   * so no footage from the guarded latest N episodes can ever be picked.
+   */
+  enforceLookbackOnHistory?: boolean;
 }): CustomSlotMixResult {
   const {
     allFootage,
@@ -248,6 +253,7 @@ export function generateCustomSlotMix(params: {
     globalAllowCrossCategory,
     seriesEpisodes,
     seriesLookbackBlockedIds,
+    enforceLookbackOnHistory = false,
   } = params;
 
   const cleanTagIds = preferredTagIds.filter(Boolean);
@@ -324,6 +330,12 @@ export function generateCustomSlotMix(params: {
       for (const slot of episode.rankings) {
         if (!slot.footageId) continue;
         if (usedIds.has(slot.footageId)) continue;
+        if (
+          enforceLookbackOnHistory &&
+          seriesLookbackBlockedIds.has(slot.footageId)
+        ) {
+          continue;
+        }
         if (!matchesSeriesRankFilter(slot.rank, rule.targetRankFilter)) {
           continue;
         }
@@ -353,7 +365,9 @@ export function generateCustomSlotMix(params: {
         rank: rule.rank,
         footage: null,
         isCallbackSlot: true,
-        shortfallReason: 'ไม่พบฟุตในประวัติซีรีส์ตามเงื่อนไขช่องนี้',
+        shortfallReason: enforceLookbackOnHistory
+          ? 'ไม่พบคลิปเก่าตามเงื่อนไขที่พ้นช่วงกันซ้ำล่าสุด'
+          : 'ไม่พบฟุตในประวัติซีรีส์ตามเงื่อนไขช่องนี้',
       };
     }
   }

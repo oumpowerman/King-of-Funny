@@ -17,6 +17,7 @@ import {
   generateVoiceoverTemplateScript,
 } from '../../../utils/episodeScriptGenerator';
 import { copyTextToClipboard } from '../../../utils/episodeShareUrl';
+import { useChannelBrand } from '../../../hooks/useChannelBrand';
 
 export type ScriptTemplateMode = 'EDITOR_SCRIPT' | 'VOICEOVER_TTS';
 
@@ -35,19 +36,33 @@ export const EpisodeScriptExporterPanel: React.FC<
   const [copiedMode, setCopiedMode] = useState<ScriptTemplateMode | null>(null);
   const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null);
 
+  const { scriptTemplate } = useChannelBrand();
+
   const shortDate = useMemo(
-    () => formatThaiShortDateDDMMYY(episode.publishDate),
-    [episode.publishDate]
+    () => formatThaiShortDateDDMMYY(episode.publishDate, scriptTemplate.dateEra),
+    [episode.publishDate, scriptTemplate.dateEra]
   );
 
   const autoEditorScript = useMemo(
-    () => generateEditorTemplateScript(episode, computedFootageMap, tagMap),
-    [episode, computedFootageMap, tagMap]
+    () =>
+      generateEditorTemplateScript(
+        episode,
+        computedFootageMap,
+        tagMap,
+        scriptTemplate
+      ),
+    [episode, computedFootageMap, tagMap, scriptTemplate]
   );
 
   const autoVoiceoverScript = useMemo(
-    () => generateVoiceoverTemplateScript(episode, computedFootageMap, tagMap),
-    [episode, computedFootageMap, tagMap]
+    () =>
+      generateVoiceoverTemplateScript(
+        episode,
+        computedFootageMap,
+        tagMap,
+        scriptTemplate
+      ),
+    [episode, computedFootageMap, tagMap, scriptTemplate]
   );
 
   const [customEditorScript, setCustomEditorScript] =
@@ -73,7 +88,7 @@ export const EpisodeScriptExporterPanel: React.FC<
 
   const epNo = episode.categoryEpisodeNo || 1;
   const editorFileName = `Template_Script_${shortDate}_EP${epNo}.txt`;
-  const voiceoverFileName = `สคริปต์ ${shortDate} .txt`;
+  const voiceoverFileName = `${scriptTemplate.editorScriptHeaderPrefix} ${shortDate} .txt`;
   const currentFileName =
     activeMode === 'EDITOR_SCRIPT' ? editorFileName : voiceoverFileName;
 

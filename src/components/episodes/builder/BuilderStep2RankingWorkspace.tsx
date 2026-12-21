@@ -14,7 +14,11 @@ import {
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
 import { ComputedFootage } from '../../../types/footage.types';
-import { SavedMixPreset, SlotMixRule } from '../../../types/mixPreset.types';
+import {
+  BuiltInMixPreset,
+  SavedMixPreset,
+  SlotMixRule,
+} from '../../../types/mixPreset.types';
 import {
   CategoryGroup,
   CategoryTag,
@@ -124,7 +128,8 @@ interface BuilderStep2RankingWorkspaceProps {
   onApplyRuleToAllSlots?: (sourceRule: SlotMixRule) => void;
   onApplyCustomSlotMix?: () => void;
   onSaveCustomMixPreset?: (name: string) => void;
-  onApplySavedMixPreset?: (preset: SavedMixPreset) => void;
+  onApplyBuiltInMixPreset?: (preset: BuiltInMixPreset) => void;
+  onApplySavedMixPreset?: (preset: SavedMixPreset, enforceMin5?: boolean) => void;
   onDeleteSavedMixPreset?: (presetId: string) => void;
 }
 
@@ -224,6 +229,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
   onApplyRuleToAllSlots,
   onApplyCustomSlotMix,
   onSaveCustomMixPreset,
+  onApplyBuiltInMixPreset,
   onApplySavedMixPreset,
   onDeleteSavedMixPreset,
 }) => {
@@ -270,6 +276,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
     onApplyRuleToAllSlots,
     onApplyCustomSlotMix,
     onSaveCustomMixPreset,
+    onApplyBuiltInMixPreset,
     onApplySavedMixPreset,
     onDeleteSavedMixPreset,
   };

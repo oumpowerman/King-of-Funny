@@ -5,7 +5,7 @@
 
 ---
 
-## Core Principles (7 Non-Negotiable Rules)
+## Core Principles (8 Non-Negotiable Rules)
 
 ### 1. Zero Duplicate Copy & Single-Action-Per-Screen
 *(ห้ามข้อความซ้ำ และห้ามวางปุ่มที่ทำหน้าที่เดียวกันหลายจุดในหน้าจอเดียว)*
@@ -83,9 +83,19 @@
 
 ---
 
-## Pre-Output 7-Point Self-Audit Checklist
+### 8. Channel-Agnostic Branding & Script Templates (Multi-Channel Single-Repo)
+*(โค้ดชุดเดียวแยกเปิดได้หลายช่อง — ห้ามเขียนตายชื่อช่อง โลโก้ หรือรูปแบบสคริปต์และปี พ.ศ. ลงในโค้ดใหม่)*
 
-Before completing any feature, UI edit, or database change, verify all 7 items:
+- **DO (Dynamic Brand & Logo):** Read channel name, subtitle, logo, browser tab title, favicon, and fallback filename slug exclusively from the centralized channel brand store hydrated from Supabase (`cms_system_settings` → `brandProfile`). Store uploaded logos in Supabase Storage (`studio-avatars/brand-logo/`) and validate HTTPS URLs before rendering.
+- **DO (Centralized Script & Date Templates):** Route all editor scripts, voiceover TTS scripts, series/EP headers, default intro/outro lines, export credit lines, and date era formatting (`BE` พ.ศ. / `AD` ค.ศ.) through the centralized `scriptTemplate` helpers (`channelBrandUtils` / `episodeScriptGenerator`) so Thai and international channels operate cleanly from the same codebase.
+- **DO (Admin-Only & Read-Through Warm Cache):** Enforce **Admin-only** writes for `brandProfile`, `scriptTemplate`, and `channelName` in both UI and update actions. Permit a minimal read-through warm display cache in `localStorage` strictly for instant pre-login brand rendering (`channelName`, `channelSubtitle`, `channelLogoUrl`) alongside the optional `get_public_channel_brand` RPC—never writing that cache back to Cloud.
+- **DON'T:** Hardcode `"เรียงเรื่องลั่น"`, static `logo.png` imports, Thai-only script prefixes, or fixed `+ 543` BE offsets directly inside feature components, exporters, or utilities. Never grant Editors permission to alter channel branding, and never persist large Base64 logo blobs inside `cms_system_settings`.
+
+---
+
+## Pre-Output 8-Point Self-Audit Checklist
+
+Before completing any feature, UI edit, or database change, verify all 8 items:
 
 1. **Deduplication:** Are there any duplicate buttons, repeated labels, or redundant instructions on the same screen?
 2. **Respect the User:** Can any verbose helper text be replaced by a clear icon (`aria-label` + tooltip) or standard UI pattern?
@@ -94,3 +104,4 @@ Before completing any feature, UI edit, or database change, verify all 7 items:
 5. **Performance:** Are renders isolated, queries bounded, animations GPU-only (zero Framer Motion vs. CSS conflicts), and all files `< 800` lines?
 6. **Anti-Overwrite Safety:** Are writes atomic/partial, guarded against stale overwrites, and recoverable via Soft Delete / audit timestamps?
 7. **Release Versioning:** If shipping a major user-facing feature, is `src/constants/releaseNotes.json` updated cleanly—and left untouched for minor bugfixes?
+8. **Multi-Channel Safety:** Are channel names, logos, filenames, script wording, and date era (`BE`/`AD`) pulled from the centralized Supabase-backed brand/template store with Admin-only write guards and no hardcoded channel strings?

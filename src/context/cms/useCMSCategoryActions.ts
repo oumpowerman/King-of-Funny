@@ -32,6 +32,10 @@ import {
   stripForbiddenHumorSuffixes,
 } from '../../utils/tagDictionaryRules';
 import { useCMSTagBatchActions } from './useCMSTagBatchActions';
+import {
+  sanitizeBrandProfileInput,
+  sanitizeScriptTemplateInput,
+} from '../../utils/channelBrandUtils';
 
 interface UseCMSCategoryActionsParams {
   categoryGroups: CategoryGroup[];
@@ -48,6 +52,7 @@ interface UseCMSCategoryActionsParams {
   setSelectedTagFilter: React.Dispatch<React.SetStateAction<string[]>>;
   settings: SystemSettings;
   setSettings: React.Dispatch<React.SetStateAction<SystemSettings>>;
+  isAdmin?: boolean;
 }
 
 function getTierKey(tier: CategoryTier): keyof TierSubCategoriesConfig {
@@ -77,6 +82,7 @@ export function useCMSCategoryActions({
   setSelectedTagFilter,
   settings,
   setSettings,
+  isAdmin = false,
 }: UseCMSCategoryActionsParams) {
   // Category Group CRUD (Legacy compatibility)
   const createCategoryGroup = (
@@ -150,13 +156,38 @@ export function useCMSCategoryActions({
   };
 
   const updateSettings = (updates: Partial<SystemSettings>) => {
+    const safeUpdates: Partial<SystemSettings> = { ...updates };
+
+    // Admin-only guard for Channel Brand Identity & Script Templates
+    if (!isAdmin) {
+      delete safeUpdates.brandProfile;
+      delete safeUpdates.scriptTemplate;
+      delete safeUpdates.channelName;
+    } else {
+      if (safeUpdates.brandProfile) {
+        const cleanBrand = sanitizeBrandProfileInput(
+          safeUpdates.brandProfile,
+          safeUpdates.channelName || settings.channelName
+        );
+        safeUpdates.brandProfile = cleanBrand;
+        safeUpdates.channelName = cleanBrand.channelName;
+      }
+      if (safeUpdates.scriptTemplate) {
+        safeUpdates.scriptTemplate = sanitizeScriptTemplateInput(
+          safeUpdates.scriptTemplate
+        );
+      }
+    }
+
+    if (Object.keys(safeUpdates).length === 0) return;
+
     setSettings((prev) => {
-      const nextSettings = { ...prev, ...updates };
+      const nextSettings = { ...prev, ...safeUpdates };
       cmsRepository.saveSettings(nextSettings);
       return nextSettings;
     });
     firestoreService
-      .saveSettings(updates)
+      .saveSettings(safeUpdates)
       .catch((err) => console.warn('Firestore updateSettings error:', err));
   };
 

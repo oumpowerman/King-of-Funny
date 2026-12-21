@@ -9,6 +9,7 @@ import {
   generateVoiceoverTemplateScript,
   resolveSlotScriptValues,
 } from '../utils/episodeScriptGenerator';
+import { getActiveScriptTemplate } from '../utils/channelBrandUtils';
 import { getEpisodeCoverPreviewUrls } from './episodeCoverDriveService';
 import { getEpisodeMediaAssetsInfo } from './episodeMediaDriveService';
 
@@ -548,7 +549,7 @@ export async function exportEpisodeProductionZip(params: {
         );
 
         const editorFileName = `Template_Script_${shortDate}_EP${epNo}.txt`;
-        const voiceoverFileName = `สคริปต์ ${shortDate} .txt`;
+        const voiceoverFileName = `${getActiveScriptTemplate().editorScriptHeaderPrefix} ${shortDate} .txt`;
 
         addTextEntryToZip(zip, `02_Scripts/${editorFileName}`, editorScript);
         addTextEntryToZip(zip, `02_Scripts/${voiceoverFileName}`, voiceoverScript);

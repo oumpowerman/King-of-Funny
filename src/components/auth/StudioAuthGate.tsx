@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -21,7 +21,8 @@ import {
   STUDIO_AUTH_ALLOWLIST_SQL,
 } from '../../firebase/cmsSupabaseConfig';
 import { LegalRouteKind } from '../../constants/legalDocuments';
-import logoImg from '../../assets/logo.png';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
+import { fetchPublicChannelBrand } from '../../services/publicChannelBrandService';
 
 interface StudioAuthGateProps {
   children: React.ReactNode;
@@ -44,6 +45,11 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
     clearPasswordRecoveryMode,
     recheckStudioSession,
   } = useAuth();
+  const { brand, logoSrc } = useChannelBrand();
+
+  useEffect(() => {
+    void fetchPublicChannelBrand();
+  }, [authStatus]);
 
   const [mode, setMode] = useState<'LOGIN' | 'FORGOT'>('LOGIN');
   const [email, setEmail] = useState('');
@@ -218,9 +224,9 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
         >
           <div className="flex items-center gap-3 pb-3 border-b border-stone-200/80">
             <img
-              src={logoImg}
-              alt="เรียงเรื่องลั่น"
-              className="w-10 h-10 object-contain shrink-0"
+              src={logoSrc}
+              alt={brand.channelName}
+              className="w-10 h-10 object-contain rounded-xl shrink-0"
               onError={(e) => {
                 e.currentTarget.src = '/logo.png';
               }}
@@ -349,11 +355,11 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
         <div className="bg-[#FFFDF9] border border-stone-200/90 rounded-2xl p-6 sm:p-7 space-y-5">
           {/* Studio Brand Header */}
           <div className="flex items-center gap-3 pb-4 border-b border-stone-200/75">
-            <div className="w-11 h-11 rounded-xl bg-stone-100/90 border border-stone-200/80 flex items-center justify-center p-1.5 shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-stone-100/90 border border-stone-200/80 flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
               <img
-                src={logoImg}
-                alt="เรียงเรื่องลั่น"
-                className="w-full h-full object-contain"
+                src={logoSrc}
+                alt={brand.channelName}
+                className="w-full h-full object-contain rounded-lg"
                 onError={(e) => {
                   e.currentTarget.src = '/logo.png';
                 }}
@@ -361,7 +367,7 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-base font-bold text-stone-900 tracking-tight truncate">
-                เรียงเรื่องลั่น CMS
+                {brand.channelName} CMS
               </h1>
               <div className="flex items-center gap-1.5 text-xs text-stone-500 mt-0.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />

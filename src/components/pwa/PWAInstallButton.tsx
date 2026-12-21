@@ -13,6 +13,7 @@ import { usePWAInstall } from './usePWAInstall';
 import { IOSShortcutGuideDrawer } from './IOSShortcutGuideDrawer';
 import { Modal } from '../ui/Modal';
 import { useCMS } from '../../context/CMSContext';
+import { useChannelBrand } from '../../hooks/useChannelBrand';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -31,6 +32,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     installApp,
   } = usePWAInstall();
   const { setIsDirectFootageModalOpen } = useCMS();
+  const { brand } = useChannelBrand();
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [copiedType, setCopiedType] = useState<'app' | 'shortcut' | null>(null);
 
@@ -155,7 +157,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <strong>แชร์ (Share)</strong> แล้วเลือก &quot;เพิ่มเติม&quot;
               </li>
               <li>
-                แตะไอคอนแอป <strong>&quot;เรียงเรื่องลั่น&quot;</strong> ระบบจะเปิดหน้าต่าง{' '}
+                แตะไอคอนแอป <strong>&quot;{brand.channelName}&quot;</strong> ระบบจะเปิดหน้าต่าง{' '}
                 <strong>นำเข้าฟุตเดี่ยว</strong> พร้อมใส่ลิงก์และชื่อคลิปให้ทันที
               </li>
             </ol>

@@ -5,6 +5,7 @@ import {
   Cloud,
   CloudOff,
   History,
+  Palette,
   ShieldAlert,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -21,8 +22,9 @@ import { SyncOverviewTab } from './SyncOverviewTab';
 import { CloudRecoveryPanel } from './CloudRecoveryPanel';
 import { SyncHistoryCard } from './SyncHistoryCard';
 import { SyncAdvancedTab } from './SyncAdvancedTab';
+import { ChannelBrandSettingsTab } from './ChannelBrandSettingsTab';
 
-type SyncCenterTab = 'overview' | 'recovery' | 'advanced';
+type SyncCenterTab = 'overview' | 'recovery' | 'brand' | 'advanced';
 
 function formatDateTimeThai(iso: string | null): string {
   if (!iso) return 'ยังไม่มีประวัติ';
@@ -68,6 +70,12 @@ export const SyncCenterModal: React.FC = () => {
       setOutboxNotice(null);
     }
   }, [isSyncCenterModalOpen]);
+
+  useEffect(() => {
+    if (!isAdmin && (activeTab === 'brand' || activeTab === 'advanced')) {
+      setActiveTab('overview');
+    }
+  }, [isAdmin, activeTab]);
 
   const {
     status,
@@ -247,6 +255,11 @@ export const SyncCenterModal: React.FC = () => {
     ...(isAdmin
       ? [
           {
+            id: 'brand' as const,
+            label: 'แบรนด์ช่อง & สคริปต์',
+            icon: <Palette className="w-3.5 h-3.5 shrink-0" />,
+          },
+          {
             id: 'advanced' as const,
             label: 'ตั้งค่าขั้นสูง',
             icon: <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />,
@@ -376,6 +389,8 @@ export const SyncCenterModal: React.FC = () => {
               />
             </div>
           )}
+
+          {activeTab === 'brand' && isAdmin && <ChannelBrandSettingsTab />}
 
           {activeTab === 'advanced' && isAdmin && (
             <SyncAdvancedTab

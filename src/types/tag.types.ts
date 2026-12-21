@@ -1,6 +1,10 @@
 import { SavedDriveFolderPreset } from './driveSync.types';
 import { SavedMixPreset } from './mixPreset.types';
 import { ProductionToolLinksMap } from './productionTools.types';
+import {
+  ChannelBrandProfile,
+  ChannelScriptTemplate,
+} from './channelBrand.types';
 
 export type TagGroupType = 'THEME' | 'PERSON' | 'ACTION' | 'GENERAL' | string;
 export type CategoryTier = 1 | 2 | 3;
@@ -130,5 +134,7 @@ export interface SystemSettings {
   savedMixPresets?: SavedMixPreset[];
   naggerAvatarConfig?: NaggerAvatarConfig;
   productionToolLinks?: ProductionToolLinksMap;
+  brandProfile?: ChannelBrandProfile;
+  scriptTemplate?: ChannelScriptTemplate;
 }
 

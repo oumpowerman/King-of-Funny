@@ -13,6 +13,7 @@ import {
 } from '../../../utils/collisionDetector';
 import { getReferenceTodayDate } from '../../../utils/cooldownCalculator';
 import { generateMasterEpisodeFileName } from '../../../utils/fileNameGenerator';
+import { getActiveScriptTemplate } from '../../../utils/channelBrandUtils';
 import {
   BuilderSeriesCatalogItem,
   BuilderStepNumber,
@@ -92,10 +93,10 @@ export function useBuilderStep3SaveAndMetadata({
   const [tiktokUrl, setTiktokUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [introMascotScript, setIntroMascotScript] = useState(
-    'สวัสดีครับชาวเรียงเรื่องลั่น! วันนี้เจ้าลั่นคัด 5 อันดับช็อตฮาจังหวะโบ๊ะบ๊ะมาให้ขำกันแบบจุกๆ!'
+    () => getActiveScriptTemplate().defaultIntroScript
   );
   const [outroMascotScript, setOutroMascotScript] = useState(
-    'ใครชอบอันดับไหนคอมเมนต์บอกกันได้ แล้วเจอกันคลิปหน้า เวลาเดิม 06:00 น. และ 18:00 น.!'
+    () => getActiveScriptTemplate().defaultOutroScript
   );
 
   const [savedBannerMessage, setSavedBannerMessage] = useState<string | null>(

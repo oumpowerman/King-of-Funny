@@ -31,3 +31,26 @@ export interface SavedMixPreset {
   slotRules: SlotMixRule[]; // 5 rules ordered rank 1..5
   createdAt: string;
 }
+
+export type MixPresetCategoryId =
+  | 'BALANCED'
+  | 'CHAMPIONS'
+  | 'RETRO'
+  | 'SPECIAL';
+
+export interface MixPresetCategoryMeta {
+  id: MixPresetCategoryId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export interface BuiltInMixPreset {
+  id: string;
+  name: string;
+  category: MixPresetCategoryId;
+  summary: string;
+  bestFor: string;
+  minLookbackGuard: number; // Enforced minimum (always >= 5 for built-in catalog)
+  slotRules: SlotMixRule[]; // 5 rules ordered rank 1..5
+}

@@ -38,6 +38,7 @@ import {
   generateMasterEpisodeFileName,
   generateNextId,
 } from '../../../../utils/fileNameGenerator';
+import { getActiveScriptTemplate } from '../../../../utils/channelBrandUtils';
 import {
   buildAutoRankedSlotsFromCandidates,
   buildResolvedRankingsForSave,
@@ -643,10 +644,8 @@ export function useDriveEpisodeImporter({
         publishDate,
         publishSlot,
         workflowStage: finalWorkflowStage,
-        introMascotScript:
-          'สวัสดีครับชาวเรียงเรื่องลั่น! วันนี้คัดช็อตเด็ดมาฝากกันครับ!',
-        outroMascotScript:
-          'ชอบอันดับไหนคอมเมนต์บอกกันได้ แล้วเจอกันตอนหน้าครับ!',
+        introMascotScript: getActiveScriptTemplate().defaultIntroScript,
+        outroMascotScript: getActiveScriptTemplate().defaultOutroScript,
         rankings: resolvedRankings,
         masterVideoInfo: masterInfoPatch,
       });

@@ -1,6 +1,14 @@
 import { Episode, EpisodeRankingSlot } from '../types/episode.types';
 import { ComputedFootage, Footage } from '../types/footage.types';
 import { CategoryTag } from '../types/tag.types';
+import {
+  ChannelScriptTemplate,
+  ScriptDateEra,
+} from '../types/channelBrand.types';
+import {
+  getActiveScriptTemplate,
+  sanitizeScriptTemplateInput,
+} from './channelBrandUtils';
 
 /**
  * Extracts default rankTitle (ชื่อฟุต) and punchlineNote (คำสร้อย) from a Footage item.
@@ -135,35 +143,70 @@ export function buildFootageCatchphraseUpdate(
   };
 }
 
+function resolveTemplate(
+  override?: Partial<ChannelScriptTemplate>
+): ChannelScriptTemplate {
+  if (!override) return getActiveScriptTemplate();
+  return sanitizeScriptTemplateInput({
+    ...getActiveScriptTemplate(),
+    ...override,
+  });
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripKnownSeriesPrefix(raw: string, seriesPrefix: string): string {
+  let result = raw.trim();
+  if (seriesPrefix.trim()) {
+    const customRe = new RegExp(`^${escapeRegExp(seriesPrefix.trim())}\\s*`, 'i');
+    result = result.replace(customRe, '');
+  }
+  return result
+    .replace(/^5\s*อันดับ\s*/i, '')
+    .replace(/^top\s*5\s*/i, '')
+    .trim();
+}
+
 /**
- * Formats an ISO date string (YYYY-MM-DD) into 6-digit Thai Buddhist Era DDMMYY (e.g. 2026-11-04 -> "041169")
+ * Formats an ISO date string (YYYY-MM-DD) into 6-digit DDMMYY using channel's configured era:
+ * - BE (พ.ศ.): 2026-11-04 -> "041169"
+ * - AD (ค.ศ.): 2026-11-04 -> "041126"
  */
-export function formatThaiShortDateDDMMYY(isoDate?: string): string {
+export function formatThaiShortDateDDMMYY(
+  isoDate?: string,
+  dateEra?: ScriptDateEra
+): string {
+  const era = dateEra ?? getActiveScriptTemplate().dateEra;
+  const yearOffset = era === 'AD' ? 0 : 543;
   const clean = (isoDate || '').trim();
   const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) {
     const now = new Date();
     const dd = String(now.getDate()).padStart(2, '0');
     const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yy = String((now.getFullYear() + 543) % 100).padStart(2, '0');
+    const yy = String((now.getFullYear() + yearOffset) % 100).padStart(2, '0');
     return `${dd}${mm}${yy}`;
   }
 
   const yearAD = parseInt(match[1], 10);
   const mm = match[2];
   const dd = match[3];
-  const yy = String((yearAD + 543) % 100).padStart(2, '0');
+  const yy = String((yearAD + yearOffset) % 100).padStart(2, '0');
   return `${dd}${mm}${yy}`;
 }
 
 /**
- * Builds the canonical series + episode header line, e.g. "5 อันดับ คนไทยเป็นคนตลก EP.37"
+ * Builds the canonical series + episode header line using the active channel template,
+ * e.g. "5 อันดับ คนไทยเป็นคนตลก EP.37" or "Top 5 Funny Moments EP.12"
  */
 export function buildEpisodeSeriesHeader(
   episode: Episode,
-  tagMap: Record<string, CategoryTag>
+  tagMap: Record<string, CategoryTag>,
+  templateOverride?: Partial<ChannelScriptTemplate>
 ): string {
-  // Check if episode.title already contains "5 อันดับ ... EP.XX"
+  const tpl = resolveTemplate(templateOverride);
   const epNoFromRecord = episode.categoryEpisodeNo;
   const epMatchInTitle = (episode.title || '').match(/EP\.?\s*(\d+)/i);
   const epNo =
@@ -172,10 +215,10 @@ export function buildEpisodeSeriesHeader(
   let categoryLabel = '';
 
   if (episode.seriesTitle && episode.seriesTitle.trim()) {
-    categoryLabel = episode.seriesTitle
-      .replace(/^5\s*อันดับ\s*/i, '')
-      .replace(/#+/g, '')
-      .trim();
+    categoryLabel = stripKnownSeriesPrefix(
+      episode.seriesTitle.replace(/#+/g, ''),
+      tpl.seriesPrefix
+    );
   } else if (
     episode.categoryEpisodeScope === 'SUBCATEGORY' &&
     episode.targetSubcategoryId &&
@@ -189,21 +232,21 @@ export function buildEpisodeSeriesHeader(
       .replace(/#+/g, '')
       .trim();
   } else {
-    // Fallback extract from title before EP.
-    categoryLabel = (episode.title || '')
-      .replace(/^5\s*อันดับ\s*/i, '')
-      .replace(/\s*EP\.?\s*\d+.*$/i, '')
-      .replace(/\s*#\d+.*$/i, '')
-      .replace(/\s*-\s*.*$/, '')
-      .replace(/#+/g, '')
-      .trim();
+    categoryLabel = stripKnownSeriesPrefix(
+      (episode.title || '')
+        .replace(/\s*EP\.?\s*\d+.*$/i, '')
+        .replace(/\s*#\d+.*$/i, '')
+        .replace(/\s*-\s*.*$/, '')
+        .replace(/#+/g, ''),
+      tpl.seriesPrefix
+    );
   }
 
   if (!categoryLabel) {
-    categoryLabel = 'รวมช็อตฮา';
+    categoryLabel = tpl.fallbackCategoryLabel;
   }
 
-  return `5 อันดับ ${categoryLabel} EP.${epNo}`;
+  return `${tpl.seriesPrefix} ${categoryLabel} ${tpl.episodePrefix}${epNo}`.trim();
 }
 
 /**
@@ -272,16 +315,18 @@ const RANK_DESCENDING_5_TO_1: Array<5 | 4 | 3 | 2 | 1> = [5, 4, 3, 2, 1];
 export function generateEditorTemplateScript(
   episode: Episode,
   computedFootageMap: Record<string, ComputedFootage>,
-  tagMap: Record<string, CategoryTag>
+  tagMap: Record<string, CategoryTag>,
+  templateOverride?: Partial<ChannelScriptTemplate>
 ): string {
-  const shortDate = formatThaiShortDateDDMMYY(episode.publishDate);
-  const seriesHeader = buildEpisodeSeriesHeader(episode, tagMap);
+  const tpl = resolveTemplate(templateOverride);
+  const shortDate = formatThaiShortDateDDMMYY(episode.publishDate, tpl.dateEra);
+  const seriesHeader = buildEpisodeSeriesHeader(episode, tagMap, tpl);
 
   const lines: string[] = [
-    `สคริปต์ ${shortDate} `,
+    `${tpl.editorScriptHeaderPrefix} ${shortDate} `,
     seriesHeader,
     '',
-    `ชื่ออันดับ = ${seriesHeader}`,
+    `${tpl.editorSeriesLabel} = ${seriesHeader}`,
     '',
   ];
 
@@ -290,8 +335,8 @@ export function generateEditorTemplateScript(
     const ft = slot?.footageId ? computedFootageMap[slot.footageId] : null;
     const { rankTitle, punchlineNote } = resolveSlotScriptValues(slot, ft);
 
-    lines.push(`ชื่อฟุตที่ ${rankNum} = ${rankTitle}`);
-    lines.push(`คำสร้อยที่ ${rankNum} = ${punchlineNote}`);
+    lines.push(`${tpl.editorClipLabel} ${rankNum} = ${rankTitle}`);
+    lines.push(`${tpl.editorPunchlineLabel} ${rankNum} = ${punchlineNote}`);
     lines.push('');
   }
 
@@ -305,9 +350,11 @@ export function generateEditorTemplateScript(
 export function generateVoiceoverTemplateScript(
   episode: Episode,
   computedFootageMap: Record<string, ComputedFootage>,
-  tagMap: Record<string, CategoryTag>
+  tagMap: Record<string, CategoryTag>,
+  templateOverride?: Partial<ChannelScriptTemplate>
 ): string {
-  const seriesHeader = buildEpisodeSeriesHeader(episode, tagMap);
+  const tpl = resolveTemplate(templateOverride);
+  const seriesHeader = buildEpisodeSeriesHeader(episode, tagMap, tpl);
   const lines: string[] = [seriesHeader];
 
   for (const rankNum of RANK_DESCENDING_5_TO_1) {
@@ -315,7 +362,7 @@ export function generateVoiceoverTemplateScript(
     const ft = slot?.footageId ? computedFootageMap[slot.footageId] : null;
     const { rankTitle, punchlineNote } = resolveSlotScriptValues(slot, ft);
 
-    lines.push(`อันดับที่ ${rankNum} ${rankTitle}`.trim());
+    lines.push(`${tpl.voiceoverRankPrefix} ${rankNum} ${rankTitle}`.trim());
     if (punchlineNote) {
       lines.push(punchlineNote);
     }
@@ -323,6 +370,73 @@ export function generateVoiceoverTemplateScript(
 
   lines.push('');
   return lines.join('\n');
+}
+
+/**
+ * Live 2-rank sample generator for Admin Brand & Script Settings Preview.
+ */
+export function generateSamplePreviewScripts(
+  template: ChannelScriptTemplate
+): { editorPreview: string; voiceoverPreview: string; shortDate: string } {
+  const tpl = sanitizeScriptTemplateInput(template);
+  const sampleDateIso = '2026-11-04';
+  const shortDate = formatThaiShortDateDDMMYY(sampleDateIso, tpl.dateEra);
+  const isEnglishSample = tpl.dateEra === 'AD' || /^top\s*\d+/i.test(tpl.seriesPrefix);
+  const sampleCategory = isEnglishSample ? 'Instant Karma Fails' : 'คนไทยเป็นคนตลก';
+  const seriesHeader = `${tpl.seriesPrefix} ${sampleCategory} ${tpl.episodePrefix}12`.trim();
+
+  const sampleClips = isEnglishSample
+    ? [
+        {
+          rank: 5,
+          title: 'Skateboarder vs Garden Hose',
+          punchline: 'Bro really thought gravity took the day off',
+        },
+        {
+          rank: 4,
+          title: 'Cat Steals Whole Pizza Slice',
+          punchline: 'Zero hesitation, maximum disrespect',
+        },
+      ]
+    : [
+        {
+          rank: 5,
+          title: 'ลุงขี่ซาเล้งดริฟต์เข้าซอย',
+          punchline: 'จังหวะนี้ฟาสต์แอนด์ฟิวเรียสยังต้องหลบ',
+        },
+        {
+          rank: 4,
+          title: 'แมวส้มแอบฉกไก่ทอดทั้งชิ้น',
+          punchline: 'เนียนกว่านี้ไม่มีอีกแล้วครับพี่น้อง',
+        },
+      ];
+
+  const editorLines = [
+    `${tpl.editorScriptHeaderPrefix} ${shortDate}`,
+    seriesHeader,
+    '',
+    `${tpl.editorSeriesLabel} = ${seriesHeader}`,
+    '',
+    ...sampleClips.flatMap((c) => [
+      `${tpl.editorClipLabel} ${c.rank} = ${c.title}`,
+      `${tpl.editorPunchlineLabel} ${c.rank} = ${c.punchline}`,
+      '',
+    ]),
+  ];
+
+  const voiceoverLines = [
+    seriesHeader,
+    ...sampleClips.flatMap((c) => [
+      `${tpl.voiceoverRankPrefix} ${c.rank} ${c.title}`.trim(),
+      c.punchline,
+    ]),
+  ];
+
+  return {
+    editorPreview: editorLines.join('\n').trim(),
+    voiceoverPreview: voiceoverLines.join('\n').trim(),
+    shortDate,
+  };
 }
 
 /**

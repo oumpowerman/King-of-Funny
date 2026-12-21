@@ -9,6 +9,7 @@ import {
 } from '../types/supabaseSync.types';
 import { hasRealMasterDriveLink } from './episodeValidator';
 import { isStagingTagId } from '../services/seedData';
+import { getActiveScriptTemplate } from './channelBrandUtils';
 
 export interface SupabasePayloadMapperContext {
   tagMap?: Record<string, CategoryTag>;
@@ -47,10 +48,11 @@ export function generateUUID(): string {
  */
 export function formatEpRemark(episodeId: string): string {
   const cleanId = (episodeId || '').trim();
+  const credit = getActiveScriptTemplate().exportCreditLine;
   if (!cleanId) {
-    return 'สร้างจากระบบเรียงเรื่องลั่น (Smart Mix 5→1)';
+    return `สร้างจากระบบ ${credit}`;
   }
-  return `สร้างจากระบบเรียงเรื่องลั่น (Smart Mix 5→1) [EP_REF:${cleanId}]`;
+  return `สร้างจากระบบ ${credit} [EP_REF:${cleanId}]`;
 }
 
 /**
@@ -178,8 +180,9 @@ export function generateRowDescription(
     resolveEpisodeDisplayCategory(ep, context?.tagMap) || 'ทั่วไป';
   const tagsStr = extractCleanTags(ep, context).slice(0, 8).join(', ');
 
+  const credit = getActiveScriptTemplate().exportCreditLine;
   const lines = [
-    `🎬 คอนเทนต์ผลิตจากระบบเรียงเรื่องลั่น (5→1 Smart Mix)`,
+    `🎬 คอนเทนต์ผลิตจากระบบ ${credit}`,
     `• หมวดหมู่/ซีรีส์: ${category}`,
     `• จำนวนฟุตเทจที่ใช้: ${clipCount}/5 อันดับ`,
   ];

@@ -23,6 +23,12 @@ import {
   useEpisodeZipExport,
 } from './context/EpisodeZipExportContext';
 import type { SharedFootageInitialData } from './components/footage/DirectFootageModal';
+import { useChannelBrand } from './hooks/useChannelBrand';
+import {
+  applyChannelBrandToDocumentHead,
+  buildDocumentAppTitle,
+} from './utils/channelBrandUtils';
+import { fetchPublicChannelBrand } from './services/publicChannelBrandService';
 
 // Lazy-loaded Workspace Views (loaded on demand per active tab)
 const DashboardView = lazy(() =>
@@ -377,26 +383,35 @@ const MainWorkspace: React.FC = () => {
   );
 };
 
-const DEFAULT_APP_TITLE = 'เรียงเรื่องลั่น - ระบบคลังและจัดคลิป 5 อันดับ';
-
 export default function App() {
   const [legalRoute, setLegalRoute] = useState<LegalRouteKind | null>(() =>
     getPublicLegalRouteFromLocation()
   );
+  const { brand } = useChannelBrand();
+
+  useEffect(() => {
+    void fetchPublicChannelBrand();
+  }, []);
+
+  useEffect(() => {
+    if (!legalRoute) {
+      applyChannelBrandToDocumentHead(brand);
+    }
+  }, [brand, legalRoute]);
 
   useEffect(() => {
     const syncLegalRoute = () => {
       const next = getPublicLegalRouteFromLocation();
       setLegalRoute(next);
       if (!next) {
-        document.title = DEFAULT_APP_TITLE;
+        applyChannelBrandToDocumentHead(brand);
       }
     };
     window.addEventListener('popstate', syncLegalRoute);
     return () => {
       window.removeEventListener('popstate', syncLegalRoute);
     };
-  }, []);
+  }, [brand]);
 
   const handleNavigateLegal = useCallback((nextKind: LegalRouteKind) => {
     const targetPath = nextKind === 'terms' ? '/terms' : '/privacy';
@@ -407,10 +422,11 @@ export default function App() {
   }, []);
 
   const handleEnterApp = useCallback(() => {
-    window.history.pushState({}, DEFAULT_APP_TITLE, '/dashboard');
-    document.title = DEFAULT_APP_TITLE;
+    const title = buildDocumentAppTitle(brand);
+    window.history.pushState({}, title, '/dashboard');
+    applyChannelBrandToDocumentHead(brand, title);
     setLegalRoute(null);
-  }, []);
+  }, [brand]);
 
   return (
     <MotionConfig reducedMotion="user">

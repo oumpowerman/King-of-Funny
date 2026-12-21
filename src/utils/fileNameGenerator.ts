@@ -1,4 +1,5 @@
 import { PublishSlot } from '../types/episode.types';
+import { getActiveChannelBrand } from './channelBrandUtils';
 
 /**
  * Utility for generating standardized Google Drive filenames for both individual Footages
@@ -19,7 +20,8 @@ export function generateMasterEpisodeFileName(
   episodeId: string,
   publishDate: string,
   publishSlot: PublishSlot,
-  title: string
+  title: string,
+  fallbackSlug?: string
 ): string {
   const slotTag = publishSlot === 'MORNING_0600' ? 'MORNING' : 'EVENING';
   const sanitizedTitle = title
@@ -27,8 +29,13 @@ export function generateMasterEpisodeFileName(
     .replace(/[\\/:*?"<>|#]/g, '')
     .replace(/\s+/g, '')
     .slice(0, 38);
+  const resolvedSlug =
+    (fallbackSlug || getActiveChannelBrand().defaultFileNameSlug || '5อันดับเรียงเรื่องลั่น')
+      .trim()
+      .replace(/[\\/:*?"<>|#]/g, '')
+      .replace(/\s+/g, '');
 
-  return `${episodeId}_${publishDate}_${slotTag}_${sanitizedTitle || '5อันดับเรียงเรื่องลั่น'}.mp4`;
+  return `${episodeId}_${publishDate}_${slotTag}_${sanitizedTitle || resolvedSlug}.mp4`;
 }
 
 const MEDIA_EXTENSION_REGEX = /\.(mp4|mov|mkv|avi|webm|flv|m4v|mp3|wav)$/i;
