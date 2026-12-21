@@ -94,6 +94,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     manualFullPullFromCloud,
     broadcastForceSyncAll,
     flushOutboxNow,
+    refreshAuthAndFlushOutboxNow,
     clearOutboxNow,
   } = useCMSCloudAndStorageSync(navigationState.setSelectedTagFilter);
 
@@ -369,6 +370,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         manualFullPullFromCloud,
         broadcastForceSyncAll,
         flushOutboxNow,
+        refreshAuthAndFlushOutboxNow,
         clearOutboxNow,
       }}
     >

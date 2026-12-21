@@ -16,7 +16,10 @@ import {
   SyncOutboxRecord,
 } from '../services/idbStorageService';
 import { broadcastOutboxChanged } from '../services/multiTabSyncBus';
-import { isCmsSupabaseConfigured } from './cmsSupabaseConfig';
+import {
+  getCmsSupabaseClient,
+  isCmsSupabaseConfigured,
+} from './cmsSupabaseConfig';
 import {
   batchDeleteCmsRows,
   batchUpsertCmsRows,
@@ -46,26 +49,66 @@ export interface OutboxQueueSnapshot {
   isFlushing: boolean;
   lastFlushAt: string | null;
   lastFlushError: string | null;
+  authBlocked: boolean;
+  authBlockedReason: string | null;
 }
 
 export interface OutboxFlushResult {
   flushedCount: number;
   remainingCount: number;
   quotaBlocked: boolean;
+  authBlocked: boolean;
   error?: string;
 }
 
 const BACKOFF_STEPS_MS = [2_000, 5_000, 15_000, 30_000];
+const SESSION_REFRESH_BUFFER_SEC = 60;
+
+const AUTH_BLOCKED_DEFAULT_THAI =
+  'สิทธิ์การเชื่อมต่อหมดอายุหรือบัญชีนี้ยังไม่ได้รับอนุมัติในรายชื่อทีมงาน — หยุดการส่งซ้ำอัตโนมัติไว้ชั่วคราว (ข้อมูลในคิวยังปลอดภัย) กรุณากด "รีเฟรชสิทธิ์ & ส่งคิวใหม่" หรือเข้าสู่ระบบใหม่';
 
 let cachedItems: SyncOutboxRecord[] = [];
 let isFlushing = false;
 let lastFlushAt: string | null = null;
 let lastFlushError: string | null = null;
+let authBlocked = false;
+let authBlockedReason: string | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let consecutiveFailures = 0;
 let autoRetryInitialized = false;
 
 const listeners = new Set<(snapshot: OutboxQueueSnapshot) => void>();
+
+export function isSupabaseAuthOrRlsError(err: unknown): boolean {
+  if (!err) return false;
+  const rawObj =
+    typeof err === 'object'
+      ? (err as { code?: string; status?: number; message?: string; details?: string })
+      : null;
+  const code = String(rawObj?.code || '').toUpperCase();
+  const status = Number(rawObj?.status || 0);
+  const msg = (
+    err instanceof Error
+      ? err.message
+      : `${rawObj?.message || ''} ${rawObj?.details || ''} ${String(err)}`
+  ).toLowerCase();
+
+  return (
+    code === '42501' ||
+    code === 'PGRST301' ||
+    code === 'PGRST302' ||
+    status === 401 ||
+    status === 403 ||
+    msg.includes('row-level security') ||
+    msg.includes('violates row-level') ||
+    msg.includes('permission denied') ||
+    msg.includes('jwt expired') ||
+    msg.includes('invalid jwt') ||
+    msg.includes('not authenticated') ||
+    msg.includes('auth session missing') ||
+    msg.includes('session_not_found')
+  );
+}
 
 function buildSnapshot(): OutboxQueueSnapshot {
   return {
@@ -74,6 +117,8 @@ function buildSnapshot(): OutboxQueueSnapshot {
     isFlushing,
     lastFlushAt,
     lastFlushError,
+    authBlocked,
+    authBlockedReason,
   };
 }
 
@@ -89,6 +134,9 @@ function notifyListeners(): void {
 }
 
 function formatOutboxErrorThai(err: unknown): string {
+  if (isSupabaseAuthOrRlsError(err)) {
+    return AUTH_BLOCKED_DEFAULT_THAI;
+  }
   if (isQuotaExhaustedError(err)) {
     return 'ติดเพดานโควตา Firestore รายวัน — รายการถูกเก็บไว้ในคิวเครื่องอย่างปลอดภัย และจะส่งใหม่เมื่อโควตารีเซ็ต';
   }
@@ -96,7 +144,9 @@ function formatOutboxErrorThai(err: unknown): string {
     return 'อุปกรณ์กำลังออฟไลน์ — ระบบจะส่งคิวที่ค้างให้อัตโนมัติเมื่ออินเทอร์เน็ตกลับมา';
   }
   const msg = err instanceof Error ? err.message : String(err || '');
-  return msg ? `ส่งขึ้น Cloud ไม่สำเร็จ (${msg.slice(0, 120)})` : 'ส่งขึ้น Cloud ไม่สำเร็จ (รอส่งซ้ำอัตโนมัติ)';
+  return msg
+    ? `ส่งขึ้น Cloud ไม่สำเร็จ (${msg.slice(0, 180)})`
+    : 'ส่งขึ้น Cloud ไม่สำเร็จ (รอส่งซ้ำอัตโนมัติ)';
 }
 
 function clearScheduledRetry(): void {
@@ -109,6 +159,7 @@ function clearScheduledRetry(): void {
 function scheduleNextRetry(): void {
   clearScheduledRetry();
   if (cachedItems.length === 0) return;
+  if (authBlocked) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
   const delayMs =
@@ -120,10 +171,65 @@ function scheduleNextRetry(): void {
 }
 
 /**
+ * Verifies an active Supabase Auth session before sending queued writes.
+ * Attempts a single automatic `refreshSession()` when missing or close to expiry.
+ */
+async function ensureSupabaseSessionForOutbox(
+  forceRefresh: boolean
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!isCmsSupabaseConfigured()) {
+    return { ok: true };
+  }
+  const client = getCmsSupabaseClient();
+  if (!client) {
+    return { ok: false, reason: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล Supabase CMS' };
+  }
+
+  try {
+    const { data: currentData, error: sessionErr } = await client.auth.getSession();
+    const session = currentData.session;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const isNearExpiry =
+      Boolean(session?.expires_at) &&
+      (session?.expires_at ?? 0) - nowSec <= SESSION_REFRESH_BUFFER_SEC;
+
+    if (!forceRefresh && !sessionErr && session?.access_token && !isNearExpiry) {
+      return { ok: true };
+    }
+
+    // Attempt a single session refresh if stale, near expiry, or explicitly requested
+    const { data: refreshed, error: refreshErr } = await client.auth.refreshSession();
+    if (!refreshErr && refreshed.session?.access_token) {
+      return { ok: true };
+    }
+
+    // If current session was still valid on forceRefresh failure, allow attempt
+    if (session?.access_token && !isNearExpiry) {
+      return { ok: true };
+    }
+
+    return {
+      ok: false,
+      reason:
+        'Session การเข้าสู่ระบบหมดอายุหรือไม่พบสิทธิ์ใช้งานบนเบราว์เซอร์นี้ — หยุดส่งคิวชั่วคราวไว้แล้ว (ข้อมูลยังอยู่ในเครื่องปลอดภัย) กรุณากด "รีเฟรชสิทธิ์ & ส่งคิวใหม่" หรือเปิดหน้าต่างบัญชีเพื่อเข้าสู่ระบบใหม่',
+    };
+  } catch {
+    return {
+      ok: false,
+      reason: AUTH_BLOCKED_DEFAULT_THAI,
+    };
+  }
+}
+
+/**
  * Reloads outbox items from IndexedDB (used at startup and when sibling tabs broadcast outbox updates).
  */
 export async function reloadOutboxFromStorage(): Promise<SyncOutboxRecord[]> {
   cachedItems = await idbStorageService.getAllOutboxRecords();
+  if (cachedItems.length === 0) {
+    authBlocked = false;
+    authBlockedReason = null;
+  }
   notifyListeners();
   return cachedItems;
 }
@@ -210,12 +316,16 @@ export async function removeOutboxOperations(
  * Replays all pending operations from the IndexedDB Outbox to Supabase CMS (or Firestore fallback),
  * then emits a consolidated Write Pulse so all peer devices receive the recovered changes.
  */
-export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxFlushResult> {
+export async function flushOutboxQueue(
+  isManualTrigger = false,
+  options?: { forceSessionRefresh?: boolean }
+): Promise<OutboxFlushResult> {
   if (isFlushing) {
     return {
       flushedCount: 0,
       remainingCount: cachedItems.length,
       quotaBlocked: false,
+      authBlocked,
     };
   }
 
@@ -226,6 +336,7 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
       flushedCount: 0,
       remainingCount: cachedItems.length,
       quotaBlocked: false,
+      authBlocked: false,
       error: lastFlushError,
     };
   }
@@ -235,19 +346,59 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
 
   if (items.length === 0) {
     lastFlushError = null;
+    authBlocked = false;
+    authBlockedReason = null;
     consecutiveFailures = 0;
     clearScheduledRetry();
     notifyListeners();
-    return { flushedCount: 0, remainingCount: 0, quotaBlocked: false };
+    return {
+      flushedCount: 0,
+      remainingCount: 0,
+      quotaBlocked: false,
+      authBlocked: false,
+    };
+  }
+
+  // If paused due to RLS/Auth, do not silently auto-retry in the background until user triggers
+  // a manual retry or Supabase Auth restores a valid session.
+  if (authBlocked && !isManualTrigger && !options?.forceSessionRefresh) {
+    clearScheduledRetry();
+    return {
+      flushedCount: 0,
+      remainingCount: items.length,
+      quotaBlocked: false,
+      authBlocked: true,
+      error: authBlockedReason || lastFlushError || AUTH_BLOCKED_DEFAULT_THAI,
+    };
   }
 
   isFlushing = true;
-  if (isManualTrigger) {
+  if (isManualTrigger || options?.forceSessionRefresh) {
     lastFlushError = null;
   }
   notifyListeners();
 
   try {
+    // Pre-flush Supabase Auth check (with 1x automatic refreshSession when near expiry or forced)
+    const sessionCheck = await ensureSupabaseSessionForOutbox(
+      Boolean(options?.forceSessionRefresh)
+    );
+    if (!sessionCheck.ok) {
+      authBlocked = true;
+      authBlockedReason = sessionCheck.reason;
+      lastFlushError = sessionCheck.reason;
+      clearScheduledRetry();
+      notifyListeners();
+      broadcastOutboxChanged();
+      return {
+        flushedCount: 0,
+        remainingCount: cachedItems.length,
+        quotaBlocked: false,
+        authBlocked: true,
+        error: sessionCheck.reason,
+      };
+    }
+
     const nowIso = new Date().toISOString();
     const upsertedCols = new Set<SyncCollectionKey>();
     const deletedItems: Array<{ id: string; col: SyncCollectionKey }> = [];
@@ -412,6 +563,8 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
     consecutiveFailures = 0;
     lastFlushAt = nowIso;
     lastFlushError = null;
+    authBlocked = false;
+    authBlockedReason = null;
     clearScheduledRetry();
     notifyListeners();
     broadcastOutboxChanged();
@@ -420,28 +573,44 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
       flushedCount: flushedKeys.length,
       remainingCount: cachedItems.length,
       quotaBlocked: false,
+      authBlocked: false,
     };
   } catch (err) {
     const quotaHit = isQuotaExhaustedError(err);
+    const authOrRlsHit = isSupabaseAuthOrRlsError(err);
     if (quotaHit) {
       markFirestoreQuotaExhausted(true);
     }
-    consecutiveFailures += 1;
+
     const friendlyError = formatOutboxErrorThai(err);
     lastFlushError = friendlyError;
 
-    const updatedRecords: SyncOutboxRecord[] = cachedItems.map((rec) => ({
-      ...rec,
-      retryCount: rec.retryCount + 1,
-      lastError: friendlyError,
-    }));
-    cachedItems = updatedRecords;
-    await idbStorageService.upsertOutboxRecords(updatedRecords);
-
-    if (!quotaHit) {
-      scheduleNextRetry();
-    } else {
+    if (authOrRlsHit) {
+      authBlocked = true;
+      authBlockedReason = friendlyError;
       clearScheduledRetry();
+      // Do NOT keep incrementing retryCount endlessly on permission/RLS block
+      const updatedRecords: SyncOutboxRecord[] = cachedItems.map((rec) => ({
+        ...rec,
+        lastError: friendlyError,
+      }));
+      cachedItems = updatedRecords;
+      await idbStorageService.upsertOutboxRecords(updatedRecords);
+    } else {
+      consecutiveFailures += 1;
+      const updatedRecords: SyncOutboxRecord[] = cachedItems.map((rec) => ({
+        ...rec,
+        retryCount: rec.retryCount + 1,
+        lastError: friendlyError,
+      }));
+      cachedItems = updatedRecords;
+      await idbStorageService.upsertOutboxRecords(updatedRecords);
+
+      if (!quotaHit) {
+        scheduleNextRetry();
+      } else {
+        clearScheduledRetry();
+      }
     }
 
     notifyListeners();
@@ -451,6 +620,7 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
       flushedCount: 0,
       remainingCount: cachedItems.length,
       quotaBlocked: quotaHit,
+      authBlocked: authOrRlsHit,
       error: friendlyError,
     };
   } finally {
@@ -459,10 +629,22 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
   }
 }
 
+/**
+ * Forces a single Supabase Auth session refresh and immediately retries flushing pending Outbox items.
+ */
+export async function refreshAuthAndFlushOutbox(): Promise<OutboxFlushResult> {
+  authBlocked = false;
+  authBlockedReason = null;
+  consecutiveFailures = 0;
+  return flushOutboxQueue(true, { forceSessionRefresh: true });
+}
+
 export async function clearOutboxQueue(): Promise<void> {
   clearScheduledRetry();
   consecutiveFailures = 0;
   lastFlushError = null;
+  authBlocked = false;
+  authBlockedReason = null;
   cachedItems = [];
   await idbStorageService.clearOutboxStore();
   notifyListeners();
@@ -485,13 +667,14 @@ export function initOutboxAutoRetry(): () => void {
   if (!autoRetryInitialized) {
     autoRetryInitialized = true;
     void reloadOutboxFromStorage().then((items) => {
-      if (items.length > 0 && navigator.onLine) {
+      if (items.length > 0 && navigator.onLine && !authBlocked) {
         void flushOutboxQueue(false);
       }
     });
   }
 
   const handleOnline = () => {
+    if (authBlocked) return;
     consecutiveFailures = 0;
     void reloadOutboxFromStorage().then((items) => {
       if (items.length > 0) {
@@ -501,7 +684,7 @@ export function initOutboxAutoRetry(): () => void {
   };
 
   const handleVisibilityChange = () => {
-    if (document.visibilityState === 'visible' && navigator.onLine) {
+    if (document.visibilityState === 'visible' && navigator.onLine && !authBlocked) {
       void reloadOutboxFromStorage().then((items) => {
         if (items.length > 0 && !isFlushing) {
           void flushOutboxQueue(false);
@@ -510,11 +693,36 @@ export function initOutboxAutoRetry(): () => void {
     }
   };
 
+  // Auto-resume paused Outbox as soon as Supabase Auth restores or refreshes a valid session
+  let authUnsubscribe: (() => void) | null = null;
+  if (isCmsSupabaseConfigured()) {
+    const client = getCmsSupabaseClient();
+    if (client) {
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (
+          (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') &&
+          session?.access_token
+        ) {
+          authBlocked = false;
+          authBlockedReason = null;
+          consecutiveFailures = 0;
+          void reloadOutboxFromStorage().then((items) => {
+            if (items.length > 0 && navigator.onLine && !isFlushing) {
+              void flushOutboxQueue(true);
+            }
+          });
+        }
+      });
+      authUnsubscribe = () => data.subscription.unsubscribe();
+    }
+  }
+
   window.addEventListener('online', handleOnline);
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
   return () => {
     window.removeEventListener('online', handleOnline);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
+    authUnsubscribe?.();
   };
 }

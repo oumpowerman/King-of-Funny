@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Camera, Check, Copy, Loader2, RefreshCw, X } from 'lucide-react';
+import { Camera, Check, Copy, Crop, Loader2, RefreshCw, X } from 'lucide-react';
 import { StudioRole } from '../../services/studioAuthService';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 
@@ -17,6 +17,7 @@ interface AddTeamMemberFormProps {
   onPasswordChange: (val: string) => void;
   onRoleChange: (val: StudioRole) => void;
   onAvatarFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onEditAvatarCrop?: () => void;
   onClearAvatar: () => void;
   onGeneratePassword: () => void;
   onCopyDraftCredentials: () => void;
@@ -39,6 +40,7 @@ export const AddTeamMemberForm: React.FC<AddTeamMemberFormProps> = ({
   onPasswordChange,
   onRoleChange,
   onAvatarFileChange,
+  onEditAvatarCrop,
   onClearAvatar,
   onGeneratePassword,
   onCopyDraftCredentials,
@@ -78,14 +80,29 @@ export const AddTeamMemberForm: React.FC<AddTeamMemberFormProps> = ({
             รูปโปรไฟล์ (ไม่บังคับ)
           </div>
           <div className="text-[10px] text-slate-500">
-            รองรับ JPG, PNG, WebP ย่อขนาดอัตโนมัติ
+            {newAvatarUrl
+              ? 'ครอปพร้อมแล้ว · จะอัปโหลดตอนกดสร้างบัญชีจริงเท่านั้น'
+              : 'รองรับ JPG, PNG, WebP พร้อมหน้าต่างครอปและหมุนภาพ'}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {newAvatarUrl && onEditAvatarCrop && (
+            <button
+              type="button"
+              disabled={isCreating}
+              onClick={onEditAvatarCrop}
+              aria-label="ปรับครอปรูปภาพอีกครั้ง"
+              title="ปรับครอป / หมุนรูปใหม่"
+              className="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 disabled:opacity-50 border border-indigo-100/90 text-indigo-600 flex items-center justify-center cursor-pointer"
+            >
+              <Crop className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
+            disabled={isCreating}
             onClick={() => avatarInputRef.current?.click()}
-            className="h-7 px-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-2.5 rounded-lg bg-white hover:bg-indigo-50 disabled:opacity-60 border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Camera className="w-3 h-3 shrink-0" />
             <span>{newAvatarUrl ? 'เปลี่ยนรูป' : 'เลือกรูป'}</span>
@@ -93,10 +110,11 @@ export const AddTeamMemberForm: React.FC<AddTeamMemberFormProps> = ({
           {newAvatarUrl && (
             <button
               type="button"
+              disabled={isCreating}
               onClick={onClearAvatar}
               aria-label="ล้างรูปที่เลือก"
               title="ล้างรูปที่เลือก"
-              className="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 disabled:opacity-50 border border-rose-200 text-rose-500 flex items-center justify-center cursor-pointer"
             >
               <X className="w-3 h-3" />
             </button>

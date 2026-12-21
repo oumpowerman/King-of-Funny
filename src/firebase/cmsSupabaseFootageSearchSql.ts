@@ -1,10 +1,12 @@
+import { CMS_SUPABASE_TAG_SYNC_AND_CLEANUP_SQL } from './cmsSupabaseGhostTagCleanupSql';
+
 /**
  * Idempotent PostgreSQL Migration Script for Server-Side Search, Filtering,
- * Normalized SQL Columns, Indexes, Cooldown SQL View, and Pagination RPC
- * on `public.cms_footages` (with zero disruption to existing JSONB rows).
+ * Normalized SQL Columns, Indexes, Cooldown SQL View, Ghost-Tag Cleanup,
+ * and Pagination RPC on `public.cms_footages` (with zero disruption to existing JSONB rows).
  */
 export const CMS_SUPABASE_FOOTAGE_SERVER_SEARCH_SQL = `-- ============================================================================
--- เรียงเรื่องลั่น CMS — สคริปต์อัปเกรด Server-Side Search & Pagination (คลังฟุตเทจ)
+-- เรียงเรื่องลั่น CMS — สคริปต์อัปเกรด Server-Side Search, นับแท็กจริง & ล้างแท็กผี (คลังฟุตเทจ)
 -- คุณสมบัติ:
 --   1. แยกคอลัมน์ SQL ปกติ + Audit + Soft Delete (deleted_at) บน cms_footages (คง JSONB เดิมไว้)
 --   2. Trigger ซิงก์ข้อมูลจาก data JSONB -> คอลัมน์ SQL อัตโนมัติ + Backfill ข้อมูลเดิม
@@ -119,113 +121,7 @@ AS $$
   );
 $$;
 
--- ----------------------------------------------------------------------------
--- 2. เพิ่มคอลัมน์ SQL ปกติ + Audit & Soft Delete บน cms_footages และ cms_episodes
--- ----------------------------------------------------------------------------
-ALTER TABLE public.cms_footages
-  ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '',
-  ADD COLUMN IF NOT EXISTS standard_file_name TEXT NOT NULL DEFAULT '',
-  ADD COLUMN IF NOT EXISTS rank_title TEXT NOT NULL DEFAULT '',
-  ADD COLUMN IF NOT EXISTS punchline_note TEXT NULL,
-  ADD COLUMN IF NOT EXISTS ingestion_flow TEXT NOT NULL DEFAULT 'DIRECT_1_TO_1',
-  ADD COLUMN IF NOT EXISTS source_id TEXT NULL,
-  ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-  ADD COLUMN IF NOT EXISTS real_tag_count INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS is_staging BOOLEAN NOT NULL DEFAULT TRUE,
-  ADD COLUMN IF NOT EXISTS has_drive_link BOOLEAN NOT NULL DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS has_punchline BOOLEAN NOT NULL DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS created_date DATE NULL,
-  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  ADD COLUMN IF NOT EXISTS created_by UUID NULL,
-  ADD COLUMN IF NOT EXISTS updated_by UUID NULL,
-  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL,
-  ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1;
-
-ALTER TABLE public.cms_episodes
-  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL,
-  ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1;
-
--- ----------------------------------------------------------------------------
--- 3. Trigger ซิงก์คอลัมน์ SQL จาก data JSONB อัตโนมัติทุกการเพิ่ม/แก้ไข
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.cms_sync_footage_sql_columns()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_tags TEXT[];
-  v_real_tags TEXT[];
-BEGIN
-  IF NEW.data IS NULL THEN
-    NEW.data := '{}'::jsonb;
-  END IF;
-
-  NEW.title := COALESCE(NEW.data->>'title', '');
-  NEW.standard_file_name := COALESCE(NEW.data->>'standardFileName', '');
-  NEW.rank_title := COALESCE(NEW.data->>'rankTitle', '');
-  NEW.punchline_note := CASE
-    WHEN NEW.data ? 'punchlineNote' THEN NEW.data->>'punchlineNote'
-    ELSE NULL
-  END;
-  NEW.ingestion_flow := CASE
-    WHEN COALESCE(NEW.data->>'ingestionFlow', '') = 'SPLIT_1_TO_N' THEN 'SPLIT_1_TO_N'
-    ELSE 'DIRECT_1_TO_1'
-  END;
-  NEW.source_id := NULLIF(BTRIM(COALESCE(NEW.data->>'sourceId', '')), '');
-
-  SELECT COALESCE(
-    ARRAY(
-      SELECT DISTINCT BTRIM(t)
-      FROM jsonb_array_elements_text(COALESCE(NEW.data->'tags', '[]'::jsonb)) AS t
-      WHERE BTRIM(t) <> ''
-    ),
-    ARRAY[]::TEXT[]
-  ) INTO v_tags;
-
-  SELECT COALESCE(
-    ARRAY(
-      SELECT x FROM unnest(v_tags) AS x WHERE x <> 'TAG-STAGING'
-    ),
-    ARRAY[]::TEXT[]
-  ) INTO v_real_tags;
-
-  NEW.tags := v_tags;
-  NEW.real_tag_count := COALESCE(array_length(v_real_tags, 1), 0);
-  NEW.is_staging := (NEW.real_tag_count = 0) OR ('TAG-STAGING' = ANY(v_tags));
-  NEW.has_drive_link := public.cms_has_real_drive_link(NEW.data->>'driveFileUrl');
-  NEW.has_punchline := public.cms_has_real_punchline(
-    NEW.data ? 'punchlineNote',
-    NEW.punchline_note,
-    NEW.data->>'mascotNotes'
-  );
-  NEW.created_date := public.cms_safe_parse_date(NEW.data->>'createdAt');
-
-  IF NEW.updated_at IS NULL THEN
-    NEW.updated_at := NOW();
-  END IF;
-  IF NEW.created_at IS NULL THEN
-    NEW.created_at := NEW.updated_at;
-  END IF;
-  IF NEW.version IS NULL OR NEW.version < 1 THEN
-    NEW.version := 1;
-  END IF;
-
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_cms_footages_sync_sql_columns ON public.cms_footages;
-CREATE TRIGGER trg_cms_footages_sync_sql_columns
-  BEFORE INSERT OR UPDATE ON public.cms_footages
-  FOR EACH ROW
-  EXECUTE FUNCTION public.cms_sync_footage_sql_columns();
-
--- Backfill คอลัมน์ SQL จาก JSONB เดิมที่มีอยู่ทั้งหมด (ปลอดภัย รันซ้ำได้)
-UPDATE public.cms_footages
-SET data = data
-WHERE title = ''
-   OR created_date IS NULL
-   OR (jsonb_array_length(COALESCE(data->'tags', '[]'::jsonb)) > 0 AND array_length(tags, 1) IS NULL);
+${CMS_SUPABASE_TAG_SYNC_AND_CLEANUP_SQL}
 
 -- ----------------------------------------------------------------------------
 -- 4. Indexes สำหรับค้นหา กรอง และเรียงลำดับความเร็วสูง (10,000+ รายการ)
@@ -285,6 +181,13 @@ WITH rules AS (
   FROM (SELECT 1) AS dummy
   LEFT JOIN public.cms_system_settings s ON s.id = 'global_rules'
 ),
+active_cat_meta AS (
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.cms_categories c
+    WHERE NOT public.cms_is_staging_tag_id(c.id)
+  ) AS has_active_categories
+),
 ep_dates AS (
   SELECT
     COALESCE(MAX(public.cms_safe_parse_date(e.data->>'publishDate')), DATE '2026-11-09') AS max_ep_date
@@ -337,9 +240,12 @@ SELECT
   f.punchline_note,
   f.ingestion_flow,
   f.source_id,
-  f.tags,
-  f.real_tag_count,
-  f.is_staging,
+  CASE
+    WHEN tag_calc.live_real_tag_count > 0 THEN tag_calc.live_active_tags
+    ELSE ARRAY['TAG-STAGING']::TEXT[]
+  END AS tags,
+  tag_calc.live_real_tag_count AS real_tag_count,
+  (tag_calc.live_real_tag_count = 0) AS is_staging,
   f.has_drive_link,
   f.has_punchline,
   f.created_date,
@@ -359,6 +265,27 @@ SELECT
   END AS cooldown_status
 FROM public.cms_footages f
 CROSS JOIN rules r
+CROSS JOIN active_cat_meta acm
+CROSS JOIN LATERAL (
+  SELECT
+    COALESCE(array_agg(t.tag_id ORDER BY t.first_ord), ARRAY[]::TEXT[]) AS live_active_tags,
+    COUNT(*)::INTEGER AS live_real_tag_count
+  FROM (
+    SELECT BTRIM(raw_tag) AS tag_id, MIN(ord) AS first_ord
+    FROM unnest(COALESCE(f.tags, ARRAY[]::TEXT[])) WITH ORDINALITY AS u(raw_tag, ord)
+    WHERE BTRIM(raw_tag) <> ''
+      AND NOT public.cms_is_staging_tag_id(raw_tag)
+      AND (
+        NOT acm.has_active_categories
+        OR EXISTS (
+          SELECT 1
+          FROM public.cms_categories c
+          WHERE c.id = BTRIM(raw_tag)
+        )
+      )
+    GROUP BY BTRIM(raw_tag)
+  ) t
+) tag_calc
 LEFT JOIN usage_agg ua ON ua.footage_id = f.id
 WHERE f.deleted_at IS NULL;
 

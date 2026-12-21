@@ -1,4 +1,8 @@
 import { getCmsSupabaseClient, isCmsSupabaseConfigured } from '../firebase/cmsSupabaseConfig';
+import {
+  invalidateAllActivityCaches,
+  invalidateSeatHandoverCache,
+} from './footageTransactionCache';
 import { idbStorageService } from './idbStorageService';
 
 export type StudioRole = 'ADMIN' | 'EDITOR';
@@ -314,6 +318,7 @@ export async function updateStudioOwnAvatar(
     }
     return { ok: false, error: error.message };
   }
+  invalidateAllActivityCaches();
   return { ok: true, avatarUrl: (data as string | null) ?? null };
 }
 
@@ -440,8 +445,12 @@ export async function updateStudioTeamMember(params: {
   role?: StudioRole;
   isActive?: boolean;
   newPassword?: string;
+  expectedVersion?: number;
 }): Promise<StudioMemberProfile> {
   const res = await callTeamUsersApi<{ member: StudioMemberProfile }>('PATCH', params);
+  if (Object.prototype.hasOwnProperty.call(params, 'avatarUrl')) {
+    invalidateAllActivityCaches();
+  }
   return res.member;
 }
 
@@ -469,6 +478,7 @@ export async function handoverStudioSeat(params: {
     handover: true,
     handoverNote: params.handoverNote,
   });
+  invalidateSeatHandoverCache();
   return {
     member: res.member,
     handover: res.handover,

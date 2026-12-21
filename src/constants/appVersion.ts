@@ -8,6 +8,9 @@ export interface AppBuildMetadata {
   buildEpochMs: number;
   buildIso: string;
   schemaEpoch: string;
+  releaseId?: string | null;
+  releaseHeadline?: string | null;
+  commitSha?: string | null;
 }
 
 declare const __APP_BUILD_METADATA__: AppBuildMetadata | undefined;
@@ -28,13 +31,16 @@ const THAI_SHORT_MONTHS = [
 ];
 
 const FALLBACK_METADATA: AppBuildMetadata = {
-  baseVersion: '3.6',
-  version: '3.6.20261130.232500',
-  shortVersion: 'v3.6',
-  displayLabel: 'v3.6 (30 พ.ย. 23:25)',
-  buildEpochMs: 1796109900000,
-  buildIso: '2026-11-30T16:25:00.000Z',
-  schemaEpoch: 'rrl_schema_3.6.20261130.232500',
+  baseVersion: '3.7',
+  version: '3.7.20261221.000000',
+  shortVersion: 'v3.7',
+  displayLabel: 'v3.7 (21 ธ.ค. 00:00)',
+  buildEpochMs: 1797811200000,
+  buildIso: '2026-12-21T00:00:00.000Z',
+  schemaEpoch: 'rrl_schema_3.7.20261221.000000',
+  releaseId: null,
+  releaseHeadline: null,
+  commitSha: null,
 };
 
 const ACTIVE_BUILD_METADATA: AppBuildMetadata =
@@ -46,11 +52,14 @@ const ACTIVE_BUILD_METADATA: AppBuildMetadata =
  * Authoritative Application Build & Schema Version generated automatically on every Vite build/deploy.
  */
 export const APP_VERSION = ACTIVE_BUILD_METADATA.version;
-export const APP_SHORT_VERSION = ACTIVE_BUILD_METADATA.shortVersion || 'v3.6';
+export const APP_SHORT_VERSION = ACTIVE_BUILD_METADATA.shortVersion || 'v3.7';
 export const APP_BUILD_LABEL = ACTIVE_BUILD_METADATA.displayLabel;
 export const APP_BUILD_EPOCH_MS = ACTIVE_BUILD_METADATA.buildEpochMs;
 export const APP_BUILD_ISO = ACTIVE_BUILD_METADATA.buildIso;
 export const APP_SCHEMA_EPOCH = ACTIVE_BUILD_METADATA.schemaEpoch;
+export const APP_RELEASE_ID = ACTIVE_BUILD_METADATA.releaseId || null;
+export const APP_RELEASE_HEADLINE = ACTIVE_BUILD_METADATA.releaseHeadline || null;
+export const APP_COMMIT_SHA = ACTIVE_BUILD_METADATA.commitSha || null;
 
 export const VERSION_STORAGE_KEYS = {
   LOCAL_SCHEMA_EPOCH: 'rrl_cms_local_schema_epoch_v1',
@@ -231,21 +240,35 @@ export async function probeServerDeployVersion(): Promise<AppBuildMetadata | nul
       const data = (await res.json()) as Partial<AppBuildMetadata>;
       if (data && typeof data.version === 'string' && data.version.length > 0) {
         const normalized: AppBuildMetadata = {
-          baseVersion: data.baseVersion || '3.6',
+          baseVersion: data.baseVersion || '3.7',
           version: data.version,
-          shortVersion: data.shortVersion || 'v3.6',
+          shortVersion: data.shortVersion || 'v3.7',
           displayLabel:
             data.displayLabel || formatVersionDisplayLabel(data.version),
           buildEpochMs:
             typeof data.buildEpochMs === 'number' ? data.buildEpochMs : Date.now(),
           buildIso: data.buildIso || new Date().toISOString(),
           schemaEpoch: data.schemaEpoch || `rrl_schema_${data.version}`,
+          releaseId:
+            typeof data.releaseId === 'string' && data.releaseId.trim()
+              ? data.releaseId.trim()
+              : null,
+          releaseHeadline:
+            typeof data.releaseHeadline === 'string' && data.releaseHeadline.trim()
+              ? data.releaseHeadline.trim()
+              : null,
+          commitSha:
+            typeof data.commitSha === 'string' && data.commitSha.trim()
+              ? data.commitSha.trim()
+              : null,
         };
 
         const changed =
           !detectedServerBuild ||
           detectedServerBuild.version !== normalized.version ||
-          detectedServerBuild.displayLabel !== normalized.displayLabel;
+          detectedServerBuild.displayLabel !== normalized.displayLabel ||
+          detectedServerBuild.releaseId !== normalized.releaseId ||
+          detectedServerBuild.releaseHeadline !== normalized.releaseHeadline;
         detectedServerBuild = normalized;
         if (changed) {
           notifyVersionListeners();

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'path';
 import {fileURLToPath} from 'url';
@@ -9,7 +10,44 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const BASE_MAJOR_MINOR = '3.6';
+const FALLBACK_BASE_MAJOR_MINOR = '3.7';
+
+interface LatestReleaseManifestSnippet {
+  baseVersion: string;
+  releaseId: string | null;
+  releaseHeadline: string | null;
+}
+
+function readLatestReleaseManifest(): LatestReleaseManifestSnippet {
+  try {
+    const manifestPath = path.resolve(__dirname, 'src/constants/releaseNotes.json');
+    const raw = fs.readFileSync(manifestPath, 'utf-8');
+    const parsed = JSON.parse(raw) as Array<{
+      id?: string;
+      version?: string;
+      headline?: string;
+    }>;
+    const latest = Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null;
+    const cleanBase = (latest?.version || '')
+      .trim()
+      .replace(/^v/i, '')
+      .split(/[-(]/)[0]
+      .trim();
+    return {
+      baseVersion: /^\d+\.\d+/.test(cleanBase)
+        ? cleanBase
+        : FALLBACK_BASE_MAJOR_MINOR,
+      releaseId: latest?.id?.trim() || null,
+      releaseHeadline: latest?.headline?.trim() || null,
+    };
+  } catch {
+    return {
+      baseVersion: FALLBACK_BASE_MAJOR_MINOR,
+      releaseId: null,
+      releaseHeadline: null,
+    };
+  }
+}
 
 const THAI_SHORT_MONTHS = [
   'ม.ค.',
@@ -74,21 +112,33 @@ function createBuildVersionMetadata() {
   const hmLabel = `${pad2(hours)}:${pad2(minutes)}`;
   const thaiMonth = THAI_SHORT_MONTHS[monthIndex] || 'พ.ย.';
 
-  // Monotonically increasing semantic version string on every build/deploy: e.g. 3.6.20261130.232510
-  const version = `${BASE_MAJOR_MINOR}.${ymd}.${hms}`;
-  // Human-friendly Thai deploy label requested by user: e.g. v3.6 (30 พ.ย. 23:25)
-  const displayLabel = `v${BASE_MAJOR_MINOR} (${day} ${thaiMonth} ${hmLabel})`;
-  const shortVersion = `v${BASE_MAJOR_MINOR}`;
+  const releaseManifest = readLatestReleaseManifest();
+  const baseVersion = releaseManifest.baseVersion;
+  const rawCommitSha = (
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.GITHUB_SHA ||
+    ''
+  ).trim();
+  const commitSha = rawCommitSha ? rawCommitSha.slice(0, 7) : null;
+
+  // Monotonically increasing semantic version string on every build/deploy: e.g. 3.7.20261221.153010
+  const version = `${baseVersion}.${ymd}.${hms}`;
+  // Human-friendly Thai deploy label: e.g. v3.7 (21 ธ.ค. 15:30)
+  const displayLabel = `v${baseVersion} (${day} ${thaiMonth} ${hmLabel})`;
+  const shortVersion = `v${baseVersion}`;
   const schemaEpoch = `rrl_schema_${version}`;
 
   return {
-    baseVersion: BASE_MAJOR_MINOR,
+    baseVersion,
     version,
     shortVersion,
     displayLabel,
     buildEpochMs,
     buildIso,
     schemaEpoch,
+    releaseId: releaseManifest.releaseId,
+    releaseHeadline: releaseManifest.releaseHeadline,
+    commitSha,
   };
 }
 

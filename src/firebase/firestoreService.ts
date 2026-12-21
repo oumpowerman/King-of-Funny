@@ -97,6 +97,7 @@ import {
   clearOutboxQueue,
   flushOutboxQueue,
   initOutboxAutoRetry,
+  refreshAuthAndFlushOutbox,
   reloadOutboxFromStorage,
   subscribeOutboxState,
 } from './firestoreOutboxQueue';
@@ -171,6 +172,7 @@ export {
   clearOutboxQueue,
   flushOutboxQueue,
   initOutboxAutoRetry,
+  refreshAuthAndFlushOutbox,
   reloadOutboxFromStorage,
   subscribeOutboxState,
   INITIAL_CATEGORY_GROUPS,

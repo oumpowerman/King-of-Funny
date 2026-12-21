@@ -15,6 +15,10 @@ import {
   BuilderSeriesLaunchOptions,
   FootageVaultFilterRequest,
 } from './cms.types';
+import {
+  hasUnreadReleaseNote,
+  markLatestReleaseSeen,
+} from '../../constants/releaseNotes';
 
 export function useCMSNavigationState() {
   const initialRouteRef = useRef<AppRouteSnapshot | null>(null);
@@ -65,6 +69,14 @@ export function useCMSNavigationState() {
   const [isSyncCenterModalOpen, setIsSyncCenterModalOpen] = useState(
     initialRoute.modalSlug === 'sync'
   );
+  const [isWhatsNewModalOpen, setIsWhatsNewModalOpen] = useState(false);
+  const [hasUnreadReleaseNotes, setHasUnreadReleaseNotes] = useState<boolean>(
+    () => hasUnreadReleaseNote()
+  );
+  const markReleaseNotesSeen = useCallback(() => {
+    markLatestReleaseSeen();
+    setHasUnreadReleaseNotes(false);
+  }, []);
   const [isDirectFootageModalOpen, setIsDirectFootageModalOpen] = useState(
     initialRoute.modalSlug === 'add-footage'
   );
@@ -279,6 +291,10 @@ export function useCMSNavigationState() {
     setIsClearClipsModalOpen,
     isSyncCenterModalOpen,
     setIsSyncCenterModalOpen,
+    isWhatsNewModalOpen,
+    setIsWhatsNewModalOpen,
+    hasUnreadReleaseNotes,
+    markReleaseNotesSeen,
     isDirectFootageModalOpen,
     setIsDirectFootageModalOpen,
     isGoogleDriveBatchModalOpen,

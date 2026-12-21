@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Sparkles, X } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { useCMS } from '../../context/CMSContext';
 import {
@@ -15,25 +15,30 @@ import {
 const PERIODIC_SW_CHECK_MS = 3 * 60 * 1000; // Check Service Worker & /version.json every 3 minutes
 
 /**
- * Unified Orange Version Update Banner:
+ * Unified Pastel Version Update Banner:
  * Detects newly deployed builds via both:
  *  1) Live Server /version.json & PWA Service Worker updates, and
- *  2) Cloud Firestore Sync Pulse (minRequiredAppVersion / latestDeployLabel).
+ *  2) Outbox-First safe update flow before purging browser caches.
  *
- * Per user preference, never forces an unexpected mid-work auto-reload; instead
- * displays a clear orange warning banner with a 1-click "อัปเดตเป็นเวอร์ชันล่าสุด" button.
+ * Shows the new release headline directly in the banner whenever the server
+ * carries a newer releaseId, while minor hotfixes stay compact.
  */
 export const PWAUpdateBanner: React.FC = () => {
-  const { syncHealth, setIsSyncCenterModalOpen } = useCMS();
+  const { syncHealth, setIsSyncCenterModalOpen, flushOutboxNow } = useCMS();
   const {
     appVersionLabel,
     cloudRequiredVersion,
     cloudRequiredVersionLabel,
+    cloudReleaseHeadline,
+    hasNewReleaseAnnouncement,
     isOutdatedVersion,
+    isOnline,
+    outbox,
   } = syncHealth;
 
   const [swReady, setSwReady] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [updateHoldMessage, setUpdateHoldMessage] = useState<string | null>(null);
   const [dismissedForVersion, setDismissedForVersion] = useState<string | null>(
     null
   );
@@ -160,7 +165,31 @@ export const PWAUpdateBanner: React.FC = () => {
   const currentLabel = appVersionLabel || APP_BUILD_LABEL;
 
   const handleManualUpdate = async () => {
+    setUpdateHoldMessage(null);
     setIsUpdating(true);
+
+    // Outbox-First Guard: flush pending unsynced records before purging caches and reloading
+    if (outbox.count > 0) {
+      if (!isOnline) {
+        setIsUpdating(false);
+        setUpdateHoldMessage(
+          `ยังมีงานค้างส่ง ${outbox.count.toLocaleString('th-TH')} รายการขณะออฟไลน์ — เปิดศูนย์ซิงก์เพื่อสำรองก่อนอัปเดต`
+        );
+        setIsSyncCenterModalOpen(true);
+        return;
+      }
+
+      const flushRes = await flushOutboxNow();
+      if (flushRes.remainingCount > 0) {
+        setIsUpdating(false);
+        setUpdateHoldMessage(
+          `ยังส่งคิวไม่ครบ (${flushRes.remainingCount.toLocaleString('th-TH')} รายการ) — เปิดศูนย์ซิงก์เพื่อตรวจสอบหรือสำรองก่อนอัปเดต`
+        );
+        setIsSyncCenterModalOpen(true);
+        return;
+      }
+    }
+
     await hardReloadAndPurgeBrowserCaches(cloudRequiredVersion || APP_VERSION);
   };
 
@@ -168,47 +197,67 @@ export const PWAUpdateBanner: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="bg-amber-50 border-b border-amber-300 text-amber-950 text-xs px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-40"
+      className="bg-gradient-to-r from-sky-50/95 via-indigo-50/90 to-pink-50/90 border-b border-indigo-200/80 text-indigo-950 text-xs px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-40"
     >
       <div className="flex items-center gap-2 min-w-0">
-        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-        <span className="font-medium leading-snug">
-          <strong className="font-bold text-amber-900">
-            มีเวอร์ชันระบบใหม่พร้อมใช้งาน:
-          </strong>{' '}
-          ล่าสุดคือ{' '}
-          <span className="font-mono tabular-nums font-bold text-amber-900">
-            {latestLabel}
-          </span>{' '}
-          <span className="text-amber-800/90">
-            (เบราว์เซอร์นี้กำลังเปิด{' '}
-            <span className="font-mono tabular-nums font-semibold">
-              {currentLabel}
+        {hasNewReleaseAnnouncement ? (
+          <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+        ) : (
+          <AlertTriangle className="w-4 h-4 text-indigo-600 shrink-0" />
+        )}
+        <div className="min-w-0 leading-snug">
+          <span className="font-medium">
+            <strong className="font-bold text-indigo-950">
+              มีเวอร์ชันระบบใหม่พร้อมใช้งาน:
+            </strong>{' '}
+            ล่าสุดคือ{' '}
+            <span className="font-mono tabular-nums font-bold text-indigo-900">
+              {latestLabel}
+            </span>{' '}
+            <span className="text-slate-600">
+              (เบราว์เซอร์นี้กำลังเปิด{' '}
+              <span className="font-mono tabular-nums font-semibold">
+                {currentLabel}
+              </span>
+              )
             </span>
-            )
           </span>
-        </span>
+          {hasNewReleaseAnnouncement && cloudReleaseHeadline && (
+            <div className="text-[11px] font-semibold text-indigo-700 truncate mt-0.5">
+              ไฮไลต์รอบนี้: {cloudReleaseHeadline}
+            </div>
+          )}
+          {updateHoldMessage && (
+            <div className="text-[11px] font-semibold text-rose-700 mt-0.5">
+              {updateHoldMessage}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0 ml-auto">
         <button
           type="button"
-          onClick={handleManualUpdate}
+          onClick={() => void handleManualUpdate()}
           disabled={isUpdating}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ios-primary-btn disabled:opacity-60 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
         >
           <RotateCcw
             className={`w-3.5 h-3.5 shrink-0 ${isUpdating ? 'animate-spin' : ''}`}
           />
           <span>
-            {isUpdating ? 'กำลังล้างแคชและอัปเดต...' : 'อัปเดตเป็นเวอร์ชันล่าสุด'}
+            {isUpdating
+              ? outbox.count > 0
+                ? 'กำลังส่งคิวก่อนอัปเดต...'
+                : 'กำลังอัปเดตเวอร์ชัน...'
+              : 'อัปเดตเป็นเวอร์ชันล่าสุด'}
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => setIsSyncCenterModalOpen(true)}
-          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100/70 text-amber-900 border border-amber-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap hidden sm:inline-flex"
+          className="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-indigo-50 text-indigo-800 border border-indigo-200/80 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap hidden sm:inline-flex"
         >
           ศูนย์ซิงก์
         </button>
@@ -217,8 +266,8 @@ export const PWAUpdateBanner: React.FC = () => {
           type="button"
           onClick={() => setDismissedForVersion(targetVersionKey || 'dismissed')}
           aria-label="ซ่อนป้ายเตือนเวอร์ชันใหม่ชั่วคราว"
-          title="ซ่อนชั่วคราว (ยังกดอัปเดตจากปุ่มซิงก์ด้านบนหรือเมนูซ้ายได้ทุกเมื่อ)"
-          className="p-1.5 rounded-lg hover:bg-amber-200/60 text-amber-800 transition-colors cursor-pointer"
+          title="ซ่อนชั่วคราว (ยังกดอัปเดตจากศูนย์ซิงก์ได้ทุกเมื่อ)"
+          className="p-1.5 rounded-lg hover:bg-indigo-100/70 text-indigo-700 transition-colors cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

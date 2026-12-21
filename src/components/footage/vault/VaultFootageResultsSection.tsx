@@ -25,6 +25,7 @@ import { TagPill } from '../../ui/TagPill';
 import { FootageCard } from '../FootageCard';
 import { VideoThumbnailPreview } from '../VideoThumbnailPreview';
 import { ActiveScopeDescription, VaultViewMode } from './vault.types';
+import { resolveFootageRealTags } from './vaultTagCountFilter';
 
 export interface VaultFootageResultsSectionProps {
   resultsTransitionKey: string;
@@ -462,15 +463,25 @@ export const VaultFootageResultsSection: React.FC<VaultFootageResultsSectionProp
                           ) : null}
                         </td>
                         <td className="py-2.5 px-4">
-                          {isFootageInStaging(ft.tags) ? (
-                            <TagPill tag={tagMap[STAGING_TAG_ID]} />
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {Array.from(new Set(ft.tags || [])).map((tid) => (
-                                <TagPill key={tid} tag={tagMap[tid]} />
-                              ))}
-                            </div>
-                          )}
+                          {(() => {
+                            const resolvedTags = resolveFootageRealTags(ft, tagMap);
+                            if (isFootageInStaging(ft.tags) || resolvedTags.length === 0) {
+                              return tagMap[STAGING_TAG_ID] ? (
+                                <TagPill tag={tagMap[STAGING_TAG_ID]} />
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  ไม่มีหมวดหมู่
+                                </span>
+                              );
+                            }
+                            return (
+                              <div className="flex flex-wrap gap-1.5">
+                                {resolvedTags.map((tagItem) => (
+                                  <TagPill key={tagItem.id} tag={tagItem} />
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-2.5 px-4 whitespace-nowrap">
                           <StatusBadge

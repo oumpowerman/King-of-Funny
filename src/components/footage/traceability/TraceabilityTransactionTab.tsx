@@ -8,9 +8,13 @@ import {
 } from 'lucide-react';
 import { ComputedFootage } from '../../../types/footage.types';
 import { FootageTransactionRecord } from '../../../types/transaction.types';
-import { fetchTransactionsForFootage } from '../../../services/footageTransactionService';
+import {
+  fetchTransactionsForFootagePage,
+  invalidateFootageTransactionCaches,
+} from '../../../services/footageTransactionService';
 import { CMS_SUPABASE_FOOTAGE_TRANSACTIONS_SQL } from '../../../firebase/cmsSupabaseTransactionsSql';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
+import { PaginationBar } from '../../ui/PaginationBar';
 import { StudioMemberAvatar } from '../../ui/StudioMemberAvatar';
 import {
   formatSourceFlowLabel,
@@ -26,31 +30,75 @@ export const TraceabilityTransactionTab: React.FC<
   TraceabilityTransactionTabProps
 > = ({ footage }) => {
   const [items, setItems] = useState<FootageTransactionRecord[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [isLoading, setIsLoading] = useState(true);
   const [tableMissing, setTableMissing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  const loadHistory = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetchTransactionsForFootage(footage.id, 60);
-      setTableMissing(res.tableMissing);
-      setItems(res.items);
-      if (res.error) setErrorMsg(res.error);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'ไม่สามารถโหลดประวัติรายการได้'
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  // Reset to page 1 whenever switching to a different footage item
+  useEffect(() => {
+    setPage(1);
   }, [footage.id]);
 
+  const loadHistory = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh) {
+        invalidateFootageTransactionCaches();
+      }
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetchTransactionsForFootagePage(
+          footage.id,
+          page,
+          pageSize,
+          { forceRefresh }
+        );
+        setTableMissing(res.tableMissing);
+        setItems(res.items);
+        setTotalCount(res.totalCount);
+        if (res.error) setErrorMsg(res.error);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'ไม่สามารถโหลดประวัติรายการได้'
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [footage.id, page, pageSize]
+  );
+
   useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
+    let active = true;
+    setIsLoading(true);
+    setErrorMsg(null);
+
+    fetchTransactionsForFootagePage(footage.id, page, pageSize)
+      .then((res) => {
+        if (!active) return;
+        setTableMissing(res.tableMissing);
+        setItems(res.items);
+        setTotalCount(res.totalCount);
+        if (res.error) setErrorMsg(res.error);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : 'ไม่สามารถโหลดประวัติรายการได้'
+        );
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [footage.id, page, pageSize]);
 
   const handleCopySql = async () => {
     try {
@@ -100,7 +148,7 @@ export const TraceabilityTransactionTab: React.FC<
 
         <button
           type="button"
-          onClick={() => void loadHistory()}
+          onClick={() => void loadHistory(true)}
           disabled={isLoading}
           aria-label="รีเฟรชประวัติรายการ"
           title="รีเฟรชประวัติรายการ"
@@ -157,7 +205,7 @@ export const TraceabilityTransactionTab: React.FC<
             <p className="text-xs text-rose-900 max-w-md">{errorMsg}</p>
             <button
               type="button"
-              onClick={() => void loadHistory()}
+              onClick={() => void loadHistory(true)}
               className="h-8 px-3 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -238,16 +286,33 @@ export const TraceabilityTransactionTab: React.FC<
           </div>
         )}
 
-        {/* Quiet Pinned Studio Ledger Summary Footer */}
-        <div className="shrink-0 px-3.5 py-2 border-t border-indigo-100/75 bg-gradient-to-r from-sky-50/55 via-white/80 to-pink-50/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span className="font-mono tabular-nums">
-            {footage.id} · เพิ่มเมื่อ {formatThaiDate(footage.createdAt)} ·{' '}
-            {items.length.toLocaleString()} รายการล่าสุด
-          </span>
-          <span className="text-indigo-500/90 font-semibold">
-            บันทึกประวัติแบบถาวร (Append-Only)
-          </span>
-        </div>
+        {/* Server Pagination + Quiet Pinned Studio Ledger Summary Footer */}
+        {totalCount > 0 ? (
+          <div className="shrink-0 px-3.5 pb-2.5 bg-gradient-to-r from-sky-50/55 via-white/80 to-pink-50/50">
+            <PaginationBar
+              currentPage={page}
+              totalItems={totalCount}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              pageSizeOptions={[15, 30, 50]}
+              itemLabel="รายการ"
+              compact
+            />
+          </div>
+        ) : (
+          <div className="shrink-0 px-3.5 py-2 border-t border-indigo-100/75 bg-gradient-to-r from-sky-50/55 via-white/80 to-pink-50/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span className="font-mono tabular-nums">
+              {footage.id} · เพิ่มเมื่อ {formatThaiDate(footage.createdAt)} · 0 รายการ
+            </span>
+            <span className="text-indigo-500/90 font-semibold">
+              บันทึกประวัติแบบถาวร (Append-Only)
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

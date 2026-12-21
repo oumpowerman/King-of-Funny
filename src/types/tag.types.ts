@@ -1,5 +1,6 @@
 import { SavedDriveFolderPreset } from './driveSync.types';
 import { SavedMixPreset } from './mixPreset.types';
+import { ProductionToolLinksMap } from './productionTools.types';
 
 export type TagGroupType = 'THEME' | 'PERSON' | 'ACTION' | 'GENERAL' | string;
 export type CategoryTier = 1 | 2 | 3;
@@ -128,5 +129,6 @@ export interface SystemSettings {
   seriesToTagIdsMap?: Record<string, string[]>;
   savedMixPresets?: SavedMixPreset[];
   naggerAvatarConfig?: NaggerAvatarConfig;
+  productionToolLinks?: ProductionToolLinksMap;
 }
 

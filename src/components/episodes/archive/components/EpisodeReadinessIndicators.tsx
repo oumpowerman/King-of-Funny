@@ -9,8 +9,11 @@ import {
   useReducedMotion,
   useTransform,
 } from 'motion/react';
-import { AlertCircle, CheckCircle2, Circle } from 'lucide-react';
-import type { EpisodeProductionReadiness } from '../../../../utils/episodeProductionReadiness';
+import { CheckCircle2 } from 'lucide-react';
+import type {
+  EpisodeProductionReadiness,
+  EpisodeReadinessCheckItem,
+} from '../../../../utils/episodeProductionReadiness';
 
 interface AnchorRect {
   left: number;
@@ -20,7 +23,7 @@ interface AnchorRect {
   width: number;
 }
 
-const POPOVER_WIDTH = 288;
+const POPOVER_WIDTH = 256;
 const VIEWPORT_MARGIN = 12;
 const BAR_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -32,23 +35,71 @@ function getProgressBarFillClass(
     return 'bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500';
   }
   if (percent >= 70) {
-    return 'bg-gradient-to-r from-sky-400 via-indigo-500 to-violet-500';
+    return 'bg-gradient-to-r from-sky-400 via-indigo-400 to-violet-400';
   }
   if (percent >= 40) {
-    return 'bg-gradient-to-r from-indigo-400 to-violet-500';
+    return 'bg-gradient-to-r from-indigo-400 to-violet-400';
   }
-  return 'bg-gradient-to-r from-amber-400 to-orange-400';
+  return 'bg-gradient-to-r from-rose-300 via-pink-400 to-indigo-400';
 }
 
 function getPercentTextClass(
   percent: number,
   isFullyComplete: boolean
 ): string {
-  if (isFullyComplete || percent >= 100) return 'text-emerald-700';
-  if (percent >= 70) return 'text-indigo-700';
-  if (percent >= 40) return 'text-violet-700';
-  return 'text-amber-700';
+  if (isFullyComplete || percent >= 100) return 'text-emerald-600';
+  if (percent >= 70) return 'text-indigo-600';
+  if (percent >= 40) return 'text-violet-600';
+  return 'text-rose-500';
 }
+
+/**
+ * Returns concise right-aligned detail ONLY when an SVG cross alone is not enough
+ * (e.g. partial 5-slot progress like "3/5 · ขาด #2, #5" or title format rule).
+ * Binary missing assets return null so the crisp cross SVG speaks cleanly without text repetition.
+ */
+function getCompactItemDetail(item: EpisodeReadinessCheckItem): string | null {
+  if (item.isDone) return null;
+  if (item.key === 'FOOTAGE_TITLES' || item.key === 'PUNCHLINES') {
+    return item.ratio === 0 ? '0/5' : item.statusText;
+  }
+  if (item.key === 'TITLE' && item.missingSummary?.includes('5 อันดับ')) {
+    return 'ไม่ขึ้นต้น "5 อันดับ"';
+  }
+  return null;
+}
+
+const ReadinessStatusSvg: React.FC<{ isDone: boolean }> = ({ isDone }) =>
+  isDone ? (
+    <span
+      aria-hidden="true"
+      className="w-[18px] h-[18px] rounded-full bg-emerald-50/95 border border-emerald-200/80 text-emerald-600 inline-flex items-center justify-center shrink-0"
+    >
+      <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none">
+        <path
+          d="M2.5 6.2L4.9 8.6L9.5 3.6"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  ) : (
+    <span
+      aria-hidden="true"
+      className="w-[18px] h-[18px] rounded-full bg-rose-50/95 border border-rose-200/80 text-rose-500 inline-flex items-center justify-center shrink-0"
+    >
+      <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none">
+        <path
+          d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75"
+          stroke="currentColor"
+          strokeWidth="1.85"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  );
 
 /**
  * Zero-rerender animated percentage counter powered by Framer Motion MotionValue.
@@ -89,15 +140,10 @@ const ReadinessHoverChecklistPortal: React.FC<{
 
   if (typeof document === 'undefined') return null;
 
-  const barClass = getProgressBarFillClass(
-    readiness.percent,
-    readiness.isFullyComplete
-  );
   const pctTextClass = getPercentTextClass(
     readiness.percent,
     readiness.isFullyComplete
   );
-  const clippedRight = Math.max(0, Math.min(100, 100 - readiness.percent));
 
   let left = 0;
   let top = 0;
@@ -106,7 +152,7 @@ const ReadinessHoverChecklistPortal: React.FC<{
   if (anchorRect) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const estimatedHeight = readiness.isFullyComplete ? 190 : 280;
+    const estimatedHeight = readiness.isFullyComplete ? 268 : 244;
 
     left = preferAlignRight
       ? anchorRect.right - POPOVER_WIDTH
@@ -155,17 +201,20 @@ const ReadinessHoverChecklistPortal: React.FC<{
                 ? { duration: 0 }
                 : { duration: 0.16, ease: BAR_EASE }
             }
-            className="rounded-xl border border-slate-200/95 bg-white/98 backdrop-blur-md shadow-xl p-3 text-xs text-slate-800 space-y-2.5"
+            className="rounded-2xl border border-indigo-100/90 bg-white/95 backdrop-blur-xl shadow-[0_14px_36px_rgba(99,102,241,0.13)] p-3.5 text-xs text-slate-800 space-y-2.5"
           >
-            {/* Header Summary */}
-            <div className="space-y-1.5">
+            {/* Compact Header + 7-Segment Micro Bar */}
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-900">
-                  ความครบถ้วนของคลิป
+                <span className="font-bold text-slate-800 tracking-tight">
+                  ความครบถ้วน
                 </span>
-                <div className="flex items-center gap-1.5 font-mono tabular-nums">
-                  <span className="text-[11px] text-slate-400">
-                    {readiness.completedCount}/{readiness.totalCount} หมวด
+                <div className="flex items-center gap-1.5 font-mono tabular-nums text-[11px]">
+                  <span className="text-slate-400">
+                    {readiness.completedCount}/{readiness.totalCount}
+                  </span>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
                   </span>
                   <span className={`font-extrabold ${pctTextClass}`}>
                     {readiness.percent}%
@@ -173,74 +222,69 @@ const ReadinessHoverChecklistPortal: React.FC<{
                 </div>
               </div>
 
-              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                <motion.div
-                  initial={
-                    prefersReducedMotion
-                      ? false
-                      : { clipPath: 'inset(0 100% 0 0 round 9999px)' }
-                  }
-                  animate={{
-                    clipPath: `inset(0 ${clippedRight}% 0 0 round 9999px)`,
-                  }}
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0 }
-                      : { duration: 0.36, ease: BAR_EASE }
-                  }
-                  className={`w-full h-full rounded-full ${barClass}`}
-                />
+              <div
+                className="grid grid-cols-7 gap-1"
+                aria-hidden="true"
+              >
+                {readiness.items.map((item) => {
+                  const pct = Math.max(0, Math.min(100, Math.round(item.ratio * 100)));
+                  return (
+                    <div
+                      key={item.key}
+                      className="h-1.5 rounded-full bg-slate-100/95 overflow-hidden"
+                    >
+                      {pct > 0 && (
+                        <div
+                          className={`h-full rounded-full ${
+                            item.isDone
+                              ? 'bg-gradient-to-r from-emerald-400 to-teal-400'
+                              : 'bg-gradient-to-r from-sky-300 to-indigo-400'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Missing Items Section (Highlighted First) */}
-            {readiness.isFullyComplete ? (
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/90 text-emerald-800 font-semibold text-[11px]">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>ครบสมบูรณ์ 100% พร้อมเผยแพร่ทุกองค์ประกอบ</span>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3 shrink-0" />
-                  <span>ยังขาดอีก {readiness.missingItems.length} รายการ</span>
-                </div>
-                <ul className="space-y-1">
-                  {readiness.missingItems.map((item) => (
-                    <li
-                      key={item.key}
-                      className="flex items-start justify-between gap-2 text-[11px] leading-snug"
-                    >
-                      <span className="inline-flex items-center gap-1.5 text-slate-800 font-semibold min-w-0">
-                        <Circle className="w-2.5 h-2.5 text-amber-500 shrink-0" />
-                        <span className="truncate">{item.label}</span>
+            {/* Unified 7-Item Checklist with Crisp SVG Marks */}
+            <ul className="space-y-1.5 pt-0.5">
+              {readiness.items.map((item) => {
+                const detail = getCompactItemDetail(item);
+                return (
+                  <li
+                    key={item.key}
+                    className="flex items-center justify-between gap-2 text-[11.5px] leading-tight"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ReadinessStatusSvg isDone={item.isDone} />
+                      <span
+                        className={`truncate ${
+                          item.isDone
+                            ? 'text-slate-400 font-normal'
+                            : 'text-slate-800 font-semibold'
+                        }`}
+                      >
+                        {item.label}
                       </span>
-                      <span className="font-mono tabular-nums text-[10px] text-rose-600 font-semibold shrink-0 text-right">
-                        {item.statusText}
+                    </span>
+                    {detail && (
+                      <span className="font-mono tabular-nums text-[10px] text-rose-500/90 font-semibold shrink-0">
+                        {detail}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
 
-            {/* Completed Items Compact Checklist */}
-            {readiness.completedItems.length > 0 && (
-              <div className="pt-2 border-t border-slate-100 space-y-1">
-                <div className="text-[10px] font-bold text-emerald-700">
-                  ครบแล้ว ({readiness.completedItems.length})
-                </div>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                  {readiness.completedItems.map((item) => (
-                    <div
-                      key={item.key}
-                      className="inline-flex items-center gap-1 text-[11px] text-slate-600 min-w-0"
-                    >
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                  ))}
-                </div>
+            {/* Quiet Mint Confirmation Strip When 100% Complete */}
+            {readiness.isFullyComplete && (
+              <div className="pt-2 border-t border-emerald-100/90 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span>ครบทุกองค์ประกอบ พร้อมเผยแพร่</span>
               </div>
             )}
           </motion.div>

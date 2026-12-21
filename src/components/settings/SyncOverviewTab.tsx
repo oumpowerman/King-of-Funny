@@ -4,9 +4,12 @@ import {
   CheckCircle2,
   CloudOff,
   Download,
+  FileDown,
+  KeyRound,
   Radio,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
@@ -30,6 +33,9 @@ interface SyncOverviewTabProps {
   onBroadcastForceSyncAll: () => Promise<void>;
   onHardReloadBrowser: () => Promise<void>;
   onFlushOutbox: () => Promise<void>;
+  onRefreshAuthAndFlush: () => Promise<void>;
+  onExportOutboxJson: () => void;
+  onOpenAccountModal: () => void;
   onClearOutbox: () => Promise<void>;
   formatDateTimeThai: (iso: string | null) => string;
 }
@@ -64,6 +70,9 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
   onBroadcastForceSyncAll,
   onHardReloadBrowser,
   onFlushOutbox,
+  onRefreshAuthAndFlush,
+  onExportOutboxJson,
+  onOpenAccountModal,
   onClearOutbox,
   formatDateTimeThai,
 }) => {
@@ -118,11 +127,47 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
     },
   ];
 
+  const allCloudCountsUnverified =
+    drift.cloudFootage === null &&
+    drift.cloudEpisodes === null &&
+    drift.cloudSources === null &&
+    drift.cloudCategories === null;
+
+  // Honest 4-State Comparison Header (never shows green "ตรงกัน" while outbox pending, auth blocked, or unverified)
+  const comparisonHeaderState: {
+    label: string;
+    toneClass: string;
+    icon: React.ReactNode;
+  } =
+    outbox.authBlocked || allCloudCountsUnverified
+      ? {
+          label: 'รอตรวจสิทธิ์ Cloud',
+          toneClass: 'text-rose-700',
+          icon: <ShieldAlert className="w-3.5 h-3.5 shrink-0" />,
+        }
+      : outbox.count > 0
+      ? {
+          label: `รอส่งคิว (${outbox.count.toLocaleString('th-TH')})`,
+          toneClass: 'text-indigo-700',
+          icon: <UploadCloud className="w-3.5 h-3.5 shrink-0" />,
+        }
+      : drift.hasDrift || drift.hasRawMismatch
+      ? {
+          label: 'พบส่วนต่าง',
+          toneClass: 'text-rose-700',
+          icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0" />,
+        }
+      : {
+          label: 'ตรงกัน',
+          toneClass: 'text-emerald-700',
+          icon: <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />,
+        };
+
   return (
     <div className="space-y-3.5">
       {/* Contextual Alerts (only shown when actionable) */}
       {(!isOnline || isQuotaExhausted) && (
-        <div className="rounded-xl bg-rose-50/90 border border-rose-200 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-rose-900">
+        <div className="rounded-2xl bg-rose-50/85 border border-rose-200/85 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-rose-900">
           <CloudOff className="w-4 h-4 text-rose-600 shrink-0" />
           <span className="min-w-0 leading-snug">
             {!isOnline
@@ -133,9 +178,9 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
       )}
 
       {isOutdatedVersion && (
-        <div className="rounded-xl bg-amber-50/90 border border-amber-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+        <div className="rounded-2xl bg-gradient-to-r from-sky-50/90 via-indigo-50/85 to-pink-50/85 border border-indigo-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-950">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-indigo-600 shrink-0" />
             <span className="font-semibold truncate font-mono tabular-nums">
               พบเวอร์ชันใหม่ ({currentDisplayVersion} → {latestDisplayVersion})
             </span>
@@ -144,7 +189,7 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
             type="button"
             onClick={() => void onHardReloadBrowser()}
             disabled={isBusy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ios-primary-btn disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
           >
             <RotateCcw
               className={`w-3.5 h-3.5 ${isHardReloading ? 'animate-spin' : ''}`}
@@ -155,25 +200,82 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
       )}
 
       {(outbox.count > 0 || outboxNotice) && (
-        <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 p-3.5 space-y-2.5">
+        <div
+          className={`rounded-2xl border p-3.5 space-y-2.5 ${
+            outbox.authBlocked
+              ? 'bg-rose-50/80 border-rose-200/85'
+              : 'bg-sky-50/80 border-sky-200/85'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
-              <UploadCloud className="w-4 h-4 text-amber-700 shrink-0" />
+            <div
+              className={`flex items-center gap-2 text-xs font-bold ${
+                outbox.authBlocked ? 'text-rose-950' : 'text-indigo-950'
+              }`}
+            >
+              {outbox.authBlocked ? (
+                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+              ) : (
+                <UploadCloud className="w-4 h-4 text-indigo-600 shrink-0" />
+              )}
               <span className="font-mono tabular-nums">
-                คิวรอส่งขึ้น Cloud ({outbox.count.toLocaleString('th-TH')} รายการ)
+                {outbox.authBlocked
+                  ? `พักคิวรอตรวจสิทธิ์ (${outbox.count.toLocaleString('th-TH')} รายการ)`
+                  : `คิวรอส่งขึ้น Cloud (${outbox.count.toLocaleString('th-TH')} รายการ)`}
               </span>
             </div>
 
             {outbox.count > 0 && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {outbox.authBlocked ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void onRefreshAuthAndFlush()}
+                      disabled={isBusy || !isOnline}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl ios-primary-btn disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${outbox.isFlushing ? 'animate-spin' : ''}`}
+                      />
+                      <span>
+                        {outbox.isFlushing
+                          ? 'กำลังตรวจสิทธิ์...'
+                          : 'รีเฟรชสิทธิ์ & ส่งคิวใหม่'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenAccountModal}
+                      title="เปิดหน้าต่างบัญชีผู้ใช้เพื่อตรวจสอบสิทธิ์หรือเข้าสู่ระบบใหม่"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-indigo-50 text-indigo-800 border border-indigo-200/85 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                      <span>เปิดบัญชี</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void onFlushOutbox()}
+                    disabled={isBusy || !isOnline}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl ios-primary-btn disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5 shrink-0" />
+                    <span>{outbox.isFlushing ? 'กำลังส่ง...' : 'ส่งคิวตอนนี้'}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => void onFlushOutbox()}
-                  disabled={isBusy || !isOnline}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                  onClick={onExportOutboxJson}
+                  disabled={isBusy}
+                  title="ดาวน์โหลดคิวค้างส่งเก็บเป็นไฟล์สำรอง (.json)"
+                  aria-label="ดาวน์โหลดคิวค้างส่งเป็นไฟล์สำรอง JSON"
+                  className="p-1.5 rounded-xl bg-white/95 hover:bg-sky-50 text-indigo-700 hover:text-indigo-950 border border-indigo-200/80 transition-colors cursor-pointer"
                 >
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  <span>{outbox.isFlushing ? 'กำลังส่ง...' : 'ส่งคิวตอนนี้'}</span>
+                  <FileDown className="w-3.5 h-3.5" />
                 </button>
 
                 {!confirmClearOutbox ? (
@@ -183,7 +285,7 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
                     disabled={isBusy}
                     title="ล้างรายการค้างส่งในเครื่อง"
                     aria-label="ล้างรายการค้างส่งในเครื่อง"
-                    className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-amber-200 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-xl bg-white/95 hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-indigo-200/80 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -195,14 +297,14 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
                         setConfirmClearOutbox(false);
                         void onClearOutbox();
                       }}
-                      className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                      className="px-2 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
                     >
                       ยืนยันล้าง
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmClearOutbox(false)}
-                      className="px-2 py-1 rounded-lg bg-white text-slate-600 border border-slate-200 text-[11px] font-semibold cursor-pointer"
+                      className="px-2 py-1 rounded-xl bg-white text-slate-600 border border-slate-200 text-[11px] font-semibold cursor-pointer"
                     >
                       ยกเลิก
                     </button>
@@ -213,7 +315,13 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
           </div>
 
           {outbox.items.length > 0 && (
-            <div className="divide-y divide-amber-200/60 border-t border-amber-200/70 pt-1.5 max-h-24 overflow-y-auto scrollbar-thin">
+            <div
+              className={`divide-y border-t pt-1.5 max-h-24 overflow-y-auto scrollbar-thin ${
+                outbox.authBlocked
+                  ? 'divide-rose-200/60 border-rose-200/70'
+                  : 'divide-sky-200/60 border-sky-200/70'
+              }`}
+            >
               {outbox.items.slice(0, 6).map((item) => (
                 <div
                   key={item.opKey}
@@ -226,28 +334,36 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
                     {COLLECTION_THAI_LABELS[item.collection] || item.collection}{' '}
                     · <span className="font-mono text-slate-500">{item.entityId}</span>
                   </span>
-                  <span className="font-mono tabular-nums text-[10px] text-amber-800 shrink-0">
-                    {item.retryCount}x
+                  <span
+                    className={`font-mono tabular-nums text-[10px] shrink-0 ${
+                      outbox.authBlocked ? 'text-rose-700' : 'text-indigo-700'
+                    }`}
+                  >
+                    {item.retryCount > 0 ? `${item.retryCount}x` : 'รอส่ง'}
                   </span>
                 </div>
               ))}
               {outbox.items.length > 6 && (
-                <div className="pt-1 text-[11px] text-amber-800 font-medium text-center font-mono tabular-nums">
-                  +{outbox.items.length - 6} รายการ
+                <div
+                  className={`pt-1 text-[11px] font-medium text-center font-mono tabular-nums ${
+                    outbox.authBlocked ? 'text-rose-700' : 'text-indigo-700'
+                  }`}
+                >
+                  +{(outbox.items.length - 6).toLocaleString('th-TH')} รายการ
                 </div>
               )}
             </div>
           )}
 
-          {outbox.lastFlushError && (
-            <div className="text-[11px] text-rose-700 truncate" title={outbox.lastFlushError}>
-              {outbox.lastFlushError}
+          {(outbox.authBlockedReason || outbox.lastFlushError) && (
+            <div className="rounded-xl bg-white/80 border border-rose-200/80 px-2.5 py-2 text-[11px] text-rose-800 leading-relaxed break-words">
+              {outbox.authBlockedReason || outbox.lastFlushError}
             </div>
           )}
 
           {outboxNotice && (
             <div
-              className={`text-[11px] font-semibold ${
+              className={`text-[11px] font-semibold leading-snug break-words ${
                 outboxNotice.ok ? 'text-emerald-700' : 'text-rose-700'
               }`}
             >
@@ -258,39 +374,36 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
       )}
 
       {/* Flat Single-Elevation Comparison Table */}
-      <div className="bg-white/85 border border-slate-200/90 rounded-2xl overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+      <div className="bg-white/85 border border-indigo-100/90 rounded-2xl overflow-hidden">
+        <div className="px-3.5 py-2.5 border-b border-indigo-100/70 flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-800">
             ยอดข้อมูลเทียบ Cloud
           </span>
           <span
-            className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-              drift.hasDrift ? 'text-amber-700' : 'text-emerald-700'
-            }`}
+            className={`inline-flex items-center gap-1 text-[11px] font-bold font-mono tabular-nums ${comparisonHeaderState.toneClass}`}
           >
-            {drift.hasDrift ? (
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span>{drift.hasDrift ? 'พบส่วนต่าง' : 'ตรงกัน'}</span>
+            {comparisonHeaderState.icon}
+            <span>{comparisonHeaderState.label}</span>
           </span>
         </div>
 
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-slate-100 text-slate-500 bg-slate-50/60">
+            <tr className="border-b border-indigo-100/70 text-slate-500 bg-sky-50/45">
               <th className="text-left font-semibold px-3.5 py-2">หมวดข้อมูล</th>
               <th className="text-right font-semibold px-2.5 py-2">ในเครื่อง</th>
               <th className="text-right font-semibold px-2.5 py-2">Cloud</th>
               <th className="text-right font-semibold px-3.5 py-2">ส่วนต่าง</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-indigo-100/60">
             {comparisonRows.map((row) => {
               const isMismatch = row.diff !== null && row.diff !== 0;
               return (
-                <tr key={row.key} className="hover:bg-slate-50/70 transition-colors">
+                <tr
+                  key={row.key}
+                  className="hover:bg-sky-50/40 transition-colors"
+                >
                   <td className="px-3.5 py-2.5 font-medium text-slate-800">
                     {row.label}
                   </td>
@@ -302,7 +415,13 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
                   </td>
                   <td
                     className={`px-3.5 py-2.5 text-right font-mono tabular-nums font-semibold ${
-                      isMismatch ? 'text-amber-700' : 'text-emerald-700'
+                      row.diff === null
+                        ? 'text-slate-400'
+                        : isMismatch
+                        ? outbox.count > 0
+                          ? 'text-indigo-700'
+                          : 'text-rose-700'
+                        : 'text-emerald-700'
                     }`}
                   >
                     {formatDiffLabel(row.diff)}
@@ -315,7 +434,7 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
       </div>
 
       {/* Sync Controls — Single Canonical Button per Action */}
-      <div className="bg-white/85 border border-slate-200/90 rounded-2xl p-3.5 space-y-2.5">
+      <div className="bg-white/85 border border-indigo-100/90 rounded-2xl p-3.5 space-y-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <button
             type="button"
@@ -340,9 +459,9 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
               type="button"
               onClick={() => setConfirmFullPull((prev) => !prev)}
               disabled={isBusy || !isOnline}
-              title="ดึงข้อมูลทั้งหมดจาก Cloud มาทับแคชเครื่องนี้ใหม่"
+              title="ส่งคิวค้างส่งก่อน แล้วดึงข้อมูลทั้งหมดจาก Cloud มาอัปเดตเครื่องนี้"
               aria-label="ดึงข้อมูลทั้งหมดจาก Cloud"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 disabled:opacity-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-sky-50/75 hover:bg-sky-100/80 disabled:opacity-50 text-indigo-900 border border-sky-200/80 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">ดึงทั้งหมด</span>
@@ -357,7 +476,7 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
               disabled={isBusy || !isOnline}
               title="ส่งสัญญาณให้ทุกเบราว์เซอร์ที่เปิดอยู่ดึงข้อมูลล่าสุดพร้อมกัน"
               aria-label="สั่งทุกเครื่องซิงก์พร้อมกัน"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 disabled:opacity-50 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 disabled:opacity-50 text-emerald-800 border border-emerald-200/85 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Radio
                 className={`w-3.5 h-3.5 shrink-0 ${
@@ -373,9 +492,9 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
               type="button"
               onClick={() => void onHardReloadBrowser()}
               disabled={isBusy}
-              title="ล้างแคชเบราว์เซอร์นี้และโหลดแอปเวอร์ชันล่าสุดใหม่"
+              title="ส่งคิวค้างก่อน แล้วล้างแคชเบราว์เซอร์นี้เพื่อโหลดเวอร์ชันล่าสุดใหม่"
               aria-label="ล้างแคชและโหลดใหม่"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/95 hover:bg-indigo-50/70 disabled:opacity-50 text-slate-700 border border-indigo-100/90 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw
                 className={`w-3.5 h-3.5 shrink-0 ${
@@ -389,17 +508,17 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
           </div>
         </div>
 
-        {/* Inline Full Pull Confirmation */}
+        {/* Inline Full Pull Confirmation (Pastel Sky-Lavender) */}
         {confirmFullPull && (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-amber-900 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="rounded-xl bg-sky-50/85 border border-sky-200/90 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-indigo-950 min-w-0">
+              <Download className="w-4 h-4 text-indigo-600 shrink-0" />
               <span className="leading-snug">
                 อ่าน{' '}
                 <strong className="font-mono tabular-nums">
                   ~{estimatedFullPullReads.toLocaleString('th-TH')}
                 </strong>{' '}
-                รายการจาก Cloud มาแทนที่แคชเครื่องนี้
+                รายการจาก Cloud (ระบบจะส่งคิวค้างและคงงานที่ยังส่งไม่ผ่านไว้ครบถ้วน)
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -410,14 +529,14 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
                   void onFullPull();
                 }}
                 disabled={isBusy}
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-xl ios-primary-btn text-white text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 ยืนยัน
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmFullPull(false)}
-                className="px-2.5 py-1.5 rounded-lg bg-white text-slate-600 border border-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-xl bg-white text-slate-600 border border-indigo-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 ยกเลิก
               </button>
@@ -428,19 +547,21 @@ export const SyncOverviewTab: React.FC<SyncOverviewTabProps> = ({
         {/* Last Manual Sync Result */}
         {lastReport && (
           <div
-            className={`rounded-xl px-3 py-2 border flex items-center justify-between gap-2 text-xs ${
+            className={`rounded-xl px-3 py-2 border flex items-start justify-between gap-2 text-xs ${
               lastReport.ok
-                ? 'bg-emerald-50/75 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50/75 border-rose-200 text-rose-900'
+                ? 'bg-emerald-50/80 border-emerald-200/85 text-emerald-900'
+                : 'bg-rose-50/80 border-rose-200/85 text-rose-900'
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-start gap-2 min-w-0">
               {lastReport.ok ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               )}
-              <span className="font-medium truncate">{lastReport.message}</span>
+              <span className="font-medium leading-snug break-words">
+                {lastReport.message}
+              </span>
             </div>
             <span className="text-[11px] opacity-75 font-mono tabular-nums shrink-0">
               {formatDateTimeThai(lastReport.syncedAt)}

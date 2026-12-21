@@ -8,6 +8,7 @@ import {
   isBatchWriteInProgress,
   OutboxFlushResult,
   OutboxQueueSnapshot,
+  refreshAuthAndFlushOutbox,
   ServerCollectionCounts,
   subscribeFirestoreQuotaChange,
   subscribeOutboxState,
@@ -17,6 +18,7 @@ import { cmsRepository } from '../../services/cmsRepository';
 import { syncHistoryService } from '../../services/syncHistoryService';
 import {
   APP_BUILD_LABEL,
+  APP_RELEASE_ID,
   APP_VERSION,
   compareAppVersions,
   formatVersionDisplayLabel,
@@ -35,6 +37,7 @@ export type SyncHealthStatus =
 
 export interface SyncDriftSummary {
   hasDrift: boolean;
+  hasRawMismatch: boolean;
   localFootage: number;
   cloudFootage: number | null;
   footageDiff: number;
@@ -70,6 +73,10 @@ export interface SyncHealthState {
   appVersionLabel: string;
   cloudRequiredVersion: string | null;
   cloudRequiredVersionLabel: string | null;
+  cloudReleaseId: string | null;
+  cloudReleaseHeadline: string | null;
+  cloudCommitSha: string | null;
+  hasNewReleaseAnnouncement: boolean;
   isOutdatedVersion: boolean;
   outbox: OutboxQueueSnapshot;
   drift: SyncDriftSummary;
@@ -120,6 +127,8 @@ export function useCMSSyncHealth({
     isFlushing: false,
     lastFlushAt: null,
     lastFlushError: null,
+    authBlocked: false,
+    authBlockedReason: null,
   });
   const [serverBuildState, setServerBuildState] = useState(() =>
     getDetectedServerBuild()
@@ -293,9 +302,23 @@ export function useCMSSyncHealth({
     rawDrift.hasRawMismatch,
   ]);
 
+  // 3.5 Browser tab-close guard: prompt before leaving when unsynced records remain in Outbox
+  useEffect(() => {
+    if (typeof window === 'undefined' || outbox.count === 0) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [outbox.count]);
+
   const drift: SyncDriftSummary = useMemo(
     () => ({
       hasDrift: settledDrift && rawDrift.hasRawMismatch,
+      hasRawMismatch: rawDrift.hasRawMismatch,
       localFootage: localFootageCount,
       cloudFootage: rawDrift.cloudFootage,
       footageDiff: rawDrift.footageDiff,
@@ -358,10 +381,21 @@ export function useCMSSyncHealth({
   // Determine whether THIS host has a newer deployed build by comparing APP_VERSION
   // strictly against THIS host's own live /version.json (never let a different domain's
   // build timestamp written to Supabase/Firestore trap this host in an infinite reload loop).
-  const { cloudRequiredVersion, cloudRequiredVersionLabel, isOutdatedVersion } =
-    useMemo(() => {
+  const {
+    cloudRequiredVersion,
+    cloudRequiredVersionLabel,
+    cloudReleaseId,
+    cloudReleaseHeadline,
+    cloudCommitSha,
+    hasNewReleaseAnnouncement,
+    isOutdatedVersion,
+  } = useMemo(() => {
       const serverVer = serverBuildState.metadata?.version || null;
       const serverLabel = serverBuildState.metadata?.displayLabel || null;
+      const serverReleaseId = serverBuildState.metadata?.releaseId || null;
+      const serverReleaseHeadline =
+        serverBuildState.metadata?.releaseHeadline || null;
+      const serverCommitSha = serverBuildState.metadata?.commitSha || null;
 
       const outdatedByServerManifest = Boolean(
         serverVer && compareAppVersions(APP_VERSION, serverVer) < 0
@@ -381,9 +415,17 @@ export function useCMSSyncHealth({
           : 'เวอร์ชันใหม่บนเซิร์ฟเวอร์'
         : APP_BUILD_LABEL;
 
+      const isNewAnnouncement = Boolean(
+        outdated && serverReleaseId && serverReleaseId !== APP_RELEASE_ID
+      );
+
       return {
         cloudRequiredVersion: resolvedVersion,
         cloudRequiredVersionLabel: resolvedLabel,
+        cloudReleaseId: outdated ? serverReleaseId : APP_RELEASE_ID,
+        cloudReleaseHeadline: isNewAnnouncement ? serverReleaseHeadline : null,
+        cloudCommitSha: serverCommitSha,
+        hasNewReleaseAnnouncement: isNewAnnouncement,
         isOutdatedVersion: outdated,
       };
     }, [serverBuildState]);
@@ -430,6 +472,10 @@ export function useCMSSyncHealth({
       appVersionLabel: APP_BUILD_LABEL,
       cloudRequiredVersion,
       cloudRequiredVersionLabel,
+      cloudReleaseId,
+      cloudReleaseHeadline,
+      cloudCommitSha,
+      hasNewReleaseAnnouncement,
       isOutdatedVersion,
       outbox,
       drift,
@@ -443,6 +489,10 @@ export function useCMSSyncHealth({
       effectiveLastSyncedAt,
       cloudRequiredVersion,
       cloudRequiredVersionLabel,
+      cloudReleaseId,
+      cloudReleaseHeadline,
+      cloudCommitSha,
+      hasNewReleaseAnnouncement,
       isOutdatedVersion,
       outbox,
       drift,
@@ -454,6 +504,10 @@ export function useCMSSyncHealth({
     return flushOutboxQueue(true);
   };
 
+  const refreshAuthAndFlushOutboxNow = async (): Promise<OutboxFlushResult> => {
+    return refreshAuthAndFlushOutbox();
+  };
+
   const clearOutboxNow = async (): Promise<void> => {
     await clearOutboxQueue();
   };
@@ -461,6 +515,7 @@ export function useCMSSyncHealth({
   return {
     syncHealth,
     flushOutboxNow,
+    refreshAuthAndFlushOutboxNow,
     clearOutboxNow,
   };
 }

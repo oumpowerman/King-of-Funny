@@ -5,7 +5,7 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
-import { STAGING_TAG_ID, isFootageInStaging, isStagingTagId } from '../../services/seedData';
+import { STAGING_TAG_ID, isFootageInStaging } from '../../services/seedData';
 import { ComputedFootage } from '../../types/footage.types';
 import {
   DuplicateMatchReason,
@@ -17,6 +17,7 @@ import { StatusBadge } from '../ui/StatusBadge';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 import { TagPill } from '../ui/TagPill';
 import { VideoThumbnailPreview } from './VideoThumbnailPreview';
+import { resolveFootageRealTags } from './vault/vaultTagCountFilter';
 
 interface FootageCardProps {
   footage: ComputedFootage;
@@ -52,10 +53,7 @@ export const FootageCard: React.FC<FootageCardProps> = ({
   const isBeingDragged = activeDragFootageIds.includes(footage.id);
   const { punchlineNote } = extractDefaultRankFields(footage);
 
-  const resolvedRealTags = Array.from(new Set(footage.tags || []))
-    .filter((tid) => !isStagingTagId(tid))
-    .map((tid) => tagMap[tid])
-    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  const resolvedRealTags = resolveFootageRealTags(footage, tagMap);
 
   const stagingTag = tagMap[STAGING_TAG_ID];
 

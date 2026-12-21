@@ -18,6 +18,7 @@ import type {
   CategoryRankingItem,
 } from '../hooks/useMasterArchiveMetrics';
 import type { ArchiveTab } from '../hooks/useMasterArchiveFilter';
+import { ArchiveProductionToolsBar } from './ArchiveProductionToolsBar';
 
 interface ArchiveOverviewHeaderProps {
   overviewMetrics: OverviewMetrics;
@@ -366,6 +367,9 @@ export const ArchiveOverviewHeader: React.FC<ArchiveOverviewHeaderProps> = ({
           </button>
         )}
       </div>
+
+      {/* Quick-Launch Production Helper Links (Voiceover / Cover / Intro — right-click to edit) */}
+      <ArchiveProductionToolsBar />
     </div>
   );
 };

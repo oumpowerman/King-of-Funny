@@ -434,6 +434,13 @@ export async function fetchCmsServerCounts(): Promise<{
   if (!client) return null;
 
   try {
+    // PostgreSQL RLS silently returns 0 rows when unauthenticated or session expired;
+    // verify an active session first so we return null ("unverified") instead of false 0s.
+    const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+    if (sessionErr || !sessionData.session?.access_token) {
+      return null;
+    }
+
     const [epRes, ftRes, srcRes, catRes] = await Promise.all([
       client.from(CMS_TABLES.episodes).select('id', { count: 'exact' }).limit(1),
       client.from(CMS_TABLES.footages).select('id', { count: 'exact' }).limit(1),

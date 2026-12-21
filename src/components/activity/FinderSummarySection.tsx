@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { AlertTriangle, Users, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Users, X } from 'lucide-react';
 import { FootageFinderSummaryRow } from '../../types/transaction.types';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 import { formatThaiDateTime } from './transactionDisplayHelpers';
+
+const INITIAL_VISIBLE_FINDERS = 8;
 
 interface FinderSummarySectionProps {
   rows: FootageFinderSummaryRow[];
@@ -25,10 +27,25 @@ export const FinderSummarySection: React.FC<FinderSummarySectionProps> = ({
   onRetry,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const [showAll, setShowAll] = useState(false);
+
+  const selectedIndex = useMemo(
+    () =>
+      actorFilter === 'ALL'
+        ? -1
+        : rows.findIndex((r) => r.actorDisplayName === actorFilter),
+    [rows, actorFilter]
+  );
+
+  const hasOverflow = rows.length > INITIAL_VISIBLE_FINDERS;
+  const isExpanded = showAll || selectedIndex >= INITIAL_VISIBLE_FINDERS;
+  const visibleRows = isExpanded
+    ? rows
+    : rows.slice(0, INITIAL_VISIBLE_FINDERS);
 
   return (
     <section aria-label="ยอดหาฟุตรายคน" className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2 px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2 text-slate-800">
           <Users className="w-4 h-4 text-indigo-600 shrink-0" />
           <h2 className="text-sm font-extrabold text-slate-900">
@@ -39,16 +56,38 @@ export const FinderSummarySection: React.FC<FinderSummarySectionProps> = ({
           </span>
         </div>
 
-        {actorFilter !== 'ALL' && (
-          <button
-            type="button"
-            onClick={onClearActorFilter}
-            className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:text-indigo-950 cursor-pointer"
-          >
-            <span>กำลังกรอง: {actorFilter}</span>
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
+        <div className="flex items-center gap-2.5">
+          {actorFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={onClearActorFilter}
+              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:text-indigo-950 cursor-pointer"
+            >
+              <span>กำลังกรอง: {actorFilter}</span>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {!isLoading && hasOverflow && (
+            <button
+              type="button"
+              onClick={() => setShowAll((prev) => !prev)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/85 hover:bg-white border border-indigo-100/90 text-[11px] font-bold text-indigo-700 transition-colors cursor-pointer"
+            >
+              {isExpanded ? (
+                <>
+                  <span>ย่อเหลือ {INITIAL_VISIBLE_FINDERS} อันดับแรก</span>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </>
+              ) : (
+                <>
+                  <span>ดูทั้งหมด ({rows.length.toLocaleString()} คน)</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {errorMsg && (
@@ -87,7 +126,7 @@ export const FinderSummarySection: React.FC<FinderSummarySectionProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {rows.map((row) => {
+          {visibleRows.map((row) => {
             const isSelected = actorFilter === row.actorDisplayName;
 
             return (

@@ -5,7 +5,7 @@
 
 ---
 
-## Core Principles (6 Non-Negotiable Rules)
+## Core Principles (7 Non-Negotiable Rules)
 
 ### 1. Zero Duplicate Copy & Single-Action-Per-Screen
 *(ห้ามข้อความซ้ำ และห้ามวางปุ่มที่ทำหน้าที่เดียวกันหลายจุดในหน้าจอเดียว)*
@@ -74,9 +74,18 @@
 
 ---
 
-## Pre-Output 6-Point Self-Audit Checklist
+### 7. Unified Release Versioning & What's New Discipline
+*(คุมเลขเวอร์ชันและหน้าต่าง "มีอะไรใหม่" จากแหล่งเดียว — แยกรอบฟีเจอร์ใหญ่ออกจากแก้บั๊กย่อยเสมอ)*
 
-Before completing any feature, UI edit, or database change, verify all 6 items:
+- **Single Source of Truth:** `src/constants/releaseNotes.json` is the sole authority for both the What's New modal (`WhatsNewModal`) and the Vercel build manifest (`vite.config.ts` → `/version.json`). Never hardcode version numbers elsewhere.
+- **DO (Major Feature / User-Visible Release):** When shipping new user-facing features or notable UX upgrades intended for team announcement, prepend a new release entry at the top of `src/constants/releaseNotes.json` with a bumped minor version (e.g., `v3.7` → `v3.8`), a new unique `id`, and concise Thai `headline`, `summary`, and categorized `items` (`feature` / `improvement` / `fix`).
+- **DON'T (Minor Bugfix / Copy / Styling Tweak):** Do **not** create a new release entry or change the latest `id` for minor bugfixes, copy tweaks, or small styling refinements—let Vercel's automatic build timestamp notify the update banner without triggering a What's New popup for teammates.
+
+---
+
+## Pre-Output 7-Point Self-Audit Checklist
+
+Before completing any feature, UI edit, or database change, verify all 7 items:
 
 1. **Deduplication:** Are there any duplicate buttons, repeated labels, or redundant instructions on the same screen?
 2. **Respect the User:** Can any verbose helper text be replaced by a clear icon (`aria-label` + tooltip) or standard UI pattern?
@@ -84,3 +93,4 @@ Before completing any feature, UI edit, or database change, verify all 6 items:
 4. **Team-First Storage:** Will this still behave accurately if 5 teammates open and edit it on 5 machines simultaneously—without misusing `localStorage`?
 5. **Performance:** Are renders isolated, queries bounded, animations GPU-only (zero Framer Motion vs. CSS conflicts), and all files `< 800` lines?
 6. **Anti-Overwrite Safety:** Are writes atomic/partial, guarded against stale overwrites, and recoverable via Soft Delete / audit timestamps?
+7. **Release Versioning:** If shipping a major user-facing feature, is `src/constants/releaseNotes.json` updated cleanly—and left untouched for minor bugfixes?

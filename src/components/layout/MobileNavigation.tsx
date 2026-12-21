@@ -12,12 +12,14 @@ import {
   Scissors,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Tv,
   X,
   Zap,
   FolderTree,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
+import { LATEST_RELEASE_NOTE } from '../../constants/releaseNotes';
 import { useAuth } from '../../context/AuthContext';
 import {
   APP_BUILD_LABEL,
@@ -60,6 +62,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
     setIsThreeTierManagerOpen,
     setIsStatusRuleModalOpen,
     setIsSyncCenterModalOpen,
+    setIsWhatsNewModalOpen,
+    hasUnreadReleaseNotes,
   } = useCMS();
 
   const missingDriveCount = missingDriveFootages.length;
@@ -415,7 +419,37 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                   </div>
 
                   {/* Automatic Deploy Version & Cloud Sync Status Row */}
-                  <div className="pt-1">
+                  <div className="pt-1 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        setIsWhatsNewModalOpen(true);
+                      }}
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-50/85 via-indigo-50/80 to-pink-50/80 hover:from-sky-100/85 hover:to-pink-100/80 border border-indigo-100/90 text-slate-800 text-xs transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2 truncate font-semibold">
+                        <span className="relative inline-flex items-center justify-center shrink-0">
+                          <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                          {hasUnreadReleaseNotes && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500 ring-2 ring-white"
+                            />
+                          )}
+                        </span>
+                        <span>มีอะไรใหม่</span>
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums text-[10px] px-2 py-0.5 rounded-md border font-bold shrink-0 ${
+                          hasUnreadReleaseNotes
+                            ? 'bg-white/95 text-indigo-700 border-indigo-200/80'
+                            : 'bg-white/80 text-slate-600 border-indigo-100/70'
+                        }`}
+                      >
+                        {hasUnreadReleaseNotes ? 'ใหม่' : LATEST_RELEASE_NOTE.version}
+                      </span>
+                    </button>
                     {syncHealth.isOutdatedVersion ? (
                       <button
                         type="button"

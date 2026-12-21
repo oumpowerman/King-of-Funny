@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
+  Archive,
   Check,
   Copy,
   Database,
@@ -17,7 +17,7 @@ import { CMS_SUPABASE_FOOTAGE_TRANSACTIONS_SQL } from '../../firebase/cmsSupabas
 import {
   fetchFootageFinderSummary,
   fetchFootageTransactionsPage,
-  fetchSeatHandoverHistory,
+  fetchSeatHandoverPage,
   resetFootageTransactionsAvailability,
 } from '../../services/footageTransactionService';
 import {
@@ -28,8 +28,10 @@ import {
 } from '../../types/transaction.types';
 import { PaginationBar } from '../ui/PaginationBar';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
+import { ActivityKpiStrip } from './ActivityKpiStrip';
 import { FinderSummarySection } from './FinderSummarySection';
 import { SeatHandoverAuditPanel } from './SeatHandoverAuditPanel';
+import { TransactionArchiveModal } from './TransactionArchiveModal';
 import {
   formatSourceFlowLabel,
   formatThaiDateTime,
@@ -44,13 +46,6 @@ const DATE_RANGE_OPTIONS: { key: DateRangeKey; label: string }[] = [
   { key: '30D', label: '30 วัน' },
   { key: '90D', label: '90 วัน' },
   { key: 'ALL', label: 'ทั้งหมด' },
-];
-
-const ACTIVITY_KPI_ORDER: FootageTransactionAction[] = [
-  'CREATE',
-  'UPDATE',
-  'TAG_MOVE',
-  'DELETE',
 ];
 
 const ACTION_FILTER_OPTIONS: {
@@ -80,14 +75,16 @@ function computeSinceIso(range: DateRangeKey): string | null {
     return startOfDay.toISOString();
   }
   const days = range === '7D' ? 7 : range === '30D' ? 30 : 90;
-  return new Date(now.getTime() - days * 86_400_000).toISOString();
+  // Floor to minute boundary so repeated mounts within the cache TTL hit cleanly
+  const flooredNowMs = Math.floor(now.getTime() / 60_000) * 60_000;
+  return new Date(flooredNowMs - days * 86_400_000).toISOString();
 }
 
 export const FootageActivityView: React.FC = () => {
-  const prefersReducedMotion = useReducedMotion();
   const { computedFootageMap, setTraceabilityFootageId } = useCMS();
   const { role } = useAuth();
   const isAdmin = role === 'ADMIN';
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
 
   const [dateRange, setDateRange] = useState<DateRangeKey>('30D');
   const [actionFilter, setActionFilter] = useState<
@@ -117,20 +114,25 @@ export const FootageActivityView: React.FC = () => {
   // SQL Copy feedback
   const [copiedSql, setCopiedSql] = useState(false);
 
-  // Admin seat handover audit state
+  // Admin seat handover audit state (server-side paginated)
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handovers, setHandovers] = useState<SeatHandoverRecord[]>([]);
+  const [handoverTotalCount, setHandoverTotalCount] = useState(0);
+  const [handoverPage, setHandoverPage] = useState(1);
+  const [handoverPageSize, setHandoverPageSize] = useState(10);
   const [handoverLoading, setHandoverLoading] = useState(false);
   const [handoverError, setHandoverError] = useState<string | null>(null);
   const [handoverLoadedOnce, setHandoverLoadedOnce] = useState(false);
 
   useEffect(() => {
+    const trimmed = searchDraft.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchDraft.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [searchDraft]);
+  }, [searchDraft, debouncedSearch]);
 
   const sinceIso = useMemo(() => computeSinceIso(dateRange), [dateRange]);
 
@@ -151,13 +153,24 @@ export const FootageActivityView: React.FC = () => {
     return totals;
   }, [summaryRows]);
 
-  // Load Finder Summary
+  // Reuse 1 avatar per actor from summaryRows so the ledger avoids fetching repeated Base64 strings
+  const avatarByActorName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of summaryRows) {
+      if (row.actorDisplayName && row.actorAvatarUrl) {
+        map.set(row.actorDisplayName, row.actorAvatarUrl);
+      }
+    }
+    return map;
+  }, [summaryRows]);
+
+  // Load Finder Summary (in-memory cached per dateRange, invalidated on write/refresh)
   useEffect(() => {
     let active = true;
     setSummaryLoading(true);
     setSummaryError(null);
 
-    fetchFootageFinderSummary(sinceIso)
+    fetchFootageFinderSummary(sinceIso, { rangeCacheKey: dateRange })
       .then((res) => {
         if (!active) return;
         if (res.tableMissing) {
@@ -181,9 +194,9 @@ export const FootageActivityView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [sinceIso, refreshNonce]);
+  }, [dateRange, sinceIso, refreshNonce]);
 
-  // Load Paginated Transaction Ledger
+  // Load Paginated Transaction Ledger (lean projection without unused `changes` or duplicate Base64 avatars)
   useEffect(() => {
     let active = true;
     setLedgerLoading(true);
@@ -196,6 +209,8 @@ export const FootageActivityView: React.FC = () => {
       actionType: actionFilter,
       actorDisplayName: actorFilter,
       sinceIso,
+      rangeCacheKey: dateRange,
+      includeAvatar: false,
     })
       .then((res) => {
         if (!active) return;
@@ -229,21 +244,35 @@ export const FootageActivityView: React.FC = () => {
     debouncedSearch,
     actionFilter,
     actorFilter,
+    dateRange,
     sinceIso,
     refreshNonce,
   ]);
 
-  // Load Admin Seat Handover History lazily on expand or manual refresh
+  // Clamp page safely if totalCount shrinks below current page
+  useEffect(() => {
+    if (totalCount === 0) return;
+    const maxPage = Math.max(1, Math.ceil(totalCount / pageSize));
+    if (page > maxPage) {
+      setPage(maxPage);
+    }
+  }, [totalCount, pageSize, page]);
+
+  // Load Admin Seat Handover History lazily on expand (cache-backed + server paginated)
   useEffect(() => {
     if (!isAdmin || !handoverOpen || tableMissing) return;
     let active = true;
     setHandoverLoading(true);
     setHandoverError(null);
 
-    fetchSeatHandoverHistory(30)
+    fetchSeatHandoverPage({
+      page: handoverPage,
+      pageSize: handoverPageSize,
+    })
       .then((res) => {
         if (!active) return;
         setHandovers(res.items);
+        setHandoverTotalCount(res.totalCount);
         setHandoverError(res.error || null);
         setHandoverLoadedOnce(true);
       })
@@ -262,7 +291,14 @@ export const FootageActivityView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isAdmin, handoverOpen, tableMissing, refreshNonce]);
+  }, [
+    isAdmin,
+    handoverOpen,
+    tableMissing,
+    handoverPage,
+    handoverPageSize,
+    refreshNonce,
+  ]);
 
   const handleRefreshAll = useCallback(() => {
     resetFootageTransactionsAvailability();
@@ -315,6 +351,11 @@ export const FootageActivityView: React.FC = () => {
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'th'));
   }, [summaryRows, actorFilter]);
 
+  const existingFootageIds = useMemo(
+    () => new Set(Object.keys(computedFootageMap)),
+    [computedFootageMap]
+  );
+
   const isBusy = summaryLoading || ledgerLoading;
 
   return (
@@ -362,6 +403,18 @@ export const FootageActivityView: React.FC = () => {
               );
             })}
           </div>
+
+          {isAdmin && !tableMissing && (
+            <button
+              type="button"
+              onClick={() => setArchiveModalOpen(true)}
+              title="สำรองข้อมูล Log (JSON/CSV), ล้าง Log เก่าพร้อมเก็บยอด Rollup และเปิดตรวจไฟล์ Backup"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/90 hover:bg-indigo-50/90 text-indigo-800 border border-indigo-200/85 shadow-2xs text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Archive className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <span>สำรอง &amp; ล้าง Log</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -426,52 +479,12 @@ export const FootageActivityView: React.FC = () => {
       ) : (
         <>
           {/* 2. 4-Activity Pastel Glass KPI Summary Strip (Click to toggle ledger filter) */}
-          <section
-            aria-label="สรุปยอดรวม 4 กิจกรรม"
-            className="grid grid-cols-2 lg:grid-cols-4 gap-3"
-          >
-            {ACTIVITY_KPI_ORDER.map((actionKey) => {
-              const meta = TRANSACTION_ACTION_META[actionKey];
-              const ActionIcon = meta.icon;
-              const isSelected = actionFilter === actionKey;
-              const count = activityTotals[actionKey];
-
-              return (
-                <motion.button
-                  key={actionKey}
-                  type="button"
-                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-                  onClick={() => handleToggleActionKpi(actionKey)}
-                  aria-pressed={isSelected}
-                  title={`คลิกเพื่อกรองเฉพาะรายการ "${meta.label}"`}
-                  className={`ios-glass-card text-left rounded-2xl p-3.5 sm:p-4 border cursor-pointer flex items-center justify-between gap-3 ${
-                    isSelected ? meta.kpiActiveClass : meta.kpiCardClass
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-600 truncate">
-                      {meta.label}
-                    </div>
-                    {summaryLoading ? (
-                      <div className="h-7 w-16 mt-1.5 rounded-lg bg-indigo-100/60 animate-pulse" />
-                    ) : (
-                      <div
-                        className={`text-2xl font-extrabold font-mono tabular-nums leading-tight mt-1 ${meta.kpiCountClass}`}
-                      >
-                        {count.toLocaleString()}
-                      </div>
-                    )}
-                  </div>
-
-                  <div
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs ${meta.kpiIconBoxClass}`}
-                  >
-                    <ActionIcon className="w-5 h-5" />
-                  </div>
-                </motion.button>
-              );
-            })}
-          </section>
+          <ActivityKpiStrip
+            totals={activityTotals}
+            selectedAction={actionFilter}
+            isLoading={summaryLoading}
+            onToggleAction={handleToggleActionKpi}
+          />
 
           {/* 3. Finder Summary Cards (Grouped by Immutable Display Name with Photo/Pastel Avatars) */}
           <FinderSummarySection
@@ -645,7 +658,11 @@ export const FootageActivityView: React.FC = () => {
                             <div className="flex items-center gap-2 min-w-0">
                               <StudioMemberAvatar
                                 name={tx.actorDisplayName}
-                                avatarUrl={tx.actorAvatarUrl}
+                                avatarUrl={
+                                  tx.actorAvatarUrl ||
+                                  avatarByActorName.get(tx.actorDisplayName) ||
+                                  null
+                                }
                                 size="sm"
                               />
                               <div className="min-w-0">
@@ -715,7 +732,10 @@ export const FootageActivityView: React.FC = () => {
                   totalItems={totalCount}
                   pageSize={pageSize}
                   onPageChange={setPage}
-                  onPageSizeChange={setPageSize}
+                  onPageSizeChange={(nextSize) => {
+                    setPageSize(nextSize);
+                    setPage(1);
+                  }}
                   pageSizeOptions={[15, 25, 50]}
                   itemLabel="รายการ"
                   compact
@@ -731,18 +751,37 @@ export const FootageActivityView: React.FC = () => {
             )}
           </section>
 
-          {/* 5. Admin-Only Collapsible Seat Handover Audit Panel (Pastel Glass) */}
+          {/* 5. Admin-Only Collapsible Seat Handover Audit Panel (Pastel Glass + Server Paginated) */}
           {isAdmin && (
             <SeatHandoverAuditPanel
               isOpen={handoverOpen}
               onToggle={() => setHandoverOpen((prev) => !prev)}
               items={handovers}
+              totalCount={handoverTotalCount}
+              page={handoverPage}
+              pageSize={handoverPageSize}
+              onPageChange={setHandoverPage}
+              onPageSizeChange={(nextSize) => {
+                setHandoverPageSize(nextSize);
+                setHandoverPage(1);
+              }}
               isLoading={handoverLoading}
               errorMsg={handoverError}
               loadedOnce={handoverLoadedOnce}
             />
           )}
         </>
+      )}
+
+      {/* Admin Backup, Rollup Prune & Local Backup Inspector Modal */}
+      {isAdmin && (
+        <TransactionArchiveModal
+          isOpen={archiveModalOpen}
+          onClose={() => setArchiveModalOpen(false)}
+          existingFootageIds={existingFootageIds}
+          onOpenFootage={(footageId) => setTraceabilityFootageId(footageId)}
+          onPruneSuccess={handleRefreshAll}
+        />
       )}
     </div>
   );

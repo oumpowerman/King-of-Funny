@@ -6,9 +6,11 @@ import {
   Check,
   Clapperboard,
   Copy,
+  Crop,
   Crown,
   KeyRound,
   Loader2,
+  PencilLine,
   RefreshCw,
   Trash2,
   UserCheck,
@@ -16,32 +18,37 @@ import {
   X,
 } from 'lucide-react';
 import { StudioMemberProfile } from '../../services/studioAuthService';
-import { processAvatarImageFile } from '../../utils/avatarImageProcessor';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
+import { TeamMemberRenamePanel } from './TeamMemberRenamePanel';
 
 interface TeamMemberRowProps {
   member: StudioMemberProfile;
   isSelf: boolean;
   isLastAdmin: boolean;
   isRowBusy: boolean;
+  isRenaming: boolean;
   isResetting: boolean;
   isHandingOver: boolean;
   isConfirmingDelete: boolean;
+  renameNameValue: string;
   resetPasswordValue: string;
   handoverNameValue: string;
   handoverPasswordValue: string;
   handoverNoteValue: string;
-  handoverAvatarValue: string | null;
+  handoverAvatarPreviewUrl: string | null;
+  onRenameNameValueChange: (val: string) => void;
+  onToggleRenamePanel: (member: StudioMemberProfile) => void;
+  onCancelRename: () => void;
+  onSubmitRename: (member: StudioMemberProfile) => void;
   onResetPasswordValueChange: (val: string) => void;
   onHandoverNameChange: (val: string) => void;
   onHandoverPasswordChange: (val: string) => void;
   onHandoverNoteChange: (val: string) => void;
-  onHandoverAvatarChange: (val: string | null) => void;
-  onUpdateMemberAvatar: (
-    member: StudioMemberProfile,
-    avatarUrl: string | null
-  ) => void;
-  onAvatarError: (message: string) => void;
+  onPickHandoverAvatarFile: (member: StudioMemberProfile, file: File) => void;
+  onEditHandoverAvatarCrop: (member: StudioMemberProfile) => void;
+  onClearHandoverAvatar: () => void;
+  onPickMemberAvatarFile: (member: StudioMemberProfile, file: File) => void;
+  onRemoveMemberAvatar: (member: StudioMemberProfile) => void;
   onGenerateTempPassword: () => string;
   onToggleRole: (member: StudioMemberProfile) => void;
   onToggleActive: (member: StudioMemberProfile) => void;
@@ -73,21 +80,29 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
   isSelf,
   isLastAdmin,
   isRowBusy,
+  isRenaming,
   isResetting,
   isHandingOver,
   isConfirmingDelete,
+  renameNameValue,
   resetPasswordValue,
   handoverNameValue,
   handoverPasswordValue,
   handoverNoteValue,
-  handoverAvatarValue,
+  handoverAvatarPreviewUrl,
+  onRenameNameValueChange,
+  onToggleRenamePanel,
+  onCancelRename,
+  onSubmitRename,
   onResetPasswordValueChange,
   onHandoverNameChange,
   onHandoverPasswordChange,
   onHandoverNoteChange,
-  onHandoverAvatarChange,
-  onUpdateMemberAvatar,
-  onAvatarError,
+  onPickHandoverAvatarFile,
+  onEditHandoverAvatarCrop,
+  onClearHandoverAvatar,
+  onPickMemberAvatarFile,
+  onRemoveMemberAvatar,
   onGenerateTempPassword,
   onToggleRole,
   onToggleActive,
@@ -108,41 +123,19 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
 
   const [copiedResetPwd, setCopiedResetPwd] = useState(false);
   const [copiedHandoverCreds, setCopiedHandoverCreds] = useState(false);
-  const [isProcessingAvatar, setIsProcessingAvatar] = useState(false);
 
-  const handleRowAvatarPicked = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleRowAvatarPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setIsProcessingAvatar(true);
-    try {
-      const dataUrl = await processAvatarImageFile(file);
-      onUpdateMemberAvatar(member, dataUrl);
-    } catch (err) {
-      onAvatarError(
-        err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปโปรไฟล์ได้'
-      );
-    } finally {
-      setIsProcessingAvatar(false);
-    }
+    onPickMemberAvatarFile(member, file);
   };
 
-  const handleHandoverAvatarPicked = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleHandoverAvatarPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const dataUrl = await processAvatarImageFile(file);
-      onHandoverAvatarChange(dataUrl);
-    } catch (err) {
-      onAvatarError(
-        err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปโปรไฟล์ได้'
-      );
-    }
+    onPickHandoverAvatarFile(member, file);
   };
 
   const handleCopyResetPassword = async () => {
@@ -178,15 +171,15 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
               ref={rowAvatarInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => void handleRowAvatarPicked(e)}
+              onChange={handleRowAvatarPicked}
               className="hidden"
             />
             <button
               type="button"
-              disabled={isRowBusy || isProcessingAvatar}
+              disabled={isRowBusy}
               onClick={() => rowAvatarInputRef.current?.click()}
               aria-label={`เปลี่ยนรูปโปรไฟล์ของ ${member.displayName}`}
-              title="คลิกเพื่ออัปโหลด/เปลี่ยนรูปโปรไฟล์"
+              title="คลิกเพื่อเลือกและครอปรูปโปรไฟล์"
               className="relative rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer disabled:opacity-60 block"
             >
               <StudioMemberAvatar
@@ -195,18 +188,14 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
                 size="md"
               />
               <span className="absolute inset-0 rounded-xl bg-indigo-950/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                {isProcessingAvatar ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Camera className="w-3.5 h-3.5" />
-                )}
+                <Camera className="w-3.5 h-3.5" />
               </span>
             </button>
 
             {member.avatarUrl && !isRowBusy && (
               <button
                 type="button"
-                onClick={() => onUpdateMemberAvatar(member, null)}
+                onClick={() => onRemoveMemberAvatar(member)}
                 aria-label={`ลบรูปโปรไฟล์ของ ${member.displayName}`}
                 title="ลบรูปโปรไฟล์ (กลับใช้อวาตาร์พาสเทล)"
                 className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-white hover:bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-2xs"
@@ -313,6 +302,21 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
           <button
             type="button"
             disabled={isRowBusy}
+            onClick={() => onToggleRenamePanel(member)}
+            title="แก้ไขชื่อเจ้าของบัญชี"
+            aria-label={`แก้ไขชื่อแสดงผลของ ${member.displayName}`}
+            className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors ${
+              isRenaming
+                ? 'ios-primary-btn text-white border-transparent'
+                : 'bg-white/90 hover:bg-indigo-50/80 border-indigo-100/90 text-indigo-600'
+            }`}
+          >
+            <PencilLine className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            disabled={isRowBusy}
             onClick={() => {
               setCopiedResetPwd(false);
               onToggleResetPanel(member);
@@ -339,8 +343,20 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
         </div>
       </div>
 
-      {/* Inline Reset Password, Handover Slot & Delete Confirm Bars */}
+      {/* Inline Rename, Reset Password, Handover Slot & Delete Confirm Bars */}
       <AnimatePresence initial={false}>
+        {isRenaming && (
+          <TeamMemberRenamePanel
+            memberId={member.userId}
+            currentDisplayName={member.displayName}
+            value={renameNameValue}
+            isBusy={isRowBusy}
+            onChange={onRenameNameValueChange}
+            onSubmit={() => onSubmitRename(member)}
+            onCancel={onCancelRename}
+          />
+        )}
+
         {isResetting && (
           <motion.form
             key={`reset-${member.userId}`}
@@ -433,12 +449,12 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
                 ref={handoverAvatarInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => void handleHandoverAvatarPicked(e)}
+                onChange={handleHandoverAvatarPicked}
                 className="hidden"
               />
               <StudioMemberAvatar
                 name={handoverNameValue || 'คนใหม่'}
-                avatarUrl={handoverAvatarValue}
+                avatarUrl={handoverAvatarPreviewUrl}
                 size="md"
               />
               <div className="min-w-0 flex-1">
@@ -446,27 +462,41 @@ export const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
                   รูปโปรไฟล์คนใหม่ (ไม่บังคับ)
                 </div>
                 <div className="text-[10px] text-slate-500">
-                  {handoverAvatarValue
-                    ? 'พร้อมอัปเดตรูปใหม่ทันทีเมื่อยืนยันส่งต่อ'
+                  {handoverAvatarPreviewUrl
+                    ? 'ครอปพร้อมแล้ว · จะอัปโหลดตอนกดยืนยันส่งต่อเท่านั้น'
                     : 'หากไม่ใส่ ระบบจะล้างรูปคนเก่าแล้วใช้อวาตาร์สีพาสเทลแทน'}
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handoverAvatarInputRef.current?.click()}
-                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Camera className="w-3 h-3 shrink-0" />
-                  <span>{handoverAvatarValue ? 'เปลี่ยนรูป' : 'เลือกรูป'}</span>
-                </button>
-                {handoverAvatarValue && (
+                {handoverAvatarPreviewUrl && (
                   <button
                     type="button"
-                    onClick={() => onHandoverAvatarChange(null)}
+                    disabled={isRowBusy}
+                    onClick={() => onEditHandoverAvatarCrop(member)}
+                    aria-label="ปรับครอปรูปคนใหม่อีกครั้ง"
+                    title="ปรับครอป / หมุนรูปใหม่"
+                    className="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 disabled:opacity-50 border border-indigo-100/90 text-indigo-600 flex items-center justify-center cursor-pointer"
+                  >
+                    <Crop className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isRowBusy}
+                  onClick={() => handoverAvatarInputRef.current?.click()}
+                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-indigo-50 disabled:opacity-60 border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Camera className="w-3 h-3 shrink-0" />
+                  <span>{handoverAvatarPreviewUrl ? 'เปลี่ยนรูป' : 'เลือกรูป'}</span>
+                </button>
+                {handoverAvatarPreviewUrl && (
+                  <button
+                    type="button"
+                    disabled={isRowBusy}
+                    onClick={onClearHandoverAvatar}
                     aria-label="ล้างรูปที่เลือก"
                     title="ล้างรูปที่เลือก"
-                    className="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 border border-rose-200/80 text-rose-500 flex items-center justify-center cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 disabled:opacity-50 border border-rose-200/80 text-rose-500 flex items-center justify-center cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>

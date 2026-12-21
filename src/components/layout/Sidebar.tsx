@@ -13,9 +13,11 @@ import {
   Plus,
   Scissors,
   ShieldCheck,
+  Sparkles,
   Zap,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
+import { LATEST_RELEASE_NOTE } from '../../constants/releaseNotes';
 import { useAuth } from '../../context/AuthContext';
 import logoImg from '../../assets/logo.png';
 import {
@@ -55,6 +57,8 @@ export const Sidebar: React.FC = () => {
     setIsThreeTierManagerOpen,
     setIsStatusRuleModalOpen,
     setIsSyncCenterModalOpen,
+    setIsWhatsNewModalOpen,
+    hasUnreadReleaseNotes,
   } = useCMS();
 
   const missingDriveCount = missingDriveFootages.length;
@@ -618,6 +622,50 @@ export const Sidebar: React.FC = () => {
                 </motion.span>
               )}
             </AnimatePresence>
+          </button>
+
+          {/* What's New / Release Notes */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsWhatsNewModalOpen(true);
+              handleCollapseImmediate();
+            }}
+            aria-label={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version})`}
+            title={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version}) · ดูรายการอัปเดตล่าสุด`}
+            className={`h-8 flex items-center text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-indigo-900 rounded-xl transition-colors overflow-hidden cursor-pointer ${
+              isHovered
+                ? 'w-full justify-between gap-2 px-2.5'
+                : 'w-10 justify-center px-0'
+            }`}
+          >
+            <span
+              className={`inline-flex items-center whitespace-nowrap min-w-0 ${
+                isHovered ? 'gap-2.5' : 'justify-center'
+              }`}
+            >
+              <span className="relative w-5 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+                {hasUnreadReleaseNotes && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-indigo-500 ring-2 ring-white"
+                  />
+                )}
+              </span>
+              {isHovered && <span className="truncate font-semibold">มีอะไรใหม่</span>}
+            </span>
+            {isHovered && (
+              <span
+                className={`font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
+                  hasUnreadReleaseNotes
+                    ? 'bg-sky-50/95 text-indigo-700 border-indigo-200/80'
+                    : 'bg-white/80 text-slate-500 border-indigo-100/70'
+                }`}
+              >
+                {hasUnreadReleaseNotes ? 'ใหม่' : LATEST_RELEASE_NOTE.version}
+              </span>
+            )}
           </button>
 
           {/* Verified User Account & Role */}

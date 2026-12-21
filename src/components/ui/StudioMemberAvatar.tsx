@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getPastelAvatarMeta } from '../activity/transactionDisplayHelpers';
-import { isSafeAvatarUrl } from '../../utils/avatarImageProcessor';
+import { isSafeAvatarDisplayUrl } from '../../utils/avatarImageProcessor';
 
 export type StudioAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -33,7 +33,8 @@ export const StudioMemberAvatar: React.FC<StudioMemberAvatarProps> = ({
     setImgFailed(false);
   }, [avatarUrl]);
 
-  const safeUrl = !imgFailed && isSafeAvatarUrl(avatarUrl) ? avatarUrl : null;
+  const safeUrl =
+    !imgFailed && isSafeAvatarDisplayUrl(avatarUrl) ? avatarUrl : null;
   const pastel = getPastelAvatarMeta(name);
   const sizeClass = SIZE_CLASSES[size];
 

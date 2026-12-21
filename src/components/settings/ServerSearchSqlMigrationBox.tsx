@@ -111,7 +111,7 @@ export const ServerSearchSqlMigrationBox: React.FC<
 
       <div className="flex items-center justify-between text-[11px] text-slate-500">
         <span>
-          แยกคอลัมน์ SQL + GIN/Trigram Index + View วันพัก โดยคงข้อมูล JSONB เดิมไว้ครบ
+          แยกคอลัมน์ SQL + Index + View วันพัก + นับแท็กจริงและล้างรหัสแท็กผีอัตโนมัติ (คง JSONB เดิมครบ)
         </span>
         <button
           type="button"

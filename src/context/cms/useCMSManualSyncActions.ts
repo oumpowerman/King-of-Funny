@@ -3,12 +3,14 @@ import {
   ArchiveSummaryStats,
   extractDeletedIdsSince,
   firestoreService,
+  flushOutboxQueue,
   isQuotaExhaustedError,
   markFirestoreQuotaExhausted,
   ServerCollectionCounts,
   subtractClockSkewBuffer,
   SyncCollectionKey,
 } from '../../firebase/firestoreService';
+import { applyOutboxOverlayToCollection } from '../../utils/outboxOverlayUtils';
 import { cmsRepository } from '../../services/cmsRepository';
 import { idbStorageService } from '../../services/idbStorageService';
 import { broadcastLocalCollectionsUpdated } from '../../services/multiTabSyncBus';
@@ -376,12 +378,23 @@ export function useCMSManualSyncActions({
     setIsManualSyncing(true);
 
     try {
+      // 1. Outbox-First: try flushing unsent local queue items before fetching authoritative Cloud snapshot
+      const pendingBeforePull = await idbStorageService.getAllOutboxRecords();
+      let flushBlockedByAuth = false;
+      if (
+        pendingBeforePull.length > 0 &&
+        (typeof navigator === 'undefined' || navigator.onLine)
+      ) {
+        const flushRes = await flushOutboxQueue(true).catch(() => null);
+        flushBlockedByAuth = Boolean(flushRes?.authBlocked);
+      }
+
       const [
-        allFootages,
-        allEpisodes,
-        allSources,
-        allCats,
-        allGroups,
+        rawFootages,
+        rawEpisodes,
+        rawSources,
+        rawCats,
+        rawGroups,
         cloudSettings,
         cloudSummary,
       ] = await Promise.all([
@@ -394,7 +407,57 @@ export function useCMSManualSyncActions({
         firestoreService.fetchArchiveSummaryStatsOnce().catch(() => null),
       ]);
 
-      // Replace local cache authoritatively (including empty collections!)
+      const remainingOutbox = await idbStorageService.getAllOutboxRecords();
+
+      // Fail-safe: never overwrite local cache with an empty Cloud response if Auth/RLS blocked the session
+      if (
+        flushBlockedByAuth &&
+        rawFootages.length === 0 &&
+        rawEpisodes.length === 0 &&
+        rawSources.length === 0 &&
+        remainingOutbox.length > 0
+      ) {
+        const blockedReport: ManualSyncReport = {
+          mode: 'full',
+          upsertedCount: 0,
+          deletedCount: 0,
+          syncedAt: new Date().toISOString(),
+          ok: false,
+          message:
+            'ยังไม่ได้ดึงทับแคชเครื่อง เนื่องจากสิทธิ์เชื่อมต่อ Cloud ขัดข้อง — ข้อมูลค้างส่งในเครื่องยังปลอดภัยครบถ้วน กรุณารีเฟรชสิทธิ์หรือเข้าสู่ระบบใหม่ก่อน',
+        };
+        setLastReport(blockedReport);
+        return blockedReport;
+      }
+
+      // 2. Merge-Overlay: keep any remaining unsent outbox operations on top of Cloud snapshot
+      const allFootages = applyOutboxOverlayToCollection(
+        rawFootages,
+        remainingOutbox,
+        'footages'
+      );
+      const allEpisodes = applyOutboxOverlayToCollection(
+        rawEpisodes,
+        remainingOutbox,
+        'episodes'
+      );
+      const allSources = applyOutboxOverlayToCollection(
+        rawSources,
+        remainingOutbox,
+        'sources'
+      );
+      const allCats = applyOutboxOverlayToCollection(
+        rawCats,
+        remainingOutbox,
+        'categories'
+      );
+      const allGroups = applyOutboxOverlayToCollection(
+        rawGroups,
+        remainingOutbox,
+        'category_groups'
+      );
+
+      // Replace local cache safely with Cloud + pending Outbox overlay
       await Promise.all([
         idbStorageService.saveFootage(allFootages, true),
         idbStorageService.saveEpisodes(allEpisodes, true),
@@ -436,36 +499,40 @@ export function useCMSManualSyncActions({
         cloudSummary?.updatedAt ||
         new Date().toISOString();
 
-      const reconciledSummary: ArchiveSummaryStats = {
-        completeEpisodesCount: cloudSummary?.completeEpisodesCount ?? 0,
-        incompleteEpisodesCount: cloudSummary?.incompleteEpisodesCount ?? 0,
-        incompleteFootageEpisodesCount: cloudSummary?.incompleteFootageEpisodesCount ?? 0,
-        distinctSeriesCount: cloudSummary?.distinctSeriesCount ?? 0,
-        usedFootageCount: cloudSummary?.usedFootageCount ?? 0,
-        readyFootageCount: cloudSummary?.readyFootageCount ?? 0,
-        newFootageCount: cloudSummary?.newFootageCount ?? 0,
-        coolingFootageCount: cloudSummary?.coolingFootageCount ?? 0,
-        untaggedFootageCount: cloudSummary?.untaggedFootageCount ?? 0,
-        missingDriveCount: cloudSummary?.missingDriveCount ?? 0,
-        ...(cloudSummary || {}),
-        totalEpisodes: allEpisodes.length,
-        totalFootage: allFootages.length,
-        totalSources: allSources.length,
-        totalCategories: normalizedCats.length,
-        minRequiredAppVersion: APP_VERSION,
-        latestDeployLabel: APP_BUILD_LABEL,
-        updatedAt: new Date().toISOString(),
-      };
+      // Only reconcile Cloud summary document when no unsent outbox items remain
+      if (remainingOutbox.length === 0) {
+        const reconciledSummary: ArchiveSummaryStats = {
+          completeEpisodesCount: cloudSummary?.completeEpisodesCount ?? 0,
+          incompleteEpisodesCount: cloudSummary?.incompleteEpisodesCount ?? 0,
+          incompleteFootageEpisodesCount:
+            cloudSummary?.incompleteFootageEpisodesCount ?? 0,
+          distinctSeriesCount: cloudSummary?.distinctSeriesCount ?? 0,
+          usedFootageCount: cloudSummary?.usedFootageCount ?? 0,
+          readyFootageCount: cloudSummary?.readyFootageCount ?? 0,
+          newFootageCount: cloudSummary?.newFootageCount ?? 0,
+          coolingFootageCount: cloudSummary?.coolingFootageCount ?? 0,
+          untaggedFootageCount: cloudSummary?.untaggedFootageCount ?? 0,
+          missingDriveCount: cloudSummary?.missingDriveCount ?? 0,
+          ...(cloudSummary || {}),
+          totalEpisodes: rawEpisodes.length,
+          totalFootage: rawFootages.length,
+          totalSources: rawSources.length,
+          totalCategories: rawCats.length,
+          minRequiredAppVersion: APP_VERSION,
+          latestDeployLabel: APP_BUILD_LABEL,
+          updatedAt: new Date().toISOString(),
+        };
 
-      setArchiveSummaryStats(reconciledSummary);
-      void idbStorageService.setMeta('archive_summary_stats', reconciledSummary);
-      void firestoreService.saveArchiveSummaryStats(reconciledSummary);
+        setArchiveSummaryStats(reconciledSummary);
+        void idbStorageService.setMeta('archive_summary_stats', reconciledSummary);
+        void firestoreService.saveArchiveSummaryStats(reconciledSummary);
+      }
 
       setServerCounts({
-        totalEpisodes: allEpisodes.length,
-        totalFootage: allFootages.length,
-        totalSources: allSources.length,
-        totalCategories: normalizedCats.length,
+        totalEpisodes: rawEpisodes.length,
+        totalFootage: rawFootages.length,
+        totalSources: rawSources.length,
+        totalCategories: rawCats.length,
         fetchedAt: new Date().toISOString(),
       });
 
@@ -494,13 +561,18 @@ export function useCMSManualSyncActions({
         normalizedCats.length +
         sortedGroups.length;
 
+      const preservedNote =
+        remainingOutbox.length > 0
+          ? ` (คงงานค้างส่งในเครื่องไว้ครบ ${remainingOutbox.length} รายการ)`
+          : '';
+
       const report: ManualSyncReport = {
         mode: 'full',
         upsertedCount: totalLoaded,
         deletedCount: 0,
         syncedAt: new Date().toISOString(),
         ok: true,
-        message: `ดึงข้อมูลใหม่ทั้งหมดจาก Cloud สำเร็จ (ฟุตเทจ ${allFootages.length}, ตอน ${allEpisodes.length}, ต้นฉบับ ${allSources.length}, แท็ก ${normalizedCats.length})`,
+        message: `ดึงข้อมูลใหม่ทั้งหมดจาก Cloud สำเร็จ (ฟุตเทจ ${allFootages.length}, ตอน ${allEpisodes.length}, ต้นฉบับ ${allSources.length}, แท็ก ${normalizedCats.length})${preservedNote}`,
       };
       setLastReport(report);
       syncHistoryService.recordSyncSuccess({
@@ -511,7 +583,11 @@ export function useCMSManualSyncActions({
         deletedCount: 0,
         message: report.message,
       });
-      syncHistoryService.resolveActiveConflicts('ดึงข้อมูลสดทั้งหมดจาก Cloud แทนที่แคชเครื่องสำเร็จ');
+      if (remainingOutbox.length === 0) {
+        syncHistoryService.resolveActiveConflicts(
+          'ดึงข้อมูลสดทั้งหมดจาก Cloud แทนที่แคชเครื่องสำเร็จ'
+        );
+      }
       return report;
     } catch (err) {
       const errorText = formatSyncErrorThai(err);

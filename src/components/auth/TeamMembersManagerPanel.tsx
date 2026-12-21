@@ -1,15 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  Copy,
-  Plus,
-  RefreshCw,
-  Users,
-  X,
-} from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import {
   createStudioTeamMember,
   deleteStudioTeamMember,
@@ -19,9 +9,27 @@ import {
   StudioRole,
   updateStudioTeamMember,
 } from '../../services/studioAuthService';
-import { processAvatarImageFile } from '../../utils/avatarImageProcessor';
+import {
+  compactLegacyBase64TxAvatars,
+  migrateLegacyBase64AvatarToStorage,
+  uploadStudioAvatarBlob,
+} from '../../services/studioAvatarStorageService';
+import {
+  AvatarCropTransform,
+  isLegacyBase64AvatarUrl,
+  validateAvatarSourceFile,
+} from '../../utils/avatarImageProcessor';
+import { useDeferredAvatarDraft } from '../../hooks/useDeferredAvatarDraft';
+import {
+  AvatarCropConfirmModal,
+  AvatarCropConfirmResult,
+} from '../ui/AvatarCropConfirmModal';
 import { AddTeamMemberForm } from './AddTeamMemberForm';
 import { TeamMemberRow } from './TeamMemberRow';
+import { TeamMembersEmptyState } from './TeamMembersEmptyState';
+import { TeamMembersFeedbackBanners } from './TeamMembersFeedbackBanners';
+import { TeamMembersFooter } from './TeamMembersFooter';
+import { TeamMembersToolbar } from './TeamMembersToolbar';
 
 interface TeamMembersManagerPanelProps {
   currentUserId: string;
@@ -33,7 +41,15 @@ interface DraftCredentials {
   password: string;
 }
 
-const PANEL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+type PendingCropSession =
+  | { mode: 'new-member'; file: File; initialCrop?: AvatarCropTransform }
+  | {
+      mode: 'handover';
+      member: StudioMemberProfile;
+      file: File;
+      initialCrop?: AvatarCropTransform;
+    }
+  | { mode: 'member-row'; member: StudioMemberProfile; file: File };
 
 function generateTempPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
@@ -52,9 +68,6 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
   currentUserId,
   onOwnProfileUpdated,
 }) => {
-  const shouldReduceMotion = useReducedMotion();
-  const motionDuration = shouldReduceMotion ? 0 : 0.16;
-
   const [members, setMembers] = useState<StudioMemberProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -63,32 +76,31 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
     useState<DraftCredentials | null>(null);
   const [copiedLastCreds, setCopiedLastCreds] = useState(false);
 
-  // Create form state
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState(() => generateTempPassword());
   const [newRole, setNewRole] = useState<StudioRole>('EDITOR');
-  const [newAvatarUrl, setNewAvatarUrl] = useState<string | null>(null);
+  const newAvatarDraft = useDeferredAvatarDraft();
+  const [isMigratingLegacyAvatars, setIsMigratingLegacyAvatars] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [copiedDraftCreds, setCopiedDraftCreds] = useState(false);
 
-  // Row-level mutation states
+  // Row-level & shared crop modal states
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [renameTargetUserId, setRenameTargetUserId] = useState<string | null>(null);
+  const [renameNameValue, setRenameNameValue] = useState('');
   const [resetTargetUserId, setResetTargetUserId] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
-  const [handoverTargetUserId, setHandoverTargetUserId] = useState<string | null>(
-    null
-  );
+  const [handoverTargetUserId, setHandoverTargetUserId] = useState<string | null>(null);
   const [handoverNameValue, setHandoverNameValue] = useState('');
   const [handoverPasswordValue, setHandoverPasswordValue] = useState('');
   const [handoverNoteValue, setHandoverNoteValue] = useState('');
-  const [handoverAvatarValue, setHandoverAvatarValue] = useState<string | null>(
-    null
-  );
-  const [deleteConfirmUserId, setDeleteConfirmUserId] = useState<string | null>(
-    null
-  );
+  const handoverAvatarDraft = useDeferredAvatarDraft();
+  const [deleteConfirmUserId, setDeleteConfirmUserId] = useState<string | null>(null);
+  const [cropSession, setCropSession] = useState<PendingCropSession | null>(null);
+  const [cropModalError, setCropModalError] = useState<string | null>(null);
+  const [isSavingCrop, setIsSavingCrop] = useState(false);
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
@@ -116,21 +128,108 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
     (m) => m.role === 'EDITOR' && m.isActive
   ).length;
   const activeTotalCount = members.filter((m) => m.isActive).length;
+  const legacyBase64Members = members.filter((m) =>
+    isLegacyBase64AvatarUrl(m.avatarUrl)
+  );
 
-  const handleNewAvatarPicked = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const openCropSession = (next: PendingCropSession) => {
+    try {
+      validateAvatarSourceFile(next.file);
+      setErrorMsg(null);
+      setCropModalError(null);
+      setCropSession(next);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ไฟล์รูปภาพไม่ถูกต้อง');
+    }
+  };
+
+  const handleNewAvatarPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setErrorMsg(null);
+    openCropSession({ mode: 'new-member', file });
+  };
+
+  const handleConfirmCropSession = async (result: AvatarCropConfirmResult) => {
+    if (!cropSession) return;
+    if (cropSession.mode === 'new-member') {
+      newAvatarDraft.setFromCropResult(result);
+      setCropSession(null);
+      return;
+    }
+    if (cropSession.mode === 'handover') {
+      handoverAvatarDraft.setFromCropResult(result);
+      setCropSession(null);
+      return;
+    }
+    const targetMember = cropSession.member;
+    setCropModalError(null);
+    setIsSavingCrop(true);
     try {
-      const processed = await processAvatarImageFile(file);
-      setNewAvatarUrl(processed);
+      const { url } = await uploadStudioAvatarBlob(result.processed, {
+        ownerFolder: targetMember.userId,
+        fallbackSourceFile: result.sourceFile,
+      });
+      const saveRes = await handleUpdateMemberAvatar(targetMember, url);
+      if (!saveRes.ok) {
+        setCropModalError(saveRes.error || 'อัปเดตรูปโปรไฟล์ไม่สำเร็จ');
+      } else {
+        setCropSession(null);
+      }
+    } catch (err) {
+      setCropModalError(
+        err instanceof Error ? err.message : 'อัปเดตรูปโปรไฟล์ไม่สำเร็จ'
+      );
+    } finally {
+      setIsSavingCrop(false);
+    }
+  };
+
+  const handleMigrateLegacyBase64Avatars = async () => {
+    if (legacyBase64Members.length === 0 || isMigratingLegacyAvatars) return;
+    setIsMigratingLegacyAvatars(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    let migratedProfiles = 0;
+    let ownMigrated = false;
+
+    try {
+      for (const member of legacyBase64Members) {
+        if (!member.avatarUrl) continue;
+        const storageUrl = await migrateLegacyBase64AvatarToStorage(
+          member.avatarUrl,
+          member.userId
+        );
+        const updated = await updateStudioTeamMember({
+          userId: member.userId,
+          avatarUrl: storageUrl,
+        });
+        setMembers((prev) =>
+          prev.map((m) => (m.userId === updated.userId ? updated : m))
+        );
+        migratedProfiles += 1;
+        if (member.userId === currentUserId) {
+          ownMigrated = true;
+        }
+      }
+
+      const compactedRows = await compactLegacyBase64TxAvatars();
+      if (ownMigrated) {
+        onOwnProfileUpdated?.();
+      }
+      setNoticeMsg(
+        compactedRows > 0
+          ? `ย้ายรูปโปรไฟล์ขึ้น Storage สำเร็จ ${migratedProfiles} บัญชี และบีบอัดประวัติเดิม ${compactedRows.toLocaleString('th-TH')} รายการแล้ว`
+          : `ย้ายรูปโปรไฟล์ขึ้น Storage สำเร็จ ${migratedProfiles} บัญชีแล้ว`
+      );
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปโปรไฟล์ได้'
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถย้ายรูปเดิมขึ้น Storage ได้'
       );
+    } finally {
+      setIsMigratingLegacyAvatars(false);
     }
   };
 
@@ -153,27 +252,35 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
 
     setIsCreating(true);
     try {
+      let uploadedAvatarUrl: string | null = null;
+      if (newAvatarDraft.draft) {
+        const uploaded = await uploadStudioAvatarBlob(
+          newAvatarDraft.draft.processed,
+          {
+            ownerFolder: 'admin-staged',
+            fallbackSourceFile: newAvatarDraft.draft.sourceFile,
+          }
+        );
+        uploadedAvatarUrl = uploaded.url;
+      }
       const created = await createStudioTeamMember({
         displayName: trimmedName,
         email: normalizedEmail,
         password: newPassword,
         role: newRole,
-        avatarUrl: newAvatarUrl,
+        avatarUrl: uploadedAvatarUrl,
       });
       setMembers((prev) => {
         const filtered = prev.filter((m) => m.userId !== created.userId);
         return [created, ...filtered];
       });
-      setLastCreatedCreds({
-        email: created.email,
-        password: newPassword,
-      });
+      setLastCreatedCreds({ email: created.email, password: newPassword });
       setNoticeMsg(`สร้างบัญชี ${created.email} เรียบร้อยแล้ว`);
       setNewName('');
       setNewEmail('');
       setNewPassword(generateTempPassword());
       setNewRole('EDITOR');
-      setNewAvatarUrl(null);
+      newAvatarDraft.clearDraft();
       setIsAddFormOpen(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'สร้างบัญชีไม่สำเร็จ');
@@ -185,7 +292,7 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
   const handleUpdateMemberAvatar = async (
     member: StudioMemberProfile,
     avatarUrl: string | null
-  ) => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     setBusyUserId(member.userId);
     setErrorMsg(null);
     setNoticeMsg(null);
@@ -206,10 +313,12 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
           ? `อัปเดตรูปโปรไฟล์ของ ${updated.displayName} เรียบร้อยแล้ว`
           : `ลบรูปโปรไฟล์ของ ${updated.displayName} แล้ว`
       );
+      return { ok: true };
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'อัปเดตรูปโปรไฟล์ไม่สำเร็จ'
-      );
+      const msg =
+        err instanceof Error ? err.message : 'อัปเดตรูปโปรไฟล์ไม่สำเร็จ';
+      setErrorMsg(msg);
+      return { ok: false, error: msg };
     } finally {
       setBusyUserId(null);
     }
@@ -262,6 +371,45 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
     }
   };
 
+  const handleRenameMember = async (member: StudioMemberProfile) => {
+    const trimmedName = renameNameValue.trim();
+    if (!trimmedName || trimmedName.length > 120) {
+      setErrorMsg('กรุณาระบุชื่อแสดงผล (1–120 ตัวอักษร)');
+      return;
+    }
+    if (trimmedName === member.displayName.trim()) {
+      setRenameTargetUserId(null);
+      return;
+    }
+
+    setBusyUserId(member.userId);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setLastCreatedCreds(null);
+    try {
+      const updated = await updateStudioTeamMember({
+        userId: member.userId,
+        displayName: trimmedName,
+        expectedVersion: member.version,
+      });
+      setMembers((prev) =>
+        prev.map((m) => (m.userId === updated.userId ? updated : m))
+      );
+      if (member.userId === currentUserId) {
+        onOwnProfileUpdated?.();
+      }
+      setNoticeMsg(
+        `อัปเดตชื่อจาก "${member.displayName}" เป็น "${updated.displayName}" แล้ว`
+      );
+      setRenameTargetUserId(null);
+      setRenameNameValue('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'แก้ไขชื่อไม่สำเร็จ');
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
   const handleResetPassword = async (member: StudioMemberProfile) => {
     if (resetPasswordValue.length < 8) {
       setErrorMsg('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร');
@@ -306,20 +454,28 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
     setNoticeMsg(null);
     setLastCreatedCreds(null);
     try {
+      let uploadedHandoverAvatar: string | null = null;
+      if (handoverAvatarDraft.draft) {
+        const uploaded = await uploadStudioAvatarBlob(
+          handoverAvatarDraft.draft.processed,
+          {
+            ownerFolder: member.userId,
+            fallbackSourceFile: handoverAvatarDraft.draft.sourceFile,
+          }
+        );
+        uploadedHandoverAvatar = uploaded.url;
+      }
       const res = await handoverStudioSeat({
         userId: member.userId,
         displayName: trimmedName,
         newPassword: handoverPasswordValue,
         handoverNote: handoverNoteValue.trim() || undefined,
-        avatarUrl: handoverAvatarValue,
+        avatarUrl: uploadedHandoverAvatar,
       });
       setMembers((prev) =>
         prev.map((m) => (m.userId === res.member.userId ? res.member : m))
       );
-      setLastCreatedCreds({
-        email: member.email,
-        password: handoverPasswordValue,
-      });
+      setLastCreatedCreds({ email: member.email, password: handoverPasswordValue });
       setNoticeMsg(
         `ส่งต่อ Slot ${member.email} จาก "${res.handover.previousName}" เป็น "${res.handover.newName}" และเตะเครื่องเก่าออกแล้ว`
       );
@@ -327,7 +483,7 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
       setHandoverNameValue('');
       setHandoverPasswordValue('');
       setHandoverNoteValue('');
-      setHandoverAvatarValue(null);
+      handoverAvatarDraft.clearDraft();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ส่งต่อ Slot ไม่สำเร็จ');
     } finally {
@@ -369,45 +525,18 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
 
   return (
     <div className="h-full flex flex-col min-h-0 gap-3">
-      {/* Pinned Toolbar */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Users className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span className="text-xs font-extrabold text-slate-800 truncate">
-            สมาชิกที่ได้รับอนุมัติ
-          </span>
-          <span className="font-mono tabular-nums text-[11px] text-indigo-500 font-semibold shrink-0">
-            {members.length} บัญชี
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void loadMembers()}
-            disabled={isLoading}
-            aria-label="รีเฟรชรายชื่อสมาชิก"
-            title="รีเฟรชรายชื่อสมาชิก"
-            className="w-8 h-8 rounded-xl bg-white/90 hover:bg-indigo-50/80 border border-indigo-100/90 text-indigo-600 flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            aria-expanded={isAddFormOpen}
-            onClick={() => {
-              setIsAddFormOpen((prev) => !prev);
-              setErrorMsg(null);
-              setNoticeMsg(null);
-              setLastCreatedCreds(null);
-            }}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl ios-primary-btn text-white text-xs font-bold cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>เพิ่มสมาชิก</span>
-          </button>
-        </div>
-      </div>
+      <TeamMembersToolbar
+        totalMembersCount={members.length}
+        isLoading={isLoading}
+        isAddFormOpen={isAddFormOpen}
+        onRefresh={() => void loadMembers()}
+        onToggleAddForm={() => {
+          setIsAddFormOpen((prev) => !prev);
+          setErrorMsg(null);
+          setNoticeMsg(null);
+          setLastCreatedCreds(null);
+        }}
+      />
 
       {/* Collapsible Add Member Form (Pinned shrink-0 when open) */}
       <AnimatePresence initial={false}>
@@ -417,168 +546,86 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
             newEmail={newEmail}
             newPassword={newPassword}
             newRole={newRole}
-            newAvatarUrl={newAvatarUrl}
+            newAvatarUrl={newAvatarDraft.previewUrl}
             isCreating={isCreating}
             copiedDraftCreds={copiedDraftCreds}
             onNameChange={setNewName}
             onEmailChange={setNewEmail}
             onPasswordChange={setNewPassword}
             onRoleChange={setNewRole}
-            onAvatarFileChange={(e) => void handleNewAvatarPicked(e)}
-            onClearAvatar={() => setNewAvatarUrl(null)}
+            onAvatarFileChange={handleNewAvatarPicked}
+            onEditAvatarCrop={
+              newAvatarDraft.draft
+                ? () =>
+                    openCropSession({
+                      mode: 'new-member',
+                      file: newAvatarDraft.draft!.sourceFile,
+                      initialCrop: newAvatarDraft.draft!.crop,
+                    })
+                : undefined
+            }
+            onClearAvatar={newAvatarDraft.clearDraft}
             onGeneratePassword={() => setNewPassword(generateTempPassword())}
             onCopyDraftCredentials={() =>
               void copyCredentials(
-                {
-                  email: newEmail.trim().toLowerCase(),
-                  password: newPassword,
-                },
+                { email: newEmail.trim().toLowerCase(), password: newPassword },
                 () => {
                   setCopiedDraftCreds(true);
                   window.setTimeout(() => setCopiedDraftCreds(false), 1800);
                 }
               )
             }
-            onCancel={() => setIsAddFormOpen(false)}
+            onCancel={() => {
+              newAvatarDraft.clearDraft();
+              setIsAddFormOpen(false);
+            }}
             onSubmit={(e) => void handleCreateMember(e)}
           />
         )}
       </AnimatePresence>
 
-      {/* Feedback Alerts (Pinned shrink-0) */}
-      <AnimatePresence initial={false}>
-        {errorMsg && members.length > 0 && (
-          <motion.div
-            key="team-error-banner"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            transition={{ duration: motionDuration, ease: PANEL_EASE }}
-            className="shrink-0 p-3 rounded-xl bg-rose-50/90 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-2"
-          >
-            <div className="flex items-start gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => void loadMembers()}
-                className="text-xs font-bold text-rose-800 hover:underline cursor-pointer"
-              >
-                ลองใหม่
-              </button>
-              <button
-                type="button"
-                onClick={() => setErrorMsg(null)}
-                aria-label="ปิดข้อความแจ้งเตือน"
-                title="ปิดข้อความแจ้งเตือน"
-                className="text-rose-500 hover:text-rose-800 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {noticeMsg && (
-          <motion.div
-            key="team-notice-banner"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            transition={{ duration: motionDuration, ease: PANEL_EASE }}
-            className="shrink-0 p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{noticeMsg}</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {lastCreatedCreds && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyCredentials(lastCreatedCreds, () => {
-                      setCopiedLastCreds(true);
-                      window.setTimeout(() => setCopiedLastCreds(false), 1800);
-                    })
-                  }
-                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-300/80 text-emerald-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedLastCreds ? (
-                    <>
-                      <Check className="w-3 h-3 text-emerald-700" />
-                      <span>คัดลอกแล้ว</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" />
-                      <span>คัดลอกข้อมูลเข้าใช้</span>
-                    </>
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setNoticeMsg(null);
-                  setLastCreatedCreds(null);
-                }}
-                aria-label="ปิดข้อความแจ้งเตือน"
-                title="ปิดข้อความแจ้งเตือน"
-                className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <TeamMembersFeedbackBanners
+        errorMsg={errorMsg}
+        showErrorBanner={members.length > 0}
+        noticeMsg={noticeMsg}
+        lastCreatedCreds={lastCreatedCreds}
+        copiedLastCreds={copiedLastCreds}
+        onRetryLoad={() => void loadMembers()}
+        onDismissError={() => setErrorMsg(null)}
+        onCopyLastCredentials={() => {
+          if (!lastCreatedCreds) return;
+          void copyCredentials(lastCreatedCreds, () => {
+            setCopiedLastCreds(true);
+            window.setTimeout(() => setCopiedLastCreds(false), 1800);
+          });
+        }}
+        onDismissNotice={() => {
+          setNoticeMsg(null);
+          setLastCreatedCreds(null);
+        }}
+      />
 
       {/* Studio Fixed-Height Frosted Glass Container (Balanced even when sparse/empty) */}
       <div className="flex-1 min-h-0 flex flex-col ios-glass-panel border border-white/90 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="flex-1 p-3.5 space-y-2.5 overflow-hidden">
-            {[1, 2, 3, 4].map((row) => (
-              <div
-                key={row}
-                className="h-14 rounded-xl bg-indigo-50/55 border border-white/90 animate-pulse"
-              />
-            ))}
-          </div>
+          <TeamMembersEmptyState
+            mode="loading"
+            onRetry={() => void loadMembers()}
+            onOpenAddForm={() => setIsAddFormOpen(true)}
+          />
         ) : errorMsg && members.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2.5 bg-rose-50/40">
-            <AlertTriangle className="w-7 h-7 text-rose-500" />
-            <p className="text-xs text-rose-900 leading-relaxed max-w-sm">
-              {errorMsg}
-            </p>
-            <button
-              type="button"
-              onClick={() => void loadMembers()}
-              className="h-8 px-3.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>ลองใหม่อีกครั้ง</span>
-            </button>
-          </div>
+          <TeamMembersEmptyState
+            mode="error"
+            errorMsg={errorMsg}
+            onRetry={() => void loadMembers()}
+            onOpenAddForm={() => setIsAddFormOpen(true)}
+          />
         ) : members.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-100 via-indigo-100 to-pink-100 border border-white text-indigo-600 flex items-center justify-center shadow-2xs">
-              <Users className="w-5 h-5" />
-            </div>
-            <p className="text-xs font-bold text-slate-700">
-              ยังไม่มีรายชื่อสมาชิกในระบบ
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsAddFormOpen(true)}
-              className="h-8 px-3.5 rounded-xl ios-primary-btn text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>เพิ่มสมาชิกคนแรก</span>
-            </button>
-          </div>
+          <TeamMembersEmptyState
+            mode="empty"
+            onRetry={() => void loadMembers()}
+            onOpenAddForm={() => setIsAddFormOpen(true)}
+          />
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin divide-y divide-indigo-100/70">
             {members.map((member) => {
@@ -593,29 +640,61 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
                   isSelf={isSelf}
                   isLastAdmin={isLastAdmin}
                   isRowBusy={busyUserId === member.userId}
+                  isRenaming={renameTargetUserId === member.userId}
                   isResetting={resetTargetUserId === member.userId}
                   isHandingOver={handoverTargetUserId === member.userId}
                   isConfirmingDelete={deleteConfirmUserId === member.userId}
+                  renameNameValue={renameNameValue}
                   resetPasswordValue={resetPasswordValue}
                   handoverNameValue={handoverNameValue}
                   handoverPasswordValue={handoverPasswordValue}
                   handoverNoteValue={handoverNoteValue}
-                  handoverAvatarValue={handoverAvatarValue}
+                  handoverAvatarPreviewUrl={handoverAvatarDraft.previewUrl}
+                  onRenameNameValueChange={setRenameNameValue}
+                  onToggleRenamePanel={(m) => {
+                    setDeleteConfirmUserId(null);
+                    setResetTargetUserId(null);
+                    setHandoverTargetUserId(null);
+                    handoverAvatarDraft.clearDraft();
+                    const opening = renameTargetUserId !== m.userId;
+                    setRenameTargetUserId(opening ? m.userId : null);
+                    setRenameNameValue(opening ? m.displayName : '');
+                  }}
+                  onCancelRename={() => {
+                    setRenameTargetUserId(null);
+                    setRenameNameValue('');
+                  }}
+                  onSubmitRename={(m) => void handleRenameMember(m)}
                   onResetPasswordValueChange={setResetPasswordValue}
                   onHandoverNameChange={setHandoverNameValue}
                   onHandoverPasswordChange={setHandoverPasswordValue}
                   onHandoverNoteChange={setHandoverNoteValue}
-                  onHandoverAvatarChange={setHandoverAvatarValue}
-                  onUpdateMemberAvatar={(m, url) =>
-                    void handleUpdateMemberAvatar(m, url)
+                  onPickHandoverAvatarFile={(m, file) =>
+                    openCropSession({ mode: 'handover', member: m, file })
                   }
-                  onAvatarError={setErrorMsg}
+                  onEditHandoverAvatarCrop={(m) => {
+                    if (handoverAvatarDraft.draft) {
+                      openCropSession({
+                        mode: 'handover',
+                        member: m,
+                        file: handoverAvatarDraft.draft.sourceFile,
+                        initialCrop: handoverAvatarDraft.draft.crop,
+                      });
+                    }
+                  }}
+                  onClearHandoverAvatar={handoverAvatarDraft.clearDraft}
+                  onPickMemberAvatarFile={(m, file) =>
+                    openCropSession({ mode: 'member-row', member: m, file })
+                  }
+                  onRemoveMemberAvatar={(m) => void handleUpdateMemberAvatar(m, null)}
                   onGenerateTempPassword={generateTempPassword}
                   onToggleRole={(m) => void handleToggleRole(m)}
                   onToggleActive={(m) => void handleToggleActive(m)}
                   onToggleResetPanel={(m) => {
+                    setRenameTargetUserId(null);
                     setDeleteConfirmUserId(null);
                     setHandoverTargetUserId(null);
+                    handoverAvatarDraft.clearDraft();
                     setResetTargetUserId(
                       resetTargetUserId === m.userId ? null : m.userId
                     );
@@ -624,22 +703,28 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
                   onCancelReset={() => setResetTargetUserId(null)}
                   onSubmitResetPassword={(m) => void handleResetPassword(m)}
                   onToggleHandoverPanel={(m) => {
+                    setRenameTargetUserId(null);
                     setDeleteConfirmUserId(null);
                     setResetTargetUserId(null);
                     const opening = handoverTargetUserId !== m.userId;
                     setHandoverTargetUserId(opening ? m.userId : null);
+                    handoverAvatarDraft.clearDraft();
                     if (opening) {
                       setHandoverNameValue('');
                       setHandoverPasswordValue(generateTempPassword());
                       setHandoverNoteValue('');
-                      setHandoverAvatarValue(null);
                     }
                   }}
-                  onCancelHandover={() => setHandoverTargetUserId(null)}
+                  onCancelHandover={() => {
+                    handoverAvatarDraft.clearDraft();
+                    setHandoverTargetUserId(null);
+                  }}
                   onSubmitHandover={(m) => void handleHandoverSeat(m)}
                   onToggleDeleteConfirm={(m) => {
+                    setRenameTargetUserId(null);
                     setResetTargetUserId(null);
                     setHandoverTargetUserId(null);
+                    handoverAvatarDraft.clearDraft();
                     setDeleteConfirmUserId(
                       deleteConfirmUserId === m.userId ? null : m.userId
                     );
@@ -652,17 +737,49 @@ export const TeamMembersManagerPanel: React.FC<TeamMembersManagerPanelProps> = (
           </div>
         )}
 
-        {/* Quiet Pinned Studio Slot Summary Footer */}
-        <div className="shrink-0 px-3.5 py-2 border-t border-indigo-100/75 bg-gradient-to-r from-sky-50/55 via-white/80 to-pink-50/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-          <span className="font-mono tabular-nums">
-            ใช้งานอยู่ {activeTotalCount}/{members.length} บัญชี · Admin{' '}
-            {activeAdminCount} · Editor {activeEditorCount}
-          </span>
-          <span className="text-indigo-500/90 font-semibold">
-            คลิกที่รูปสมาชิกเพื่อเปลี่ยนรูปโปรไฟล์ได้ทันที
-          </span>
-        </div>
+        <TeamMembersFooter
+          activeTotalCount={activeTotalCount}
+          totalMembersCount={members.length}
+          activeAdminCount={activeAdminCount}
+          activeEditorCount={activeEditorCount}
+          legacyBase64Count={legacyBase64Members.length}
+          isMigratingLegacyAvatars={isMigratingLegacyAvatars}
+          onMigrateLegacyAvatars={() => void handleMigrateLegacyBase64Avatars()}
+        />
       </div>
+
+      <AvatarCropConfirmModal
+        isOpen={Boolean(cropSession)}
+        file={cropSession?.file ?? null}
+        initialCrop={
+          cropSession && 'initialCrop' in cropSession
+            ? cropSession.initialCrop
+            : undefined
+        }
+        previewName={
+          cropSession?.mode === 'member-row'
+            ? cropSession.member.displayName
+            : cropSession?.mode === 'handover'
+            ? handoverNameValue.trim() || cropSession.member.displayName
+            : newName.trim() || 'สมาชิกใหม่'
+        }
+        confirmLabel={
+          cropSession?.mode === 'member-row' ? 'ยืนยันและบันทึก' : 'ใช้รูปนี้'
+        }
+        isSubmitting={isSavingCrop}
+        errorMessage={cropModalError}
+        onChangeFile={(nextFile) => {
+          setCropModalError(null);
+          setCropSession((prev) =>
+            prev ? { ...prev, file: nextFile, initialCrop: undefined } : null
+          );
+        }}
+        onClose={() => {
+          setCropSession(null);
+          setCropModalError(null);
+        }}
+        onConfirm={handleConfirmCropSession}
+      />
     </div>
   );
 };

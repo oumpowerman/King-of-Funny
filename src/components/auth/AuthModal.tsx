@@ -1,27 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
-  Camera,
   CheckCircle2,
   Clapperboard,
   Crown,
+  Download,
   HardDrive,
   Loader2,
-  LogOut,
   RefreshCw,
-  ShieldCheck,
-  Trash2,
   Unplug,
+  UploadCloud,
   User,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { processAvatarImageFile } from '../../utils/avatarImageProcessor';
+import { useCMS } from '../../context/CMSContext';
+import { uploadStudioAvatarBlob } from '../../services/studioAvatarStorageService';
+import { validateAvatarSourceFile } from '../../utils/avatarImageProcessor';
+import { downloadOutboxBackupJson } from '../../utils/outboxOverlayUtils';
+import {
+  AvatarCropConfirmModal,
+  AvatarCropConfirmResult,
+} from '../ui/AvatarCropConfirmModal';
 import { BaseModal } from '../ui/BaseModal';
-import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 import { PersonalPasswordCard } from './PersonalPasswordCard';
+import { StudioSelfProfileCard } from './StudioSelfProfileCard';
 import { TeamMembersManagerPanel } from './TeamMembersManagerPanel';
 
 type AccountModalTab = 'profile' | 'team';
@@ -48,10 +53,11 @@ export const AuthModal: React.FC = () => {
     logout,
     isLoading,
   } = useAuth();
+  const { syncHealth, flushOutboxNow, refreshAuthAndFlushOutboxNow } = useCMS();
+  const pendingOutboxCount = syncHealth.outbox.count;
 
   const shouldReduceMotion = useReducedMotion();
   const motionDuration = shouldReduceMotion ? 0 : 0.16;
-  const selfAvatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const [activeTab, setActiveTab] = useState<AccountModalTab>('profile');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -59,7 +65,11 @@ export const AuthModal: React.FC = () => {
 
   // Action-level loading & confirmation states
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isFlushingBeforeLogout, setIsFlushingBeforeLogout] = useState(false);
+  const [confirmLogoutWithOutbox, setConfirmLogoutWithOutbox] = useState(false);
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
+  const [avatarCropError, setAvatarCropError] = useState<string | null>(null);
   const [isConnectingDrive, setIsConnectingDrive] = useState(false);
   const [isRefreshingDrive, setIsRefreshingDrive] = useState(false);
   const [isDisconnectingDrive, setIsDisconnectingDrive] = useState(false);
@@ -71,10 +81,19 @@ export const AuthModal: React.FC = () => {
       setActiveTab('profile');
       setErrorMsg(null);
       setNoticeMsg(null);
+      setPendingAvatarFile(null);
+      setAvatarCropError(null);
       setConfirmDisconnectDrive(false);
+      setConfirmLogoutWithOutbox(false);
       setShowPasswordForm(false);
     }
   }, [isAuthModalOpen]);
+
+  useEffect(() => {
+    if (pendingOutboxCount === 0 && confirmLogoutWithOutbox) {
+      setConfirmLogoutWithOutbox(false);
+    }
+  }, [pendingOutboxCount, confirmLogoutWithOutbox]);
 
   const handleTabChange = (nextTab: AccountModalTab) => {
     if (nextTab === activeTab) return;
@@ -82,30 +101,41 @@ export const AuthModal: React.FC = () => {
     setErrorMsg(null);
     setNoticeMsg(null);
     setConfirmDisconnectDrive(false);
+    setConfirmLogoutWithOutbox(false);
   };
 
-  const handleSelfAvatarFileChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleSelfAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || !studioMember?.userId) return;
+    try {
+      validateAvatarSourceFile(file);
+      setErrorMsg(null);
+      setAvatarCropError(null);
+      setPendingAvatarFile(file);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ไฟล์รูปภาพไม่ถูกต้อง');
+    }
+  };
 
-    setErrorMsg(null);
+  const handleConfirmSelfAvatarCrop = async (result: AvatarCropConfirmResult) => {
+    if (!studioMember?.userId) return;
+    setAvatarCropError(null);
     setNoticeMsg(null);
     setIsUpdatingAvatar(true);
     try {
-      const processedDataUrl = await processAvatarImageFile(file);
-      const res = await updateOwnAvatar(processedDataUrl);
-      if (!res.ok) {
-        setErrorMsg(res.error || 'ไม่สามารถบันทึกรูปโปรไฟล์ได้');
-      } else {
+      const { url } = await uploadStudioAvatarBlob(result.processed, {
+        ownerFolder: studioMember.userId,
+        fallbackSourceFile: result.sourceFile,
+      });
+      const res = await updateOwnAvatar(url);
+      if (!res.ok) setAvatarCropError(res.error || 'ไม่สามารถบันทึกรูปโปรไฟล์ได้');
+      else {
+        setPendingAvatarFile(null);
         setNoticeMsg('อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว');
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปโปรไฟล์ได้'
-      );
+      setAvatarCropError(err instanceof Error ? err.message : 'ไม่สามารถอัปโหลดรูปโปรไฟล์ได้');
     } finally {
       setIsUpdatingAvatar(false);
     }
@@ -128,9 +158,10 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  const handleLogout = async () => {
+  const executeLogout = async () => {
     setErrorMsg(null);
     setNoticeMsg(null);
+    setConfirmLogoutWithOutbox(false);
     setIsLoggingOut(true);
     try {
       await logout();
@@ -140,6 +171,48 @@ export const AuthModal: React.FC = () => {
       );
     } finally {
       setIsLoggingOut(false);
+    }
+  };
+
+  const handleLogoutClick = () => {
+    if (pendingOutboxCount > 0) {
+      setConfirmLogoutWithOutbox(true);
+      return;
+    }
+    void executeLogout();
+  };
+
+  const handleFlushBeforeLogout = async () => {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsFlushingBeforeLogout(true);
+    try {
+      const res = syncHealth.outbox.authBlocked
+        ? await refreshAuthAndFlushOutboxNow()
+        : await flushOutboxNow();
+      if (res.error) {
+        setErrorMsg(res.error);
+      } else if (res.remainingCount === 0) {
+        setConfirmLogoutWithOutbox(false);
+        setNoticeMsg(
+          `ส่งคิวค้างส่งขึ้น Cloud สำเร็จครบ ${res.flushedCount.toLocaleString('th-TH')} รายการแล้ว สามารถออกจากระบบได้อย่างปลอดภัย`
+        );
+      } else {
+        setErrorMsg(
+          `ยังมีรายการค้างส่งเหลือ ${res.remainingCount.toLocaleString('th-TH')} รายการ กรุณาดาวน์โหลดสำรอง JSON ก่อนออกจากระบบ`
+        );
+      }
+    } finally {
+      setIsFlushingBeforeLogout(false);
+    }
+  };
+
+  const handleExportOutboxBackup = () => {
+    const exported = downloadOutboxBackupJson(syncHealth.outbox.items);
+    if (exported > 0) {
+      setNoticeMsg(
+        `ดาวน์โหลดไฟล์สำรองคิวค้างส่งเรียบร้อยแล้ว (${exported.toLocaleString('th-TH')} รายการ)`
+      );
     }
   };
 
@@ -201,6 +274,7 @@ export const AuthModal: React.FC = () => {
     isLoading || isConnectingDrive || isRefreshingDrive || isDisconnectingDrive;
 
   return (
+    <>
     <BaseModal
       isOpen={isAuthModalOpen}
       onClose={() => setIsAuthModalOpen(false)}
@@ -339,106 +413,93 @@ export const AuthModal: React.FC = () => {
             transition={{ duration: motionDuration, ease: MODAL_EASE }}
             className="h-full overflow-y-auto overflow-x-hidden scrollbar-thin pr-0.5 space-y-3.5"
           >
-            {/* Verified Studio Profile Card with Interactive Photo Upload */}
-            <div className="ios-glass-card border border-white/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 bg-gradient-to-br from-sky-50/65 via-white/85 to-pink-50/55">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="relative shrink-0 group">
-                  <input
-                    ref={selfAvatarInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => void handleSelfAvatarFileChange(e)}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={isUpdatingAvatar}
-                    onClick={() => selfAvatarInputRef.current?.click()}
-                    aria-label="อัปโหลดหรือเปลี่ยนรูปโปรไฟล์"
-                    title="คลิกเพื่ออัปโหลดรูปโปรไฟล์ (ย่อขนาดอัตโนมัติ)"
-                    className="relative rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer disabled:opacity-60 block"
-                  >
-                    <StudioMemberAvatar
-                      name={studioMember?.displayName}
-                      avatarUrl={studioMember?.avatarUrl}
-                      size="xl"
-                    />
-                    <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg ios-primary-btn text-white border border-white flex items-center justify-center shadow-xs">
-                      {isUpdatingAvatar ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Camera className="w-3 h-3" />
-                      )}
-                    </span>
-                  </button>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-sm font-extrabold text-slate-900 truncate">
-                      {studioMember?.displayName || 'สมาชิกสตูดิโอ'}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border shrink-0 ${
-                        isAdmin
-                          ? 'bg-indigo-50/90 text-indigo-800 border-indigo-200/80'
-                          : 'bg-sky-50/90 text-sky-800 border-sky-200/80'
-                      }`}
-                    >
-                      <ShieldCheck className="w-3 h-3 shrink-0" />
-                      <span>{isAdmin ? 'Admin' : 'Editor'}</span>
-                    </span>
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 truncate">
-                    {studioMember?.email || '—'}
-                  </div>
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      disabled={isUpdatingAvatar}
-                      onClick={() => selfAvatarInputRef.current?.click()}
-                      className="text-[11px] font-bold text-indigo-700 hover:text-indigo-950 hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      {studioMember?.avatarUrl ? 'เปลี่ยนรูปโปรไฟล์' : 'ใส่รูปโปรไฟล์'}
-                    </button>
-                    {studioMember?.avatarUrl && (
-                      <>
-                        <span aria-hidden="true" className="text-indigo-200">
-                          ·
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isUpdatingAvatar}
-                          onClick={() => void handleRemoveSelfAvatar()}
-                          aria-label="ลบรูปโปรไฟล์"
-                          title="กลับไปใช้อวาตาร์สีพาสเทล"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3 h-3 shrink-0" />
-                          <span>ลบรูป</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={isLoading || isLoggingOut}
-                onClick={() => void handleLogout()}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50/85 hover:bg-rose-100/85 text-rose-800 border border-rose-200/85 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
-              >
-                {isLoggingOut ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                ) : (
-                  <LogOut className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span>ออกจากระบบ</span>
-              </button>
-            </div>
+            <StudioSelfProfileCard
+              studioMember={studioMember}
+              isAdmin={isAdmin}
+              isUpdatingAvatar={isUpdatingAvatar}
+              isLoggingOut={isLoggingOut}
+              isLoading={isLoading}
+              onAvatarFileChange={handleSelfAvatarFileChange}
+              onRemoveAvatar={() => void handleRemoveSelfAvatar()}
+              onLogoutClick={handleLogoutClick}
+            />
 
             <AnimatePresence initial={false}>
+              {confirmLogoutWithOutbox && pendingOutboxCount > 0 && (
+                <motion.div
+                  key="logout-outbox-guard"
+                  initial={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  transition={{ duration: motionDuration, ease: MODAL_EASE }}
+                  className="p-3.5 rounded-2xl bg-rose-50/90 border border-rose-200/90 space-y-2.5 text-xs text-rose-950"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0 space-y-0.5 leading-snug">
+                        <div className="font-bold font-mono tabular-nums">
+                          ยังมีข้อมูลรอส่งขึ้น Cloud ({pendingOutboxCount.toLocaleString('th-TH')} รายการ)
+                        </div>
+                        <p className="text-[11px] text-rose-800">
+                          การออกจากระบบจะล้างแคชและคิวค้างส่งบนเครื่องนี้ แนะนำให้ส่งคิวขึ้น Cloud หรือสำรองไฟล์ JSON ก่อน
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmLogoutWithOutbox(false)}
+                      aria-label="ปิดคำเตือนออกจากระบบ"
+                      title="ยกเลิก"
+                      className="text-rose-500 hover:text-rose-800 shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isFlushingBeforeLogout || isLoggingOut || !syncHealth.isOnline}
+                      onClick={() => void handleFlushBeforeLogout()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ios-primary-btn disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      {isFlushingBeforeLogout ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <UploadCloud className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {isFlushingBeforeLogout ? 'กำลังส่งคิว...' : 'ส่งคิวขึ้น Cloud ก่อน'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isFlushingBeforeLogout || isLoggingOut}
+                      onClick={handleExportOutboxBackup}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 hover:bg-sky-50 text-indigo-800 border border-indigo-200/90 text-[11px] font-bold cursor-pointer transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5 shrink-0" />
+                      <span>สำรอง JSON</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isFlushingBeforeLogout || isLoggingOut}
+                      onClick={() => void executeLogout()}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer ml-auto"
+                    >
+                      <span>ยืนยันออก (ล้างคิว)</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
               {errorMsg && (
                 <motion.div
                   key="auth-error"
@@ -659,5 +720,17 @@ export const AuthModal: React.FC = () => {
         )}
       </AnimatePresence>
     </BaseModal>
+    <AvatarCropConfirmModal
+      isOpen={Boolean(pendingAvatarFile)}
+      file={pendingAvatarFile}
+      previewName={studioMember?.displayName}
+      confirmLabel="ยืนยันและบันทึก"
+      isSubmitting={isUpdatingAvatar}
+      errorMessage={avatarCropError}
+      onChangeFile={(nextFile) => { setAvatarCropError(null); setPendingAvatarFile(nextFile); }}
+      onClose={() => { setPendingAvatarFile(null); setAvatarCropError(null); }}
+      onConfirm={handleConfirmSelfAvatarCrop}
+    />
+    </>
   );
 };

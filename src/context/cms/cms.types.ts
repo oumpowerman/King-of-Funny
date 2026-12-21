@@ -177,6 +177,10 @@ export interface CMSContextType {
   setIsClearClipsModalOpen: (open: boolean) => void;
   isSyncCenterModalOpen: boolean;
   setIsSyncCenterModalOpen: (open: boolean) => void;
+  isWhatsNewModalOpen: boolean;
+  setIsWhatsNewModalOpen: (open: boolean) => void;
+  hasUnreadReleaseNotes: boolean;
+  markReleaseNotesSeen: () => void;
   isDirectFootageModalOpen: boolean;
   setIsDirectFootageModalOpen: (open: boolean) => void;
   isGoogleDriveBatchModalOpen: boolean;
@@ -498,5 +502,6 @@ export interface CMSContextType {
   manualFullPullFromCloud: () => Promise<ManualSyncReport>;
   broadcastForceSyncAll: () => Promise<ManualSyncReport>;
   flushOutboxNow: () => Promise<OutboxFlushResult>;
+  refreshAuthAndFlushOutboxNow: () => Promise<OutboxFlushResult>;
   clearOutboxNow: () => Promise<void>;
 }

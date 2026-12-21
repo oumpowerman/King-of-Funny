@@ -7,6 +7,14 @@ import {
   FootageTransactionRecord,
   SeatHandoverRecord,
 } from '../types/transaction.types';
+import {
+  finderSummaryCache,
+  invalidateAllActivityCaches,
+  invalidateFootageTransactionCaches,
+  invalidateSeatHandoverCache,
+  seatHandoverCache,
+  transactionLedgerCache,
+} from './footageTransactionCache';
 
 const TRANSACTIONS_TABLE = 'cms_footage_transactions';
 const SEAT_HANDOVERS_TABLE = 'cms_seat_handovers';
@@ -25,7 +33,7 @@ interface RawTransactionRow {
   actor_email: string | null;
   actor_avatar_url?: string | null;
   summary: string;
-  changes: Record<string, unknown> | null;
+  changes?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -139,8 +147,15 @@ function mapRawHandover(row: RawSeatHandoverRow): SeatHandoverRecord {
   };
 }
 
+export {
+  invalidateAllActivityCaches,
+  invalidateFootageTransactionCaches,
+  invalidateSeatHandoverCache,
+};
+
 export function resetFootageTransactionsAvailability(): void {
   cachedTransactionsAvailability = null;
+  invalidateAllActivityCaches();
 }
 
 export async function probeFootageTransactionsReady(): Promise<boolean> {
@@ -233,6 +248,7 @@ export async function recordFootageTransactions(
       }
     }
     cachedTransactionsAvailability = true;
+    invalidateFootageTransactionCaches();
   } catch (err) {
     console.warn('[footageTransactionService] background log skipped:', err);
   }
@@ -245,7 +261,12 @@ export interface FetchTransactionsPageParams {
   actionType?: FootageTransactionAction | 'ALL';
   actorDisplayName?: string;
   sinceIso?: string | null;
+  /** Stable logical range key (e.g. '30D') so cache hits across tab switches */
+  rangeCacheKey?: string;
   footageId?: string;
+  /** When false, omits `actor_avatar_url` to avoid transferring repeated Base64 avatars per row */
+  includeAvatar?: boolean;
+  forceRefresh?: boolean;
 }
 
 export interface FetchTransactionsPageResult {
@@ -255,8 +276,45 @@ export interface FetchTransactionsPageResult {
   error?: string;
 }
 
+export interface FetchFinderSummaryResult {
+  rows: FootageFinderSummaryRow[];
+  tableMissing: boolean;
+  error?: string;
+}
+
+export interface FetchSeatHandoversPageParams {
+  page?: number;
+  pageSize?: number;
+  forceRefresh?: boolean;
+}
+
+export interface FetchSeatHandoversPageResult {
+  items: SeatHandoverRecord[];
+  totalCount: number;
+  tableMissing: boolean;
+  error?: string;
+}
+
 function escapePostgrestLikeValue(value: string): string {
   return value.replace(/[%_,()]/g, ' ').trim();
+}
+
+// Lean column projections (omit unused `changes` JSONB to minimize network payload)
+const LEDGER_COLS_WITH_AVATAR =
+  'id, footage_id, footage_title, action_type, source_flow, actor_user_id, actor_display_name, actor_email, actor_avatar_url, summary, created_at';
+const LEDGER_COLS_LEAN =
+  'id, footage_id, footage_title, action_type, source_flow, actor_user_id, actor_display_name, actor_email, summary, created_at';
+
+function buildLedgerCacheKey(params: FetchTransactionsPageParams): string {
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
+  const search = (params.search || '').trim().toLowerCase();
+  const action = params.actionType || 'ALL';
+  const actor = params.actorDisplayName || 'ALL';
+  const rangePart = params.rangeCacheKey || params.sinceIso || 'ALL';
+  const footagePart = params.footageId || '';
+  const avatarFlag = params.includeAvatar === false ? '0' : '1';
+  return `${page}|${pageSize}|${action}|${actor}|${rangePart}|${footagePart}|${avatarFlag}|${search}`;
 }
 
 export async function fetchFootageTransactionsPage(
@@ -281,93 +339,114 @@ export async function fetchFootageTransactionsPage(
     };
   }
 
-  const page = Math.max(1, params.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
+  const cacheKey = buildLedgerCacheKey(params);
 
-  const runQuery = (selectCols: string) => {
-    let q = client
-      .from(TRANSACTIONS_TABLE)
-      .select(selectCols, { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(from, to);
+  return (await transactionLedgerCache.getOrFetch(
+    cacheKey,
+    async (): Promise<FetchTransactionsPageResult> => {
+      const page = Math.max(1, params.page ?? 1);
+      const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      const includeAvatar = params.includeAvatar !== false;
 
-    if (params.footageId) {
-      q = q.eq('footage_id', params.footageId);
-    }
-    if (params.actionType && params.actionType !== 'ALL') {
-      q = q.eq('action_type', params.actionType);
-    }
-    if (params.actorDisplayName && params.actorDisplayName !== 'ALL') {
-      q = q.eq('actor_display_name', params.actorDisplayName);
-    }
-    if (params.sinceIso) {
-      q = q.gte('created_at', params.sinceIso);
-    }
-    if (params.search && params.search.trim()) {
-      const clean = escapePostgrestLikeValue(params.search);
-      if (clean) {
-        q = q.or(
-          `footage_id.ilike.%${clean}%,footage_title.ilike.%${clean}%,actor_display_name.ilike.%${clean}%,summary.ilike.%${clean}%`
-        );
+      const runQuery = (selectCols: string) => {
+        let q = client
+          .from(TRANSACTIONS_TABLE)
+          .select(selectCols, { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+        if (params.footageId) {
+          q = q.eq('footage_id', params.footageId);
+        }
+        if (params.actionType && params.actionType !== 'ALL') {
+          q = q.eq('action_type', params.actionType);
+        }
+        if (params.actorDisplayName && params.actorDisplayName !== 'ALL') {
+          q = q.eq('actor_display_name', params.actorDisplayName);
+        }
+        if (params.sinceIso) {
+          q = q.gte('created_at', params.sinceIso);
+        }
+        if (params.search && params.search.trim()) {
+          const clean = escapePostgrestLikeValue(params.search);
+          if (clean) {
+            q = q.or(
+              `footage_id.ilike.%${clean}%,footage_title.ilike.%${clean}%,actor_display_name.ilike.%${clean}%,summary.ilike.%${clean}%`
+            );
+          }
+        }
+        return q;
+      };
+
+      let { data, count, error } = await runQuery(
+        includeAvatar ? LEDGER_COLS_WITH_AVATAR : LEDGER_COLS_LEAN
+      );
+
+      if (error && includeAvatar && isMissingColumnError(error)) {
+        const fb = await runQuery(LEDGER_COLS_LEAN);
+        data = fb.data;
+        count = fb.count;
+        error = fb.error;
       }
+
+      if (error) {
+        if (isMissingRelationOrFunctionError(error)) {
+          cachedTransactionsAvailability = false;
+          return { items: [], totalCount: 0, tableMissing: true };
+        }
+        return {
+          items: [],
+          totalCount: 0,
+          tableMissing: false,
+          error: error.message,
+        };
+      }
+
+      cachedTransactionsAvailability = true;
+      return {
+        items: ((data || []) as unknown as RawTransactionRow[]).map(mapRawTransaction),
+        totalCount: count ?? (data?.length || 0),
+        tableMissing: false,
+      };
+    },
+    {
+      forceRefresh: params.forceRefresh,
+      shouldCache: (res) => {
+        const typed = res as FetchTransactionsPageResult;
+        return !typed.tableMissing && !typed.error;
+      },
     }
-    return q;
-  };
+  )) as FetchTransactionsPageResult;
+}
 
-  let { data, count, error } = await runQuery(
-    'id, footage_id, footage_title, action_type, source_flow, actor_user_id, actor_display_name, actor_email, actor_avatar_url, summary, changes, created_at'
-  );
-
-  if (error && isMissingColumnError(error)) {
-    const fb = await runQuery(
-      'id, footage_id, footage_title, action_type, source_flow, actor_user_id, actor_display_name, actor_email, summary, changes, created_at'
-    );
-    data = fb.data;
-    count = fb.count;
-    error = fb.error;
-  }
-
-  if (error) {
-    if (isMissingRelationOrFunctionError(error)) {
-      cachedTransactionsAvailability = false;
-      return { items: [], totalCount: 0, tableMissing: true };
-    }
-    return {
-      items: [],
-      totalCount: 0,
-      tableMissing: false,
-      error: error.message,
-    };
-  }
-
-  cachedTransactionsAvailability = true;
-  return {
-    items: ((data || []) as unknown as RawTransactionRow[]).map(mapRawTransaction),
-    totalCount: count ?? (data?.length || 0),
-    tableMissing: false,
-  };
+export async function fetchTransactionsForFootagePage(
+  footageId: string,
+  page = 1,
+  pageSize = 15,
+  options?: { forceRefresh?: boolean }
+): Promise<FetchTransactionsPageResult> {
+  return fetchFootageTransactionsPage({
+    footageId,
+    page,
+    pageSize,
+    includeAvatar: true,
+    forceRefresh: options?.forceRefresh,
+  });
 }
 
 export async function fetchTransactionsForFootage(
   footageId: string,
   limit = 50
 ): Promise<FetchTransactionsPageResult> {
-  return fetchFootageTransactionsPage({
-    footageId,
-    page: 1,
-    pageSize: limit,
-  });
+  return fetchTransactionsForFootagePage(footageId, 1, limit);
 }
 
 export async function fetchFootageFinderSummary(
-  sinceIso?: string | null
-): Promise<{
-  rows: FootageFinderSummaryRow[];
-  tableMissing: boolean;
-  error?: string;
-}> {
+  sinceIso?: string | null,
+  options?: { rangeCacheKey?: string; forceRefresh?: boolean }
+): Promise<FetchFinderSummaryResult> {
   if (!isCmsSupabaseConfigured()) {
     return { rows: [], tableMissing: false };
   }
@@ -376,21 +455,105 @@ export async function fetchFootageFinderSummary(
     return { rows: [], tableMissing: false };
   }
 
-  const { data, error } = await client.rpc('get_footage_finder_summary', {
-    p_since: sinceIso || null,
-  });
+  const cacheKey = options?.rangeCacheKey || sinceIso || 'ALL';
 
-  if (error) {
-    if (isMissingRelationOrFunctionError(error)) {
-      return { rows: [], tableMissing: true };
+  return (await finderSummaryCache.getOrFetch(
+    cacheKey,
+    async (): Promise<FetchFinderSummaryResult> => {
+      const { data, error } = await client.rpc('get_footage_finder_summary', {
+        p_since: sinceIso || null,
+      });
+
+      if (error) {
+        if (isMissingRelationOrFunctionError(error)) {
+          return { rows: [], tableMissing: true };
+        }
+        return { rows: [], tableMissing: false, error: error.message };
+      }
+
+      return {
+        rows: ((data || []) as RawFinderSummaryRow[]).map(mapRawSummary),
+        tableMissing: false,
+      };
+    },
+    {
+      forceRefresh: options?.forceRefresh,
+      shouldCache: (res) => {
+        const typed = res as FetchFinderSummaryResult;
+        return !typed.tableMissing && !typed.error;
+      },
     }
-    return { rows: [], tableMissing: false, error: error.message };
+  )) as FetchFinderSummaryResult;
+}
+
+const HANDOVER_COLS_WITH_AVATAR =
+  'id, seat_user_id, seat_email, previous_holder_name, new_holder_name, previous_holder_avatar_url, new_holder_avatar_url, performed_by, performed_by_name, note, created_at';
+const HANDOVER_COLS_LEAN =
+  'id, seat_user_id, seat_email, previous_holder_name, new_holder_name, performed_by, performed_by_name, note, created_at';
+
+export async function fetchSeatHandoverPage(
+  params: FetchSeatHandoversPageParams = {}
+): Promise<FetchSeatHandoversPageResult> {
+  if (!isCmsSupabaseConfigured()) {
+    return { items: [], totalCount: 0, tableMissing: false };
+  }
+  const client = getCmsSupabaseClient();
+  if (!client) {
+    return { items: [], totalCount: 0, tableMissing: false };
   }
 
-  return {
-    rows: ((data || []) as RawFinderSummaryRow[]).map(mapRawSummary),
-    tableMissing: false,
-  };
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, params.pageSize ?? 10));
+  const cacheKey = `${page}|${pageSize}`;
+
+  return (await seatHandoverCache.getOrFetch(
+    cacheKey,
+    async (): Promise<FetchSeatHandoversPageResult> => {
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+
+      const runQuery = (selectCols: string) =>
+        client
+          .from(SEAT_HANDOVERS_TABLE)
+          .select(selectCols, { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+      let { data, count, error } = await runQuery(HANDOVER_COLS_WITH_AVATAR);
+
+      if (error && isMissingColumnError(error)) {
+        const fb = await runQuery(HANDOVER_COLS_LEAN);
+        data = fb.data;
+        count = fb.count;
+        error = fb.error;
+      }
+
+      if (error) {
+        if (isMissingRelationOrFunctionError(error)) {
+          return { items: [], totalCount: 0, tableMissing: true };
+        }
+        return {
+          items: [],
+          totalCount: 0,
+          tableMissing: false,
+          error: error.message,
+        };
+      }
+
+      return {
+        items: ((data || []) as unknown as RawSeatHandoverRow[]).map(mapRawHandover),
+        totalCount: count ?? (data?.length || 0),
+        tableMissing: false,
+      };
+    },
+    {
+      forceRefresh: params.forceRefresh,
+      shouldCache: (res) => {
+        const typed = res as FetchSeatHandoversPageResult;
+        return !typed.tableMissing && !typed.error;
+      },
+    }
+  )) as FetchSeatHandoversPageResult;
 }
 
 export async function fetchSeatHandoverHistory(
@@ -400,43 +563,10 @@ export async function fetchSeatHandoverHistory(
   tableMissing: boolean;
   error?: string;
 }> {
-  if (!isCmsSupabaseConfigured()) {
-    return { items: [], tableMissing: false };
-  }
-  const client = getCmsSupabaseClient();
-  if (!client) {
-    return { items: [], tableMissing: false };
-  }
-
-  let { data, error } = await client
-    .from(SEAT_HANDOVERS_TABLE)
-    .select(
-      'id, seat_user_id, seat_email, previous_holder_name, new_holder_name, previous_holder_avatar_url, new_holder_avatar_url, performed_by, performed_by_name, note, created_at'
-    )
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  if (error && isMissingColumnError(error)) {
-    const fb = await client
-      .from(SEAT_HANDOVERS_TABLE)
-      .select(
-        'id, seat_user_id, seat_email, previous_holder_name, new_holder_name, performed_by, performed_by_name, note, created_at'
-      )
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    data = fb.data as typeof data;
-    error = fb.error;
-  }
-
-  if (error) {
-    if (isMissingRelationOrFunctionError(error)) {
-      return { items: [], tableMissing: true };
-    }
-    return { items: [], tableMissing: false, error: error.message };
-  }
-
+  const res = await fetchSeatHandoverPage({ page: 1, pageSize: limit });
   return {
-    items: ((data || []) as unknown as RawSeatHandoverRow[]).map(mapRawHandover),
-    tableMissing: false,
+    items: res.items,
+    tableMissing: res.tableMissing,
+    error: res.error,
   };
 }

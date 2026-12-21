@@ -3,11 +3,13 @@ import {
   ArchiveSummaryStats,
   CLIENT_INSTANCE_ID,
   firestoreService,
+  flushOutboxQueue,
   registerOnPulseEmitted,
   reloadOutboxFromStorage,
   ServerCollectionCounts,
   updateCachedSyncPulse,
 } from '../../firebase/firestoreService';
+import { applyOutboxOverlayToCollection } from '../../utils/outboxOverlayUtils';
 import {
   bootstrapCmsSupabaseConfigFromCloud,
   isCmsSupabaseConfigured,
@@ -331,8 +333,20 @@ export function useCMSCloudAndStorageSync(
 
         // 2. Authoritative Full Pull across all 5 collections whenever machine is fresh,
         // upgraded to a new APP_SCHEMA_EPOCH, received a remote Force-Sync signal, or has ANY count mismatch!
+        // OUTBOX-FIRST GUARD: Always attempt to flush pending local Outbox items first and overlay
+        // any remaining unsent items onto the Cloud snapshot so upgrades can NEVER wipe unsynced local work.
         if (requiresAuthoritativeFullPull) {
-          const [allFootages, allEpisodes, allSources, allCats, allGroups] =
+          const pendingBeforePull = await idbStorageService.getAllOutboxRecords();
+          let flushBlockedByAuth = false;
+          if (
+            pendingBeforePull.length > 0 &&
+            (typeof navigator === 'undefined' || navigator.onLine)
+          ) {
+            const flushRes = await flushOutboxQueue(false).catch(() => null);
+            flushBlockedByAuth = Boolean(flushRes?.authBlocked);
+          }
+
+          const [rawFootages, rawEpisodes, rawSources, rawCats, rawGroups] =
             await Promise.all([
               firestoreService.fetchFootagesDelta(),
               firestoreService.fetchEpisodesDelta(),
@@ -340,6 +354,51 @@ export function useCMSCloudAndStorageSync(
               firestoreService.fetchCategoriesDelta(),
               firestoreService.fetchCategoryGroupsDelta(),
             ]);
+
+          const remainingOutbox = await idbStorageService.getAllOutboxRecords();
+
+          // Fail-safe: if Auth/RLS blocked our session and Cloud returned completely empty tables
+          // while this device holds local records, never clobber local IndexedDB with an empty RLS result.
+          const cloudLooksEmptyDueToAuth =
+            flushBlockedByAuth &&
+            rawFootages.length === 0 &&
+            rawEpisodes.length === 0 &&
+            rawSources.length === 0 &&
+            (footageCountRef.current > 0 ||
+              episodesCountRef.current > 0 ||
+              remainingOutbox.length > 0);
+
+          if (cloudLooksEmptyDueToAuth) {
+            setIsCloudConnected(false);
+            setIsCloudSynced(false);
+            return;
+          }
+
+          const allFootages = applyOutboxOverlayToCollection(
+            rawFootages,
+            remainingOutbox,
+            'footages'
+          );
+          const allEpisodes = applyOutboxOverlayToCollection(
+            rawEpisodes,
+            remainingOutbox,
+            'episodes'
+          );
+          const allSources = applyOutboxOverlayToCollection(
+            rawSources,
+            remainingOutbox,
+            'sources'
+          );
+          const allCats = applyOutboxOverlayToCollection(
+            rawCats,
+            remainingOutbox,
+            'categories'
+          );
+          const allGroups = applyOutboxOverlayToCollection(
+            rawGroups,
+            remainingOutbox,
+            'category_groups'
+          );
 
           const shouldReplaceEvenIfEmpty =
             hasCountMismatch ||
@@ -622,7 +681,12 @@ export function useCMSCloudAndStorageSync(
     isWipingCloudRef,
   });
 
-  const { syncHealth, flushOutboxNow, clearOutboxNow } = useCMSSyncHealth({
+  const {
+    syncHealth,
+    flushOutboxNow,
+    refreshAuthAndFlushOutboxNow,
+    clearOutboxNow,
+  } = useCMSSyncHealth({
     localFootageCount: footage.length,
     localEpisodesCount: episodes.length,
     localSourcesCount: sources.length,
@@ -716,6 +780,7 @@ export function useCMSCloudAndStorageSync(
     manualFullPullFromCloud,
     broadcastForceSyncAll,
     flushOutboxNow,
+    refreshAuthAndFlushOutboxNow,
     clearOutboxNow,
   };
 }

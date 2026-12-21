@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 import { MobileNavigation } from './components/layout/MobileNavigation';
@@ -102,6 +102,11 @@ const SyncCenterModal = lazy(() =>
     default: m.SyncCenterModal,
   }))
 );
+const WhatsNewModal = lazy(() =>
+  import('./components/settings/WhatsNewModal').then((m) => ({
+    default: m.WhatsNewModal,
+  }))
+);
 const AuthModal = lazy(() =>
   import('./components/auth/AuthModal').then((m) => ({
     default: m.AuthModal,
@@ -186,6 +191,9 @@ const MainWorkspace: React.FC = () => {
     isStatusRuleModalOpen,
     isClearClipsModalOpen,
     isSyncCenterModalOpen,
+    isWhatsNewModalOpen,
+    setIsWhatsNewModalOpen,
+    hasUnreadReleaseNotes,
     isGoogleDriveBatchModalOpen,
     isSheetTagImportModalOpen,
     isBatchAssignCategoryModalOpen,
@@ -219,6 +227,7 @@ const MainWorkspace: React.FC = () => {
   );
   const mountClearClips = useLazyMount(isClearClipsModalOpen);
   const mountSyncCenter = useLazyMount(isSyncCenterModalOpen);
+  const mountWhatsNew = useLazyMount(isWhatsNewModalOpen);
   const mountAuthModal = useLazyMount(isAuthModalOpen);
   const mountDriveImport = useLazyMount(isGoogleDriveBatchModalOpen);
   const mountSheetImport = useLazyMount(isSheetTagImportModalOpen);
@@ -230,6 +239,51 @@ const MainWorkspace: React.FC = () => {
   );
   const mountZipProgress = useLazyMount(activeJob !== null);
   const mountConflictModal = useLazyMount(conflictQueue.length > 0);
+
+  const hasAutoPromptedWhatsNewRef = useRef(false);
+  const hasBlockingModalOpen =
+    isDirectFootageModalOpen ||
+    sharedInitialData !== null ||
+    isSourceSplitterModalOpen ||
+    traceabilityFootageId !== null ||
+    previewFootageId !== null ||
+    selectedEpisodeDetailId !== null ||
+    isThreeTierManagerOpen ||
+    isStatusRuleModalOpen ||
+    isClearClipsModalOpen ||
+    isSyncCenterModalOpen ||
+    isAuthModalOpen ||
+    isGoogleDriveBatchModalOpen ||
+    isSheetTagImportModalOpen ||
+    isBatchAssignCategoryModalOpen ||
+    isSupabaseSyncModalOpen ||
+    isSupabaseConfigModalOpen ||
+    conflictQueue.length > 0;
+
+  useEffect(() => {
+    if (
+      !hasUnreadReleaseNotes ||
+      isWhatsNewModalOpen ||
+      hasBlockingModalOpen ||
+      hasAutoPromptedWhatsNewRef.current
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      hasAutoPromptedWhatsNewRef.current = true;
+      setIsWhatsNewModalOpen(true);
+    }, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    hasBlockingModalOpen,
+    hasUnreadReleaseNotes,
+    isWhatsNewModalOpen,
+    setIsWhatsNewModalOpen,
+  ]);
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900">
@@ -297,6 +351,7 @@ const MainWorkspace: React.FC = () => {
         {mountTagManager && <ThreeTierCategoryManagerModal />}
         {mountClearClips && <ClearAllClipsModal />}
         {mountSyncCenter && <SyncCenterModal />}
+        {mountWhatsNew && <WhatsNewModal />}
         {mountAuthModal && <AuthModal />}
         {mountDriveImport && <GoogleDriveBatchImportModal />}
         {mountSheetImport && <SheetTagImportModal />}
