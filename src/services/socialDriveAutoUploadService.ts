@@ -7,6 +7,7 @@ import {
 } from './driveHierarchyFolderService';
 import { extractGoogleDriveFolderId } from './driveScannerService';
 import { safeLocalStorageSet } from './idbStorageService';
+import { getStudioAuthHeaders } from './studioAuthService';
 import {
   ProviderAttemptReport,
   RapidApiQuotaSnapshot,
@@ -127,9 +128,10 @@ export function saveDriveAutoUploadConfig(
  */
 export async function checkSocialDriveServerProxyStatus(): Promise<SocialDriveServerProxyStatus> {
   try {
+    const authHeaders = await getStudioAuthHeaders('authorization');
     const res = await fetch('/api/social-to-drive', {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...authHeaders },
     });
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.includes('application/json')) {
@@ -179,9 +181,10 @@ export async function runZeroQuotaProviderHealthProbe(
   }
 
   try {
+    const authHeaders = await getStudioAuthHeaders('authorization');
     const res = await fetch(`/api/social-to-drive?${query.toString()}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...authHeaders },
     });
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {
@@ -355,11 +358,13 @@ async function tryServerProxySocialToDrive(params: {
 } | null> {
   let res: Response;
   try {
+    const studioHeaders = await getStudioAuthHeaders('x-studio-auth');
     res = await fetch('/api/social-to-drive', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${params.accessToken}`,
+        ...studioHeaders,
       },
       body: JSON.stringify({
         socialUrl: params.socialUrl,

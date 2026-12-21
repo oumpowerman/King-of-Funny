@@ -10,6 +10,13 @@ import {
   THAI_COLLATOR,
   NUMERIC_ID_COLLATOR,
 } from '../../../../utils/episodeValidator';
+import {
+  getEpisodeAssetPresence,
+  isEpisodePublishedOrUploaded,
+  type EpisodeMissingAssetKey,
+  type EpisodeMissingAssetMatchMode,
+  type EpisodePublishStatusFilter,
+} from '../../../../utils/episodeProductionReadiness';
 import type {
   Episode,
   EpisodeProductionTarget,
@@ -72,6 +79,13 @@ export function useMasterArchiveFilter({
   >('ALL');
   const [completenessFilter, setCompletenessFilter] =
     useState<EpisodeCompletenessFilter>('ALL');
+  const [publishStatusFilter, setPublishStatusFilter] =
+    useState<EpisodePublishStatusFilter>('ALL');
+  const [missingAssetFilters, setMissingAssetFilters] = useState<
+    EpisodeMissingAssetKey[]
+  >([]);
+  const [missingAssetMatchMode, setMissingAssetMatchMode] =
+    useState<EpisodeMissingAssetMatchMode>('ANY');
   const [sortBy, setSortBy] = useState<SortOption>('DATE_DESC');
   const [viewMode, setViewMode] = useState<ViewMode>('CARDS');
 
@@ -105,6 +119,9 @@ export function useMasterArchiveFilter({
     productionTargetFilter,
     selectedGroupId,
     completenessFilter,
+    publishStatusFilter,
+    missingAssetFilters,
+    missingAssetMatchMode,
     onlySequenceIssues,
     selectedFootageTagIds,
     footageTagMatchMode,
@@ -127,6 +144,36 @@ export function useMasterArchiveFilter({
 
   const handleClearFootageTags = useCallback(() => {
     setSelectedFootageTagIds([]);
+  }, []);
+
+  const handleChangePublishStatusFilter = useCallback(
+    (nextStatus: EpisodePublishStatusFilter) => {
+      setPublishStatusFilter(nextStatus);
+      if (nextStatus === 'PUBLISHED') {
+        setMissingAssetFilters([]);
+      }
+    },
+    []
+  );
+
+  const handleToggleMissingAssetFilter = useCallback(
+    (key: EpisodeMissingAssetKey) => {
+      setMissingAssetFilters((prev) => {
+        const exists = prev.includes(key);
+        const next = exists ? prev.filter((item) => item !== key) : [...prev, key];
+        if (!exists) {
+          setPublishStatusFilter((currentPub) =>
+            currentPub === 'PUBLISHED' ? 'UNPUBLISHED' : currentPub
+          );
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleClearMissingAssetFilters = useCallback(() => {
+    setMissingAssetFilters([]);
   }, []);
 
   // Series belonging to currently selected Archive Category (Active Series > 0 EP)
@@ -297,36 +344,81 @@ export function useMasterArchiveFilter({
     selectedGroupId !== 'ALL' ||
     selectedFootageTagIds.length > 0;
 
-  // Step 2: Compute live counts per completeness state from baseFilteredEpisodes
-  // (merges serverCounts / archiveSummaryStats when unfiltered & hydrating background chunks)
+  // Step 1.5: Compute Publish Status & Missing-Asset Counts (Published episodes are excluded from missing-file counts)
+  const { publishStatusCounts, missingAssetCounts, publishFilteredEpisodes } =
+    useMemo(() => {
+      const pubCounts: Record<EpisodePublishStatusFilter, number> = {
+        ALL: baseFilteredEpisodes.length,
+        UNPUBLISHED: 0,
+        PUBLISHED: 0,
+      };
+      const assetCounts: Record<EpisodeMissingAssetKey, number> = {
+        MISSING_COVER: 0,
+        MISSING_VOICEOVER: 0,
+        MISSING_INTRO: 0,
+      };
+      const scoped: Episode[] = [];
+
+      for (let i = 0; i < baseFilteredEpisodes.length; i++) {
+        const ep = baseFilteredEpisodes[i];
+        const isPub = isEpisodePublishedOrUploaded(ep);
+        if (isPub) {
+          pubCounts.PUBLISHED += 1;
+        } else {
+          pubCounts.UNPUBLISHED += 1;
+          const presence = getEpisodeAssetPresence(ep);
+          if (presence.missingCover) assetCounts.MISSING_COVER += 1;
+          if (presence.missingVoiceover) assetCounts.MISSING_VOICEOVER += 1;
+          if (presence.missingIntro) assetCounts.MISSING_INTRO += 1;
+        }
+
+        if (
+          publishStatusFilter === 'ALL' ||
+          (publishStatusFilter === 'PUBLISHED' && isPub) ||
+          (publishStatusFilter === 'UNPUBLISHED' && !isPub)
+        ) {
+          scoped.push(ep);
+        }
+      }
+
+      return {
+        publishStatusCounts: pubCounts,
+        missingAssetCounts: assetCounts,
+        publishFilteredEpisodes: scoped,
+      };
+    }, [baseFilteredEpisodes, publishStatusFilter]);
+
+  // Step 2: Compute live counts per completeness state (published/uploaded episodes are NOT counted as incomplete)
   const completenessCounts = useMemo<
     Record<EpisodeCompletenessFilter, number>
   >(() => {
     const counts: Record<EpisodeCompletenessFilter, number> = {
-      ALL: baseFilteredEpisodes.length,
+      ALL: publishFilteredEpisodes.length,
       COMPLETE: 0,
       INCOMPLETE: 0,
       INCOMPLETE_FOOTAGE: 0,
       NEEDS_STANDARD_FIX: 0,
     };
-    for (let i = 0; i < baseFilteredEpisodes.length; i++) {
-      const ep = baseFilteredEpisodes[i];
+    for (let i = 0; i < publishFilteredEpisodes.length; i++) {
+      const ep = publishFilteredEpisodes[i];
       const comp = evaluateEpisodeCompleteness(ep);
+      const isPub = isEpisodePublishedOrUploaded(ep);
       if (comp.isComplete) {
         counts.COMPLETE += 1;
-      } else {
+      } else if (!isPub) {
         counts.INCOMPLETE += 1;
       }
-      if (!comp.hasFullFiveSlots) {
+      if (!comp.hasFullFiveSlots && !isPub) {
         counts.INCOMPLETE_FOOTAGE += 1;
       }
-      if (!validateEpisodeStandard(ep).isStandard) {
+      if (!validateEpisodeStandard(ep).isStandard && !isPub) {
         counts.NEEDS_STANDARD_FIX += 1;
       }
     }
 
     if (
       !hasBaseFilters &&
+      publishStatusFilter === 'ALL' &&
       serverCounts &&
       serverCounts.totalEpisodes > episodes.length
     ) {
@@ -344,8 +436,9 @@ export function useMasterArchiveFilter({
 
     return counts;
   }, [
-    baseFilteredEpisodes,
+    publishFilteredEpisodes,
     hasBaseFilters,
+    publishStatusFilter,
     serverCounts,
     episodes.length,
     archiveSummaryStats,
@@ -353,25 +446,45 @@ export function useMasterArchiveFilter({
 
   const sequenceIssueEpisodeCount = useMemo(() => {
     let count = 0;
-    for (let i = 0; i < baseFilteredEpisodes.length; i++) {
-      if (episodeSequenceIssueMap[baseFilteredEpisodes[i].id]?.hasIssue) {
+    for (let i = 0; i < publishFilteredEpisodes.length; i++) {
+      if (episodeSequenceIssueMap[publishFilteredEpisodes[i].id]?.hasIssue) {
         count += 1;
       }
     }
     return count;
-  }, [baseFilteredEpisodes, episodeSequenceIssueMap]);
+  }, [publishFilteredEpisodes, episodeSequenceIssueMap]);
 
-  // Step 3: Apply completenessFilter, onlySequenceIssues, and sortBy using shared THAI_COLLATOR & NUMERIC_ID_COLLATOR
+  // Step 3: Apply missingAssetFilters, completenessFilter, onlySequenceIssues, and sortBy
   const sortedEpisodes = useMemo(() => {
+    const assetFiltered =
+      missingAssetFilters.length === 0
+        ? publishFilteredEpisodes
+        : publishFilteredEpisodes.filter((ep) => {
+            // Always exclude published/uploaded-master episodes from missing-asset filtering
+            if (isEpisodePublishedOrUploaded(ep)) return false;
+            const presence = getEpisodeAssetPresence(ep);
+            const matchesKey = (key: EpisodeMissingAssetKey) => {
+              if (key === 'MISSING_COVER') return presence.missingCover;
+              if (key === 'MISSING_VOICEOVER') return presence.missingVoiceover;
+              return presence.missingIntro;
+            };
+            return missingAssetMatchMode === 'ALL'
+              ? missingAssetFilters.every(matchesKey)
+              : missingAssetFilters.some(matchesKey);
+          });
+
     const completenessFiltered =
       completenessFilter === 'ALL'
-        ? [...baseFilteredEpisodes]
-        : baseFilteredEpisodes.filter((ep) => {
+        ? [...assetFiltered]
+        : assetFiltered.filter((ep) => {
+            if (completenessFilter === 'COMPLETE') {
+              return evaluateEpisodeCompleteness(ep).isComplete;
+            }
+            if (isEpisodePublishedOrUploaded(ep)) return false;
             if (completenessFilter === 'NEEDS_STANDARD_FIX') {
               return !validateEpisodeStandard(ep).isStandard;
             }
             const comp = evaluateEpisodeCompleteness(ep);
-            if (completenessFilter === 'COMPLETE') return comp.isComplete;
             if (completenessFilter === 'INCOMPLETE_FOOTAGE') {
               return !comp.hasFullFiveSlots;
             }
@@ -425,7 +538,16 @@ export function useMasterArchiveFilter({
       }
       return NUMERIC_ID_COLLATOR.compare(b.id, a.id);
     });
-  }, [baseFilteredEpisodes, completenessFilter, sortBy, getEpisodeFootageMix]);
+  }, [
+    publishFilteredEpisodes,
+    missingAssetFilters,
+    missingAssetMatchMode,
+    completenessFilter,
+    onlySequenceIssues,
+    episodeSequenceIssueMap,
+    sortBy,
+    getEpisodeFootageMix,
+  ]);
 
   const paginatedEpisodes = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -439,6 +561,8 @@ export function useMasterArchiveFilter({
     productionTargetFilter !== 'ALL' ||
     selectedGroupId !== 'ALL' ||
     completenessFilter !== 'ALL' ||
+    publishStatusFilter !== 'ALL' ||
+    missingAssetFilters.length > 0 ||
     onlySequenceIssues ||
     selectedFootageTagIds.length > 0;
 
@@ -449,6 +573,9 @@ export function useMasterArchiveFilter({
     setProductionTargetFilter('ALL');
     setSelectedGroupId('ALL');
     setCompletenessFilter('ALL');
+    setPublishStatusFilter('ALL');
+    setMissingAssetFilters([]);
+    setMissingAssetMatchMode('ANY');
     setOnlySequenceIssues(false);
     setSelectedFootageTagIds([]);
   };
@@ -481,6 +608,15 @@ export function useMasterArchiveFilter({
     completenessFilter,
     setCompletenessFilter,
     completenessCounts,
+    publishStatusFilter,
+    setPublishStatusFilter: handleChangePublishStatusFilter,
+    publishStatusCounts,
+    missingAssetFilters,
+    onToggleMissingAssetFilter: handleToggleMissingAssetFilter,
+    onClearMissingAssetFilters: handleClearMissingAssetFilters,
+    missingAssetMatchMode,
+    setMissingAssetMatchMode,
+    missingAssetCounts,
     onlySequenceIssues,
     setOnlySequenceIssues,
     sequenceIssueEpisodeCount,

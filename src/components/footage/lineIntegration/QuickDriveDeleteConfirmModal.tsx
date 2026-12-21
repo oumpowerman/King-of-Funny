@@ -20,6 +20,7 @@ interface QuickDriveDeleteConfirmModalProps {
   cloudError: string | null;
   onClose: () => void;
   onConfirmDelete: (footageId: string) => void;
+  onOpenOriginalLink?: (url: string, footageId: string) => void;
 }
 
 export const QuickDriveDeleteConfirmModal: React.FC<
@@ -32,6 +33,7 @@ export const QuickDriveDeleteConfirmModal: React.FC<
   cloudError,
   onClose,
   onConfirmDelete,
+  onOpenOriginalLink,
 }) => {
   if (!isOpen || !footage) return null;
 
@@ -150,16 +152,17 @@ export const QuickDriveDeleteConfirmModal: React.FC<
               </div>
 
               {hasSocial && (
-                <a
-                  href={footage.originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="ตรวจสอบลิงก์ต้นฉบับ"
-                  aria-label="ตรวจสอบลิงก์ต้นฉบับ"
-                  className="text-sky-600 hover:text-sky-800 p-1 rounded-lg hover:bg-sky-50 shrink-0"
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenOriginalLink?.(footage.originalUrl, footage.id)
+                  }
+                  title="ตรวจสอบลิงก์ต้นฉบับในหน้าต่างแยก"
+                  aria-label="ตรวจสอบลิงก์ต้นฉบับในหน้าต่างแยก"
+                  className="text-sky-600 hover:text-sky-800 p-1 rounded-lg hover:bg-sky-50 shrink-0 cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                </button>
               )}
             </div>
 

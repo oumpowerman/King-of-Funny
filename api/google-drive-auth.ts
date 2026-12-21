@@ -6,6 +6,10 @@ import {
   revokePersistentDriveRefreshToken,
 } from './_lib/googleDriveOAuthServer.js';
 import { sendJson } from './_lib/socialProxyHelpers.js';
+import {
+  isSameOriginMutationRequest,
+  verifyStudioRequestAuth,
+} from './_lib/studioAuthGuard.js';
 
 interface GoogleDriveAuthRequestBody {
   action?: 'exchange' | 'refresh' | 'revoke';
@@ -42,59 +46,6 @@ async function readSmallJsonBody(
   return parsed as GoogleDriveAuthRequestBody;
 }
 
-function isSameOriginMutationAllowed(req: IncomingMessage): boolean {
-  const xRequestedWith = String(req.headers['x-requested-with'] || '')
-    .trim()
-    .toLowerCase();
-  if (xRequestedWith !== 'xmlhttprequest') {
-    return false;
-  }
-
-  const allowedHosts = new Set<string>();
-  const forwardedHost = String(req.headers['x-forwarded-host'] || '')
-    .split(',')[0]
-    .trim()
-    .toLowerCase();
-  const hostHeader = String(req.headers.host || '')
-    .trim()
-    .toLowerCase();
-
-  if (forwardedHost) allowedHosts.add(forwardedHost);
-  if (hostHeader) allowedHosts.add(hostHeader);
-
-  const publicAppUrl = (process.env.PUBLIC_APP_URL || '').trim();
-  if (publicAppUrl) {
-    try {
-      allowedHosts.add(new URL(publicAppUrl).host.toLowerCase());
-    } catch {
-      // ignore invalid env URL
-    }
-  }
-
-  const originHeader = String(req.headers.origin || '').trim();
-  if (originHeader) {
-    try {
-      return allowedHosts.has(new URL(originHeader).host.toLowerCase());
-    } catch {
-      return false;
-    }
-  }
-
-  const refererHeader = String(req.headers.referer || '').trim();
-  if (refererHeader) {
-    try {
-      return allowedHosts.has(new URL(refererHeader).host.toLowerCase());
-    } catch {
-      return false;
-    }
-  }
-
-  const secFetchSite = String(req.headers['sec-fetch-site'] || '')
-    .trim()
-    .toLowerCase();
-  return secFetchSite === 'same-origin';
-}
-
 export default async function handler(
   req: IncomingMessage,
   res: ServerResponse
@@ -102,6 +53,16 @@ export default async function handler(
   const method = (req.method || 'GET').toUpperCase();
 
   if (method === 'GET') {
+    const auth = await verifyStudioRequestAuth(req);
+    if (!auth.ok) {
+      sendJson(res, auth.statusCode, {
+        ok: false,
+        code: auth.code,
+        error: auth.error,
+      });
+      return;
+    }
+
     try {
       const status = await getDriveServerAuthStatus();
       sendJson(res, 200, {
@@ -126,7 +87,7 @@ export default async function handler(
     return;
   }
 
-  if (!isSameOriginMutationAllowed(req)) {
+  if (!isSameOriginMutationRequest(req)) {
     sendJson(res, 403, {
       ok: false,
       error: 'Forbidden cross-origin request',
@@ -145,6 +106,20 @@ export default async function handler(
   const action = body.action;
   if (action !== 'exchange' && action !== 'refresh' && action !== 'revoke') {
     sendJson(res, 400, { ok: false, error: 'Invalid action parameter' });
+    return;
+  }
+
+  // Only Admin can connect/switch (exchange) or disconnect (revoke) shared studio Google Drive;
+  // any approved studio member (Admin/Editor) can refresh the short-lived access token.
+  const auth = await verifyStudioRequestAuth(req, {
+    requireAdmin: action === 'exchange' || action === 'revoke',
+  });
+  if (!auth.ok) {
+    sendJson(res, auth.statusCode, {
+      ok: false,
+      code: auth.code,
+      error: auth.error,
+    });
     return;
   }
 

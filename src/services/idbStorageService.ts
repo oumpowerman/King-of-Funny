@@ -22,6 +22,7 @@ export interface SyncOutboxRecord {
   action: 'upsert' | 'delete';
   entityId: string;
   payload?: Record<string, unknown>;
+  expectedVersion?: number | null;
   createdAt: string;
   updatedAt: string;
   retryCount: number;

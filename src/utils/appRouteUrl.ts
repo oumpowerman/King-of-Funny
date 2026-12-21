@@ -48,6 +48,7 @@ export const TAB_TO_PATH: Record<ActiveNavTab, string> = {
   SOURCE_SPLITTER: '/sources',
   EPISODE_BUILDER: '/builder',
   MASTER_ARCHIVE: '/archive',
+  FOOTAGE_ACTIVITY: '/activity',
 };
 
 const PATH_TO_TAB: Record<string, ActiveNavTab> = {
@@ -58,6 +59,7 @@ const PATH_TO_TAB: Record<string, ActiveNavTab> = {
   '/sources': 'SOURCE_SPLITTER',
   '/builder': 'EPISODE_BUILDER',
   '/archive': 'MASTER_ARCHIVE',
+  '/activity': 'FOOTAGE_ACTIVITY',
 };
 
 const VALID_GLOBAL_MODALS = new Set<AppGlobalModalSlug>([

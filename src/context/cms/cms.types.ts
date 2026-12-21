@@ -32,6 +32,11 @@ import type {
   AppViewModalKey,
 } from '../../utils/appRouteUrl';
 import { ManualSyncReport, SyncHealthState } from './useCMSSyncHealth';
+import type {
+  CmsConflictQueueItem,
+  GuardedEntityKind,
+  VersionGuardSaveOptions,
+} from '../../types/concurrency.types';
 
 export type ActiveNavTab =
   | 'DASHBOARD'
@@ -39,7 +44,8 @@ export type ActiveNavTab =
   | 'FOOTAGE_LIBRARY'
   | 'SOURCE_SPLITTER'
   | 'EPISODE_BUILDER'
-  | 'MASTER_ARCHIVE';
+  | 'MASTER_ARCHIVE'
+  | 'FOOTAGE_ACTIVITY';
 
 export interface SplitClipDraft {
   title: string;
@@ -359,7 +365,16 @@ export interface CMSContextType {
     clips: SplitClipDraft[]
   ) => { source: RawSource; createdFootage: Footage[] };
 
-  appendSplitFootageToSource: (sourceId: string, clips: SplitClipDraft[]) => Footage[];
+  appendSplitFootageToSource: (
+    sourceId: string,
+    clips: SplitClipDraft[],
+    options?: VersionGuardSaveOptions
+  ) => Footage[];
+  updateSource: (
+    id: string,
+    updates: Partial<RawSource>,
+    options?: VersionGuardSaveOptions
+  ) => Promise<{ ok: boolean; isConflict?: boolean; version?: number; error?: string }>;
 
   batchCreateSourcesWithSplitFootage: (
     groups: Array<{
@@ -380,8 +395,9 @@ export interface CMSContextType {
   // Actions: Footage Update/Delete & Batch Operations
   updateFootage: (
     id: string,
-    updates: Partial<Footage>
-  ) => Promise<{ ok: boolean; error?: string }>;
+    updates: Partial<Footage>,
+    options?: VersionGuardSaveOptions
+  ) => Promise<{ ok: boolean; isConflict?: boolean; version?: number; error?: string }>;
   deleteFootage: (id: string) => void;
   batchAddDirectFootage: (
     items: Array<{
@@ -433,15 +449,37 @@ export interface CMSContextType {
     episodePayload: Omit<Episode, 'id' | 'createdAt' | 'masterVideoInfo'> & {
       id?: string;
       masterVideoInfo?: Partial<MasterVideoInfo>;
-    }
+    },
+    options?: VersionGuardSaveOptions
   ) => Episode;
   batchUpsertEpisodes: (
     episodesToUpsert: Episode[],
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ) => Promise<void>;
-  updateEpisodeWorkflowStage: (episodeId: string, stage: EpisodeWorkflowStage) => void;
-  updateEpisodeMasterInfo: (episodeId: string, updates: Partial<MasterVideoInfo>) => void;
+  updateEpisodeWorkflowStage: (
+    episodeId: string,
+    stage: EpisodeWorkflowStage,
+    options?: VersionGuardSaveOptions
+  ) => void;
+  updateEpisodeMasterInfo: (
+    episodeId: string,
+    updates: Partial<MasterVideoInfo>,
+    options?: VersionGuardSaveOptions
+  ) => void;
+  toggleEpisodePublished: (
+    episodeId: string,
+    nextPublished?: boolean,
+    options?: VersionGuardSaveOptions & { actorName?: string }
+  ) => void;
   deleteEpisode: (episodeId: string) => Promise<{ ok: boolean; error?: string }>;
+
+  // Optimistic Concurrency Conflict Resolution Queue
+  conflictQueue: CmsConflictQueueItem[];
+  resolveConflictLoadCloud: (conflict: CmsConflictQueueItem) => Promise<void>;
+  resolveConflictOverwriteWithMine: (
+    conflict: CmsConflictQueueItem
+  ) => Promise<{ ok: boolean; reconflicted?: boolean; error?: string }>;
+  dismissConflict: (entityKind: GuardedEntityKind, entityId: string) => void;
 
   // Demo Reset / Production Clip Wipe
   resetDemoData: () => void;

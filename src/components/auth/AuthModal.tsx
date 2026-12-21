@@ -1,285 +1,663 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
   Clapperboard,
   Crown,
+  HardDrive,
+  Loader2,
   LogOut,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
+  Trash2,
+  Unplug,
+  User,
+  Users,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { UserRole } from '../../firebase/authService';
-import { Modal } from '../ui/Modal';
+import { processAvatarImageFile } from '../../utils/avatarImageProcessor';
+import { BaseModal } from '../ui/BaseModal';
+import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
+import { PersonalPasswordCard } from './PersonalPasswordCard';
+import { TeamMembersManagerPanel } from './TeamMembersManagerPanel';
+
+type AccountModalTab = 'profile' | 'team';
+
+const MODAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export const AuthModal: React.FC = () => {
   const {
     isAuthModalOpen,
     setIsAuthModalOpen,
-    currentUser,
-    userProfile,
+    studioMember,
     role,
-    quickLoginAsRole,
+    isAdmin,
     signInWithGoogle,
+    disconnectGoogleDrive,
+    refreshDriveTokenSilently,
+    connectedDriveEmail,
     isGoogleDriveConnected,
     isPersistentRefreshEnabled,
     isServerRefreshConfigured,
+    changeOwnPassword,
+    updateOwnAvatar,
+    recheckStudioSession,
     logout,
     isLoading,
   } = useAuth();
 
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const motionDuration = shouldReduceMotion ? 0 : 0.16;
+  const selfAvatarInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleGoogleLogin = async () => {
+  const [activeTab, setActiveTab] = useState<AccountModalTab>('profile');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  // Action-level loading & confirmation states
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+  const [isConnectingDrive, setIsConnectingDrive] = useState(false);
+  const [isRefreshingDrive, setIsRefreshingDrive] = useState(false);
+  const [isDisconnectingDrive, setIsDisconnectingDrive] = useState(false);
+  const [confirmDisconnectDrive, setConfirmDisconnectDrive] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthModalOpen) {
+      setActiveTab('profile');
+      setErrorMsg(null);
+      setNoticeMsg(null);
+      setConfirmDisconnectDrive(false);
+      setShowPasswordForm(false);
+    }
+  }, [isAuthModalOpen]);
+
+  const handleTabChange = (nextTab: AccountModalTab) => {
+    if (nextTab === activeTab) return;
+    setActiveTab(nextTab);
     setErrorMsg(null);
+    setNoticeMsg(null);
+    setConfirmDisconnectDrive(false);
+  };
+
+  const handleSelfAvatarFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsUpdatingAvatar(true);
+    try {
+      const processedDataUrl = await processAvatarImageFile(file);
+      const res = await updateOwnAvatar(processedDataUrl);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'ไม่สามารถบันทึกรูปโปรไฟล์ได้');
+      } else {
+        setNoticeMsg('อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว');
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปโปรไฟล์ได้'
+      );
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
+
+  const handleRemoveSelfAvatar = async () => {
+    if (!studioMember?.avatarUrl) return;
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsUpdatingAvatar(true);
+    try {
+      const res = await updateOwnAvatar(null);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'ไม่สามารถลบรูปโปรไฟล์ได้');
+      } else {
+        setNoticeMsg('กลับไปใช้อวาตาร์สีพาสเทลเรียบร้อยแล้ว');
+      }
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'ไม่สามารถออกจากระบบได้ในขณะนี้'
+      );
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  const handleGoogleConnect = async () => {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setConfirmDisconnectDrive(false);
+    setIsConnectingDrive(true);
     try {
       await signInWithGoogle();
-      setIsAuthModalOpen(false);
+      setNoticeMsg('เชื่อมต่อ Google Drive ส่วนกลางของสตูดิโอเรียบร้อยแล้ว');
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'ไม่สามารถเชื่อมต่อบัญชี Google OAuth ได้'
+          : 'ไม่สามารถเชื่อมต่อบัญชี Google Drive ได้'
       );
+    } finally {
+      setIsConnectingDrive(false);
     }
   };
 
-  const handleQuickSwitch = async (targetRole: UserRole) => {
+  const handleRefreshDriveOnly = async () => {
     setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsRefreshingDrive(true);
     try {
-      await quickLoginAsRole(
-        targetRole,
-        targetRole === 'ADMIN'
-          ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
-          : 'นักตัดต่อคลิป (Editor)'
-      );
-      setIsAuthModalOpen(false);
+      const token = await refreshDriveTokenSilently();
+      if (token) {
+        setNoticeMsg('รีเฟรชสิทธิ์ Google Drive กลางเรียบร้อยแล้ว');
+      } else {
+        setErrorMsg(
+          'ไม่สามารถรีเฟรชสิทธิ์อัตโนมัติได้ กรุณาแจ้ง Admin เชื่อมต่อ Google Drive กลางใหม่'
+        );
+      }
+    } finally {
+      setIsRefreshingDrive(false);
+    }
+  };
+
+  const handleDisconnectDrive = async () => {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setIsDisconnectingDrive(true);
+    try {
+      await disconnectGoogleDrive();
+      setConfirmDisconnectDrive(false);
+      setNoticeMsg('ถอดการเชื่อมต่อ Google Drive ส่วนกลางแล้ว');
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'สลับบทบาทผู้ใช้งานไม่สำเร็จ'
+        err instanceof Error ? err.message : 'ไม่สามารถถอดการเชื่อมต่อ Drive ได้'
       );
+    } finally {
+      setIsDisconnectingDrive(false);
     }
   };
 
+  const isDriveBusy =
+    isLoading || isConnectingDrive || isRefreshingDrive || isDisconnectingDrive;
+
   return (
-    <Modal
+    <BaseModal
       isOpen={isAuthModalOpen}
       onClose={() => setIsAuthModalOpen(false)}
-      title="จัดการบัญชี Google Drive & สิทธิ์ทีมงาน"
-      subtitle="เชื่อมต่อผ่าน Google OAuth (Google Identity Services) โดยตรง และสลับบทบาทการทำงานระหว่าง Admin / Editor"
-      maxWidthClass="max-w-md"
-    >
-      <div className="space-y-4">
-        {/* Current User Info Card */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0">
-              {role === 'ADMIN' ? (
-                <Crown className="w-5 h-5 text-amber-400" />
-              ) : (
-                <Clapperboard className="w-5 h-5 text-sky-400" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
-                <span className="truncate">
-                  {userProfile?.displayName || 'ผู้ใช้งานระบบ'}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                    role === 'ADMIN'
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                      : 'bg-sky-100 text-sky-900 border border-sky-300'
-                  }`}
-                >
-                  {role === 'ADMIN' ? (
-                    <>
-                      <Crown className="w-3 h-3 text-amber-600" />
-                      <span>ADMIN (สิทธิ์เต็ม)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Clapperboard className="w-3 h-3 text-sky-600" />
-                      <span>EDITOR (ผู้ตัดต่อ)</span>
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="text-[11px] font-mono text-slate-500 truncate">
-                {currentUser?.email ||
-                  userProfile?.email ||
-                  'admin@studio.local'}
-              </div>
-            </div>
-          </div>
-
-          {(currentUser || isGoogleDriveConnected) && (
+      title="บัญชีผู้ใช้งาน & สิทธิ์สตูดิโอ"
+      subtitle={
+        <span className="font-mono tabular-nums">
+          {studioMember?.email || '—'} · {role === 'ADMIN' ? 'Admin' : 'Editor'}
+        </span>
+      }
+      icon={
+        isAdmin ? (
+          <Crown className="w-4 h-4 text-indigo-600" />
+        ) : (
+          <Clapperboard className="w-4 h-4 text-sky-600" />
+        )
+      }
+      headerContent={
+        isAdmin ? (
+          <div
+            role="tablist"
+            aria-label="หมวดบัญชีและทีมงาน"
+            className="flex items-center gap-1 border-t border-indigo-100/80 pt-2"
+          >
             <button
               type="button"
-              onClick={() => void logout()}
-              className="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 shrink-0 cursor-pointer"
+              role="tab"
+              aria-selected={activeTab === 'profile'}
+              onClick={() => handleTabChange('profile')}
+              className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
+                activeTab === 'profile'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-indigo-900 hover:bg-indigo-50/70'
+              }`}
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>ออก</span>
+              {activeTab === 'profile' && (
+                <motion.div
+                  layoutId="auth-modal-active-tab"
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 440, damping: 34 }
+                  }
+                  className="absolute inset-0 rounded-xl ios-primary-btn"
+                />
+              )}
+              <User className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">บัญชี &amp; Drive กลาง</span>
             </button>
-          )}
-        </div>
-
-        {/* Primary Action: Direct Google OAuth (GIS + Server Persistent Refresh) */}
-        <div className="bg-indigo-50/70 border border-indigo-200/90 rounded-2xl p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-indigo-950 flex items-center gap-1.5 min-w-0 truncate">
-              <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-              <span className="truncate">เชื่อมต่อ Google Drive</span>
-            </span>
-            {isGoogleDriveConnected && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
-                {isPersistentRefreshEnabled && (
-                  <RefreshCw className="w-2.5 h-2.5 shrink-0" />
-                )}
-                <span>
-                  {isPersistentRefreshEnabled
-                    ? 'ต่ออายุอัตโนมัติ (ถาวร)'
-                    : 'เชื่อมต่อแล้ว (1 ชม.)'}
-                </span>
-              </span>
-            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'team'}
+              onClick={() => handleTabChange('team')}
+              className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
+                activeTab === 'team'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-indigo-900 hover:bg-indigo-50/70'
+              }`}
+            >
+              {activeTab === 'team' && (
+                <motion.div
+                  layoutId="auth-modal-active-tab"
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 440, damping: 34 }
+                  }
+                  className="absolute inset-0 rounded-xl ios-primary-btn"
+                />
+              )}
+              <Users className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">จัดการสมาชิกทีม</span>
+            </button>
           </div>
-          <p className="text-[11px] text-slate-600 leading-relaxed">
-            {isPersistentRefreshEnabled
-              ? 'ระบบเก็บ Refresh Token แบบเข้ารหัสไว้บนเซิร์ฟเวอร์และต่ออายุสิทธิ์อัตโนมัติทุกชั่วโมงโดยไม่ต้องล็อกอินซ้ำ'
-              : isServerRefreshConfigured
-              ? 'เซิร์ฟเวอร์พร้อมรองรับการต่ออายุอัตโนมัติแล้ว — กดเชื่อมต่ออีกครั้งเพื่อบันทึกสิทธิ์แบบถาวร'
-              : 'โหมดชั่วคราว 1 ชม. — ตั้งค่า GOOGLE_OAUTH_CLIENT_SECRET บน Vercel (และปรับ OAuth Consent Screen เป็น Production) เพื่อเปิดต่ออายุอัตโนมัติแบบถาวร'}
-          </p>
+        ) : undefined
+      }
+      maxWidthClass={isAdmin ? 'max-w-2xl' : 'max-w-lg'}
+      heightClass="h-[88dvh] max-h-[90dvh] sm:h-[min(660px,86dvh)] sm:max-h-[86dvh]"
+      bodyClassName="flex flex-col overflow-hidden p-4 bg-gradient-to-b from-sky-50/45 via-white/60 to-pink-50/35"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="นโยบายความเป็นส่วนตัว (เปิดแท็บใหม่)"
+              className="hover:text-indigo-700 hover:underline"
+            >
+              /privacy
+            </a>
+            <span aria-hidden="true" className="text-indigo-200">
+              ·
+            </span>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="ข้อกำหนดการใช้งาน (เปิดแท็บใหม่)"
+              className="hover:text-indigo-700 hover:underline"
+            >
+              /terms
+            </a>
+          </div>
           <button
             type="button"
-            disabled={isLoading}
-            onClick={() => void handleGoogleLogin()}
-            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 border border-slate-300 font-bold text-xs shadow-2xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            onClick={() => setIsAuthModalOpen(false)}
+            className="px-4 py-2 text-xs font-bold text-indigo-800 bg-white/90 hover:bg-indigo-50 border border-indigo-100/90 rounded-xl cursor-pointer transition-colors"
           >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>
-              {isGoogleDriveConnected
-                ? 'สลับบัญชี / รีเฟรชสิทธิ์ Google Drive'
-                : 'Sign in with Google'}
-            </span>
+            ปิด
           </button>
         </div>
+      }
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {activeTab === 'team' && isAdmin && studioMember ? (
+          <motion.div
+            key="team-tab"
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+            transition={{ duration: motionDuration, ease: MODAL_EASE }}
+            className="h-full flex flex-col min-h-0"
+          >
+            <TeamMembersManagerPanel
+              currentUserId={studioMember.userId}
+              onOwnProfileUpdated={() => void recheckStudioSession()}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="profile-tab"
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+            transition={{ duration: motionDuration, ease: MODAL_EASE }}
+            className="h-full overflow-y-auto overflow-x-hidden scrollbar-thin pr-0.5 space-y-3.5"
+          >
+            {/* Verified Studio Profile Card with Interactive Photo Upload */}
+            <div className="ios-glass-card border border-white/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 bg-gradient-to-br from-sky-50/65 via-white/85 to-pink-50/55">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative shrink-0 group">
+                  <input
+                    ref={selfAvatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleSelfAvatarFileChange(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isUpdatingAvatar}
+                    onClick={() => selfAvatarInputRef.current?.click()}
+                    aria-label="อัปโหลดหรือเปลี่ยนรูปโปรไฟล์"
+                    title="คลิกเพื่ออัปโหลดรูปโปรไฟล์ (ย่อขนาดอัตโนมัติ)"
+                    className="relative rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer disabled:opacity-60 block"
+                  >
+                    <StudioMemberAvatar
+                      name={studioMember?.displayName}
+                      avatarUrl={studioMember?.avatarUrl}
+                      size="xl"
+                    />
+                    <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg ios-primary-btn text-white border border-white flex items-center justify-center shadow-xs">
+                      {isUpdatingAvatar ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Camera className="w-3 h-3" />
+                      )}
+                    </span>
+                  </button>
+                </div>
 
-        {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed">
-            {errorMsg}
-          </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm font-extrabold text-slate-900 truncate">
+                      {studioMember?.displayName || 'สมาชิกสตูดิโอ'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border shrink-0 ${
+                        isAdmin
+                          ? 'bg-indigo-50/90 text-indigo-800 border-indigo-200/80'
+                          : 'bg-sky-50/90 text-sky-800 border-sky-200/80'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      <span>{isAdmin ? 'Admin' : 'Editor'}</span>
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono text-slate-500 truncate">
+                    {studioMember?.email || '—'}
+                  </div>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={isUpdatingAvatar}
+                      onClick={() => selfAvatarInputRef.current?.click()}
+                      className="text-[11px] font-bold text-indigo-700 hover:text-indigo-950 hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                      {studioMember?.avatarUrl ? 'เปลี่ยนรูปโปรไฟล์' : 'ใส่รูปโปรไฟล์'}
+                    </button>
+                    {studioMember?.avatarUrl && (
+                      <>
+                        <span aria-hidden="true" className="text-indigo-200">
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isUpdatingAvatar}
+                          onClick={() => void handleRemoveSelfAvatar()}
+                          aria-label="ลบรูปโปรไฟล์"
+                          title="กลับไปใช้อวาตาร์สีพาสเทล"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3 h-3 shrink-0" />
+                          <span>ลบรูป</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isLoading || isLoggingOut}
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50/85 hover:bg-rose-100/85 text-rose-800 border border-rose-200/85 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                {isLoggingOut ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>ออกจากระบบ</span>
+              </button>
+            </div>
+
+            <AnimatePresence initial={false}>
+              {errorMsg && (
+                <motion.div
+                  key="auth-error"
+                  initial={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  transition={{ duration: motionDuration, ease: MODAL_EASE }}
+                  className="p-3 rounded-xl bg-rose-50/90 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-2 leading-relaxed"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <span>{errorMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMsg(null)}
+                    aria-label="ปิดข้อความแจ้งเตือน"
+                    title="ปิดข้อความแจ้งเตือน"
+                    className="text-rose-500 hover:text-rose-800 shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              )}
+
+              {noticeMsg && (
+                <motion.div
+                  key="auth-notice"
+                  initial={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }
+                  }
+                  transition={{ duration: motionDuration, ease: MODAL_EASE }}
+                  className="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-xs text-emerald-900 flex items-start justify-between gap-2 leading-relaxed"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{noticeMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNoticeMsg(null)}
+                    aria-label="ปิดข้อความแจ้งเตือน"
+                    title="ปิดข้อความแจ้งเตือน"
+                    className="text-emerald-600 hover:text-emerald-900 shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Shared Studio Google Drive OAuth Card */}
+            <div className="ios-glass-card border border-white/90 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <HardDrive className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-900 truncate">
+                    Google Drive ส่วนกลางของสตูดิโอ
+                  </span>
+                </div>
+                {isGoogleDriveConnected ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50/90 text-emerald-800 border border-emerald-200/85 shrink-0">
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    <span>
+                      {isPersistentRefreshEnabled
+                        ? 'ต่ออายุอัตโนมัติ'
+                        : 'เชื่อมต่อแล้ว'}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>ยังไม่เชื่อมต่อ</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="text-xs text-slate-600 space-y-1">
+                {connectedDriveEmail && (
+                  <div className="font-mono text-[11px] text-slate-700 truncate">
+                    บัญชีกลาง: {connectedDriveEmail}
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {isPersistentRefreshEnabled
+                    ? 'ระบบต่ออายุสิทธิ์ Drive กลางให้อัตโนมัติสำหรับสมาชิกทุกคนที่ล็อกอินแล้ว'
+                    : isServerRefreshConfigured
+                    ? 'เซิร์ฟเวอร์รองรับต่ออายุอัตโนมัติแล้ว — Admin กดเชื่อมต่อเพื่อบันทึกสิทธิ์กลาง'
+                    : 'ใช้บัญชี Google Drive กลางร่วมกันสำหรับนำเข้าและอัปโหลดไฟล์คลิปของทีม'}
+                </p>
+              </div>
+
+              {isAdmin ? (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isDriveBusy}
+                      onClick={() => void handleGoogleConnect()}
+                      className="flex-1 min-w-[180px] h-10 px-3.5 rounded-xl bg-white/90 hover:bg-indigo-50/75 disabled:opacity-60 text-indigo-900 border border-indigo-100/90 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      {isConnectingDrive ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 text-indigo-600" />
+                      )}
+                      <span>
+                        {isGoogleDriveConnected
+                          ? 'สลับบัญชี / รีเฟรช Drive กลาง'
+                          : 'เชื่อมต่อ Google Drive กลาง'}
+                      </span>
+                    </button>
+
+                    {isGoogleDriveConnected && (
+                      <button
+                        type="button"
+                        disabled={isDriveBusy}
+                        onClick={() =>
+                          setConfirmDisconnectDrive((prev) => !prev)
+                        }
+                        aria-label="ถอดการเชื่อมต่อ Google Drive กลาง"
+                        title="ถอดการเชื่อมต่อ Google Drive กลาง"
+                        className="h-10 px-3 rounded-xl bg-white/90 hover:bg-rose-50 text-rose-700 border border-rose-200/85 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        <Unplug className="w-3.5 h-3.5 shrink-0" />
+                        <span>ถอด Drive</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {confirmDisconnectDrive && isGoogleDriveConnected && (
+                      <motion.div
+                        key="disconnect-drive-confirm"
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 0, y: -4 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 0, y: -4 }
+                        }
+                        transition={{ duration: motionDuration, ease: MODAL_EASE }}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/80 border border-rose-200/85"
+                      >
+                        <span className="text-[11px] font-semibold text-rose-900">
+                          ยืนยันถอดสิทธิ์ Drive กลางของทั้งทีม?
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                          <button
+                            type="button"
+                            disabled={isDisconnectingDrive}
+                            onClick={() => void handleDisconnectDrive()}
+                            className="h-8 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 disabled:opacity-60 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {isDisconnectingDrive && (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            )}
+                            <span>ยืนยันถอด</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDisconnectingDrive}
+                            onClick={() => setConfirmDisconnectDrive(false)}
+                            className="h-8 px-2.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                          >
+                            ยกเลิก
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] text-slate-500">
+                    การสลับหรือถอดบัญชี Drive กลางสงวนสิทธิ์เฉพาะ Admin
+                  </span>
+                  {isPersistentRefreshEnabled && (
+                    <button
+                      type="button"
+                      disabled={isDriveBusy}
+                      onClick={() => void handleRefreshDriveOnly()}
+                      className="h-8 px-3 rounded-xl bg-white/90 hover:bg-indigo-50 disabled:opacity-60 border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${isRefreshingDrive ? 'animate-spin' : ''}`}
+                      />
+                      <span>รีเฟรชสิทธิ์</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Collapsible Personal Password Update */}
+            <PersonalPasswordCard
+              showPasswordForm={showPasswordForm}
+              onToggleForm={() => setShowPasswordForm((prev) => !prev)}
+              onSubmitPassword={changeOwnPassword}
+              onSuccess={(message) => {
+                setShowPasswordForm(false);
+                setNoticeMsg(message);
+              }}
+            />
+          </motion.div>
         )}
-
-        {/* 1-Click Role Switch */}
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>สลับบทบาทการทำงานในระบบ (1-Click)</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => void handleQuickSwitch('ADMIN')}
-              className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 cursor-pointer ${
-                role === 'ADMIN'
-                  ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300'
-                  : 'bg-white border-slate-200 hover:border-amber-400'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="w-7 h-7 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center">
-                  <Crown className="w-4 h-4 text-amber-700" />
-                </div>
-                {role === 'ADMIN' && (
-                  <span className="text-[10px] font-bold text-amber-800 bg-amber-200 px-1.5 py-0.5 rounded">
-                    กำลังใช้งาน
-                  </span>
-                )}
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-900">
-                  หัวหน้าทีม (Admin)
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  มีสิทธิ์ตั้งค่า Time-Decay, จัดการหมวด และตั้งค่าฐานข้อมูล
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => void handleQuickSwitch('EDITOR')}
-              className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 cursor-pointer ${
-                role === 'EDITOR'
-                  ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-300'
-                  : 'bg-white border-slate-200 hover:border-sky-400'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="w-7 h-7 rounded-lg bg-sky-100 border border-sky-300 flex items-center justify-center">
-                  <Clapperboard className="w-4 h-4 text-sky-700" />
-                </div>
-                {role === 'EDITOR' && (
-                  <span className="text-[10px] font-bold text-sky-800 bg-sky-200 px-1.5 py-0.5 rounded">
-                    กำลังใช้งาน
-                  </span>
-                )}
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-900">
-                  ผู้ตัดต่อ (Editor)
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  นำเข้าฟุต, หั่นไลฟ์, จัดคิวคลิป 5 อันดับ และอัปโหลดเข้า Drive
-                </div>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Legal Policy Links for Google OAuth Transparency */}
-        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
-          <a
-            href="/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-indigo-700 hover:underline font-medium"
-          >
-            นโยบายความเป็นส่วนตัว (/privacy)
-          </a>
-          <span aria-hidden="true">·</span>
-          <a
-            href="/terms"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-indigo-700 hover:underline font-medium"
-          >
-            ข้อกำหนดการใช้งาน (/terms)
-          </a>
-        </div>
-      </div>
-    </Modal>
+      </AnimatePresence>
+    </BaseModal>
   );
 };

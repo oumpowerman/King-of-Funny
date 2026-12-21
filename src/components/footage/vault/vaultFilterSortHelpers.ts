@@ -27,7 +27,27 @@ import {
   ActiveScopeDescription,
   CategoryGroupOverviewItem,
   MainCategoryOverviewItem,
+  VaultMetricsSummary,
 } from './vault.types';
+
+export interface CreatorFilterOption {
+  name: string;
+  count: number;
+}
+
+export function buildCreatorFilterOptions(
+  computedFootage: readonly ComputedFootage[]
+): CreatorFilterOption[] {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < computedFootage.length; i += 1) {
+    const rawName = computedFootage[i].createdByName?.trim();
+    if (!rawName) continue;
+    counts.set(rawName, (counts.get(rawName) || 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'th'));
+}
 
 export function buildNonStagingFootagesByTagId(
   computedFootage: readonly ComputedFootage[]
@@ -268,6 +288,7 @@ export function filterPrePunchlineVaultFootage(params: {
   statusFilter: CooldownStatus | 'ALL';
   flowFilter: IngestionFlow | 'ALL';
   actionFilter: FootageActionFilter;
+  creatorFilter?: string;
   queryTokens: readonly string[];
   tagMap: Record<string, CategoryTag>;
   ready5CategoryIds: Set<string>;
@@ -281,6 +302,7 @@ export function filterPrePunchlineVaultFootage(params: {
     statusFilter,
     flowFilter,
     actionFilter,
+    creatorFilter = 'ALL',
     queryTokens,
     tagMap,
     ready5CategoryIds,
@@ -293,6 +315,12 @@ export function filterPrePunchlineVaultFootage(params: {
   return categoryScopedFootage.filter((ft) => {
     if (!matchesDateHierarchyFilter(ft, dateHierarchyFilter)) {
       return false;
+    }
+
+    if (creatorFilter !== 'ALL') {
+      if ((ft.createdByName || '').trim() !== creatorFilter) {
+        return false;
+      }
     }
 
     if (statusFilter !== 'ALL') {
@@ -449,4 +477,72 @@ export function sortVaultFootageItems(params: {
     }
     return NUMERIC_ID_COLLATOR.compare(a.id, b.id);
   });
+}
+
+export function computeLocalVaultMetrics(params: {
+  categoryScopedFootage: readonly ComputedFootage[];
+  selectedTagFilterCount: number;
+  selectedGroupId: string | null;
+  computedFootageCount: number;
+  serverTotalFootage?: number;
+  archiveSummary?: {
+    totalFootage: number;
+    newFootageCount: number;
+    readyFootageCount: number;
+    coolingFootageCount: number;
+  } | null;
+}): VaultMetricsSummary {
+  const {
+    categoryScopedFootage,
+    selectedTagFilterCount,
+    selectedGroupId,
+    computedFootageCount,
+    serverTotalFootage,
+    archiveSummary,
+  } = params;
+
+  let newUntouched = 0;
+  let readyFresh = 0;
+  let inCooldown = 0;
+  for (let i = 0; i < categoryScopedFootage.length; i++) {
+    const st = categoryScopedFootage[i].cooldownStatus;
+    if (st === 'NEW_UNTOUCHED') newUntouched++;
+    else if (st === 'READY_FRESH') readyFresh++;
+    else inCooldown++;
+  }
+
+  const isUnscopedAll = selectedTagFilterCount === 0 && !selectedGroupId;
+  const isHydratingFootage =
+    isUnscopedAll &&
+    typeof serverTotalFootage === 'number' &&
+    serverTotalFootage > computedFootageCount;
+
+  if (isHydratingFootage) {
+    const total = serverTotalFootage;
+    if (archiveSummary && archiveSummary.totalFootage >= serverTotalFootage) {
+      return {
+        total,
+        usable:
+          archiveSummary.newFootageCount + archiveSummary.readyFootageCount,
+        newUntouched: archiveSummary.newFootageCount,
+        readyFresh: archiveSummary.readyFootageCount,
+        inCooldown: archiveSummary.coolingFootageCount,
+      };
+    }
+    return {
+      total,
+      usable: newUntouched + readyFresh,
+      newUntouched,
+      readyFresh,
+      inCooldown,
+    };
+  }
+
+  return {
+    total: categoryScopedFootage.length,
+    usable: newUntouched + readyFresh,
+    newUntouched,
+    readyFresh,
+    inCooldown,
+  };
 }

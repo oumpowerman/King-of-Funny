@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,7 +23,6 @@ import {
   DEFAULT_DATE_HIERARCHY_FILTER,
   DateHierarchyFilterState,
   isDateHierarchyFilterActive,
-  matchesDateHierarchyFilter,
 } from '../../../utils/thaiDateHierarchy';
 import { BaseModal } from '../../ui/BaseModal';
 import { CloudSyncFooterBar } from '../../ui/CloudSyncFooterBar';
@@ -37,9 +36,12 @@ import {
   QuickDriveModalTab,
   QuickDriveModalTabBar,
 } from './QuickDriveModalTabBar';
+import { SidePreviewBlockedBanner } from './SidePreviewBlockedBanner';
 import { useCloudDriveAutoUploadConfig } from './useCloudDriveAutoUploadConfig';
 import { useProviderHealthMonitor } from './useProviderHealthMonitor';
 import { useQuickDriveBatchUpload } from './useQuickDriveBatchUpload';
+import { useQuickDriveQueueFiltering } from './useQuickDriveQueueFiltering';
+import { useSidePreviewWindow } from './useSidePreviewWindow';
 
 interface QuickDriveLinkerModalProps {
   isOpen: boolean;
@@ -126,6 +128,12 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
   const [isDeletingFootage, setIsDeletingFootage] = useState<boolean>(false);
   const [deleteCloudError, setDeleteCloudError] = useState<string | null>(null);
   const cardRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
+  const {
+    activePreviewFootageId,
+    popupBlocked,
+    openSidePreview,
+    dismissPopupBlocked,
+  } = useSidePreviewWindow(isOpen);
 
   const {
     summary: syncSummary,
@@ -154,97 +162,21 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
     }
   }, [signInWithGoogle]);
 
-  // Also include any newly arrived footage from LINE OA while the modal is open
-  const queueFootages = useMemo(() => {
-    const sessionSet = new Set(sessionTargetIds);
-    return computedFootage.filter(
-      (ft) => sessionSet.has(ft.id) || !hasRealDriveLink(ft.driveFileUrl)
-    );
-  }, [computedFootage, sessionTargetIds]);
-
-  const socialOnlyCount = useMemo(
-    () =>
-      queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(
-          ft.id,
-          'driveFileUrl',
-          ft.driveFileUrl || ''
-        );
-        return Boolean(ft.originalUrl?.trim()) && !hasRealDriveLink(liveDrive);
-      }).length,
-    [queueFootages, getFieldValue]
-  );
-
-  const remainingMissingCount = useMemo(
-    () =>
-      queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(
-          ft.id,
-          'driveFileUrl',
-          ft.driveFileUrl || ''
-        );
-        return !hasRealDriveLink(liveDrive);
-      }).length,
-    [queueFootages, getFieldValue]
-  );
-
-  const completedInSessionCount = useMemo(
-    () =>
-      queueFootages.filter((ft) => {
-        const liveDrive = getFieldValue(
-          ft.id,
-          'driveFileUrl',
-          ft.driveFileUrl || ''
-        );
-        return hasRealDriveLink(liveDrive);
-      }).length,
-    [queueFootages, getFieldValue]
-  );
-
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return queueFootages.filter((ft) => {
-      if (scopeFilter === 'SOCIAL_ONLY' && !ft.originalUrl?.trim()) {
-        return false;
-      }
-      if (!matchesDateHierarchyFilter(ft, dateHierarchyFilter)) {
-        return false;
-      }
-      if (!q) return true;
-      const liveTitle = getFieldValue(ft.id, 'title', ft.title);
-      const basePunchline =
-        typeof ft.punchlineNote === 'string'
-          ? ft.punchlineNote
-          : extractDefaultRankFields(ft).punchlineNote;
-      const livePunchline =
-        getFieldValue(ft.id, 'punchlineNote', basePunchline) ?? '';
-      return (
-        ft.id.toLowerCase().includes(q) ||
-        liveTitle.toLowerCase().includes(q) ||
-        livePunchline.toLowerCase().includes(q) ||
-        (ft.originalUrl || '').toLowerCase().includes(q)
-      );
-    });
-  }, [
+  const {
     queueFootages,
+    socialOnlyCount,
+    remainingMissingCount,
+    completedInSessionCount,
+    filteredItems,
+    eligibleSocialQueueItems,
+  } = useQuickDriveQueueFiltering({
+    computedFootage,
+    sessionTargetIds,
     scopeFilter,
-    dateHierarchyFilter,
     searchQuery,
+    dateHierarchyFilter,
     getFieldValue,
-  ]);
-
-  const eligibleSocialQueueItems = useMemo(
-    () =>
-      filteredItems.filter((ft) => {
-        const liveDrive = getFieldValue(
-          ft.id,
-          'driveFileUrl',
-          ft.driveFileUrl || ''
-        );
-        return Boolean(ft.originalUrl?.trim()) && !hasRealDriveLink(liveDrive);
-      }),
-    [filteredItems, getFieldValue]
-  );
+  });
 
   const {
     itemUploadProgressMap,
@@ -581,6 +513,10 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
             dateFilter={dateHierarchyFilter}
             onDateFilterChange={setDateHierarchyFilter}
           />
+          <SidePreviewBlockedBanner
+            blocked={popupBlocked}
+            onDismiss={dismissPopupBlocked}
+          />
 
           {filteredItems.length === 0 ? (
             <div className="min-h-[220px] flex flex-col items-center justify-center text-center p-6 ios-glass-card border border-white/90 rounded-2xl">
@@ -640,54 +576,47 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
                     (localBatchUploadStatus.isRunning &&
                       localBatchUploadStatus.currentFootageId === ft.id)
                   }
+                  isPreviewActive={activePreviewFootageId === ft.id}
                   cardRef={(el) => {
-                    if (el) {
-                      cardRefsMap.current.set(ft.id, el);
-                    } else {
-                      cardRefsMap.current.delete(ft.id);
-                    }
+                    if (el) cardRefsMap.current.set(ft.id, el);
+                    else cardRefsMap.current.delete(ft.id);
                   }}
                   isDragOver={dragOverFootageId === ft.id}
                   onDragOverCard={(id, e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (dragOverFootageId !== id) {
-                      setDragOverFootageId(id);
-                    }
+                    if (dragOverFootageId !== id) setDragOverFootageId(id);
                   }}
                   onDragLeaveCard={(id, e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (dragOverFootageId === id) {
-                      setDragOverFootageId(null);
-                    }
+                    if (dragOverFootageId === id) setDragOverFootageId(null);
                   }}
                   onDropFileOnCard={handleCardFileDrop}
-                  onAutoUploadItem={(item, file) => {
-                    void handleSingleItemAutoUpload(item, file);
-                  }}
-                  onCopyFileName={(id, name) => {
-                    void handleCopyFileName(id, name);
-                  }}
-                  onTitleChange={(id, nextTitle) => {
-                    scheduleUpdate(id, { title: nextTitle });
-                  }}
-                  onPunchlineChange={(id, nextPunchline) => {
-                    const synced = buildFootageCatchphraseUpdate(ft, {
-                      punchlineNote: nextPunchline,
-                    });
-                    scheduleUpdate(id, synced);
-                  }}
-                  onDriveUrlChange={(id, nextUrl) => {
-                    scheduleUpdate(id, { driveFileUrl: nextUrl });
-                  }}
+                  onAutoUploadItem={(item, file) =>
+                    void handleSingleItemAutoUpload(item, file)
+                  }
+                  onCopyFileName={(id, name) => void handleCopyFileName(id, name)}
+                  onOpenOriginalLink={(item) =>
+                    openSidePreview(item.originalUrl, item.id)
+                  }
+                  onTitleChange={(id, nextTitle) =>
+                    scheduleUpdate(id, { title: nextTitle })
+                  }
+                  onPunchlineChange={(id, nextPunchline) =>
+                    scheduleUpdate(
+                      id,
+                      buildFootageCatchphraseUpdate(ft, {
+                        punchlineNote: nextPunchline,
+                      })
+                    )
+                  }
+                  onDriveUrlChange={(id, nextUrl) =>
+                    scheduleUpdate(id, { driveFileUrl: nextUrl })
+                  }
                   onDrivePaste={handleDrivePaste}
-                  onFlushItem={(id) => {
-                    void flushItem(id);
-                  }}
-                  onRetrySyncItem={(id) => {
-                    void retryItem(id);
-                  }}
+                  onFlushItem={(id) => void flushItem(id)}
+                  onRetrySyncItem={(id) => void retryItem(id)}
                   onOpenFullEdit={
                     onSelectForTraceability
                       ? (id) => {
@@ -782,6 +711,7 @@ export const QuickDriveLinkerModal: React.FC<QuickDriveLinkerModalProps> = ({
         liveTitle={pendingDeleteTarget?.liveTitle || ''}
         isDeleting={isDeletingFootage}
         cloudError={deleteCloudError}
+        onOpenOriginalLink={(url, id) => openSidePreview(url, id)}
         onClose={() => {
           if (isDeletingFootage) return;
           setPendingDeleteTarget(null);

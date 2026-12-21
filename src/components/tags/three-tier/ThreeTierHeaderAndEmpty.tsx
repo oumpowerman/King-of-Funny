@@ -42,6 +42,7 @@ interface ThreeTierHeaderRightControlsProps {
   duplicateGroupsCount?: number;
   isDeduplicatingTags?: boolean;
   onRunDeduplicateTags?: () => void;
+  isAdmin?: boolean;
 }
 
 export const ThreeTierHeaderRightControls: React.FC<
@@ -64,6 +65,7 @@ export const ThreeTierHeaderRightControls: React.FC<
   duplicateGroupsCount = 0,
   isDeduplicatingTags = false,
   onRunDeduplicateTags,
+  isAdmin = false,
 }) => {
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const isExpandedView = isFullScreen || isBulkFocusMode;
@@ -269,31 +271,35 @@ export const ThreeTierHeaderRightControls: React.FC<
                     <span>คืนค่าหมวดหมู่เริ่มต้น</span>
                   </button>
 
-                  <div className="border-t border-indigo-100/80 my-1" />
+                  {isAdmin && (
+                    <>
+                      <div className="border-t border-indigo-100/80 my-1" />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRequestWipe();
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
-                  >
-                    <FolderX className="w-4 h-4 shrink-0" />
-                    <span>ล้างโครงสร้างแท็กทั้งหมด</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRequestWipe();
+                          setIsToolsMenuOpen(false);
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
+                      >
+                        <FolderX className="w-4 h-4 shrink-0" />
+                        <span>ล้างโครงสร้างแท็กทั้งหมด</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRequestClearAllClips();
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4 shrink-0" />
-                    <span>ล้างคลังคลิปทั้งหมด</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRequestClearAllClips();
+                          setIsToolsMenuOpen(false);
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <span>ล้างคลังคลิปทั้งหมด</span>
+                      </button>
+                    </>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

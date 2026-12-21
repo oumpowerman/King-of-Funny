@@ -24,11 +24,21 @@ import type {
   ArchiveCategorySummary,
 } from '../hooks/useMasterArchiveMetrics';
 import type { ViewMode, SortOption } from '../hooks/useMasterArchiveFilter';
+import type {
+  EpisodeMissingAssetKey,
+  EpisodeMissingAssetMatchMode,
+  EpisodePublishStatusFilter,
+} from '../../../../utils/episodeProductionReadiness';
 import {
   COMPLETENESS_FILTER_LABELS,
   COMPLETENESS_TABS,
   renderEpisodeCompletenessIcon,
 } from './episodeCompletenessTabs';
+import {
+  EpisodeAssetPublishFilterBar,
+  MISSING_ASSET_LABELS,
+  PUBLISH_STATUS_LABELS,
+} from './EpisodeAssetPublishFilterBar';
 
 interface EpisodeFilterControlsProps {
   searchQuery: string;
@@ -59,6 +69,15 @@ interface EpisodeFilterControlsProps {
   categoryRanking: CategoryRankingItem[];
   selectedFootageTagIds: string[];
   onToggleFootageTag: (tagId: string) => void;
+  publishStatusFilter: EpisodePublishStatusFilter;
+  onPublishStatusChange: (status: EpisodePublishStatusFilter) => void;
+  publishStatusCounts: Record<EpisodePublishStatusFilter, number>;
+  missingAssetFilters: EpisodeMissingAssetKey[];
+  onToggleMissingAssetFilter: (key: EpisodeMissingAssetKey) => void;
+  onClearMissingAssetFilters: () => void;
+  missingAssetMatchMode: EpisodeMissingAssetMatchMode;
+  onChangeMissingAssetMatchMode: (mode: EpisodeMissingAssetMatchMode) => void;
+  missingAssetCounts: Record<EpisodeMissingAssetKey, number>;
   isThreeTierDrawerOpen?: boolean;
   onToggleThreeTierDrawer?: () => void;
 }
@@ -92,6 +111,15 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
   categoryRanking,
   selectedFootageTagIds,
   onToggleFootageTag,
+  publishStatusFilter,
+  onPublishStatusChange,
+  publishStatusCounts,
+  missingAssetFilters,
+  onToggleMissingAssetFilter,
+  onClearMissingAssetFilters,
+  missingAssetMatchMode,
+  onChangeMissingAssetMatchMode,
+  missingAssetCounts,
   isThreeTierDrawerOpen = false,
   onToggleThreeTierDrawer,
 }) => {
@@ -572,6 +600,19 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
         </div>
       </div>
 
+      {/* Row 2.5: Publish Status Scope & Multi-Select Missing Asset Filters */}
+      <EpisodeAssetPublishFilterBar
+        publishStatusFilter={publishStatusFilter}
+        onPublishStatusChange={onPublishStatusChange}
+        publishStatusCounts={publishStatusCounts}
+        missingAssetFilters={missingAssetFilters}
+        onToggleMissingAssetFilter={onToggleMissingAssetFilter}
+        onClearMissingAssetFilters={onClearMissingAssetFilters}
+        missingAssetMatchMode={missingAssetMatchMode}
+        onChangeMissingAssetMatchMode={onChangeMissingAssetMatchMode}
+        missingAssetCounts={missingAssetCounts}
+      />
+
       {/* Row 3: Concise Active Filter Strip */}
       <AnimatePresence initial={false}>
         {hasActiveFilters && (
@@ -677,6 +718,33 @@ export const EpisodeFilterControls: React.FC<EpisodeFilterControlsProps> = ({
                 <X className="w-3 h-3 opacity-75" />
               </button>
             )}
+
+            {publishStatusFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => onPublishStatusChange('ALL')}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  publishStatusFilter === 'PUBLISHED'
+                    ? 'bg-emerald-50/95 hover:bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-50/95 hover:bg-amber-100 text-amber-900'
+                }`}
+              >
+                <span>เผยแพร่: {PUBLISH_STATUS_LABELS[publishStatusFilter]}</span>
+                <X className="w-3 h-3 opacity-75" />
+              </button>
+            )}
+
+            {missingAssetFilters.map((assetKey) => (
+              <button
+                key={assetKey}
+                type="button"
+                onClick={() => onToggleMissingAssetFilter(assetKey)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50/90 hover:bg-amber-100 text-amber-900 font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>{MISSING_ASSET_LABELS[assetKey]}</span>
+                <X className="w-3 h-3 opacity-75" />
+              </button>
+            ))}
 
             {searchQuery.trim() !== '' && (
               <button

@@ -124,20 +124,28 @@ function autoDeployVersionManifestPlugin(
   };
 }
 
-function lineWebhookDevPlugin(): Plugin {
+function devApiRoutesPlugin(): Plugin {
+  const routes: Array<{ path: string; modulePath: string }> = [
+    { path: '/api/line-webhook', modulePath: '/api/line-webhook.ts' },
+    { path: '/api/team-users', modulePath: '/api/team-users.ts' },
+    { path: '/api/google-drive-auth', modulePath: '/api/google-drive-auth.ts' },
+  ];
+
   return {
-    name: 'rrl-line-webhook-dev-api',
+    name: 'rrl-dev-api-routes',
     configureServer(server) {
-      server.middlewares.use('/api/line-webhook', async (req, res, next) => {
-        try {
-          const mod = (await server.ssrLoadModule('/api/line-webhook.ts')) as {
-            default: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
-          };
-          await mod.default(req, res);
-        } catch (err) {
-          next(err);
-        }
-      });
+      for (const route of routes) {
+        server.middlewares.use(route.path, async (req, res, next) => {
+          try {
+            const mod = (await server.ssrLoadModule(route.modulePath)) as {
+              default: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+            };
+            await mod.default(req, res);
+          } catch (err) {
+            next(err);
+          }
+        });
+      }
     },
   };
 }
@@ -227,7 +235,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       autoDeployVersionManifestPlugin(buildMeta),
-      lineWebhookDevPlugin(),
+      devApiRoutesPlugin(),
       devServiceWorkerCleanupPlugin(),
       VitePWA({
         registerType: 'autoUpdate',

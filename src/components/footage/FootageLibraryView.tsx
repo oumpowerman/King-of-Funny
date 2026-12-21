@@ -106,7 +106,7 @@ export const FootageLibraryView: React.FC = () => {
 
       {/* 1. Header, Quick Actions & Contextual 4-Card KPI Summary */}
       <VaultHeaderKpiSection
-        totalVaultCount={vault.computedFootage.length}
+        totalVaultCount={vault.totalVaultCount}
         missingDriveCount={vault.missingDriveFootages.length}
         vaultMetrics={vault.vaultMetrics}
         activeScopeDescription={vault.activeScopeDescription}
@@ -137,7 +137,7 @@ export const FootageLibraryView: React.FC = () => {
         activeGroupOverview={vault.activeGroupOverview}
         activeMainCategory={vault.activeMainCategory}
         computedFootage={vault.computedFootage}
-        scopedFootageCount={vault.categoryScopedFootage.length}
+        scopedFootageCount={vault.scopedTotalCount}
         scopedUsableCount={vault.vaultMetrics.usable}
         activeDragFootageIds={vault.activeDragFootageIds}
         onQuickAssignCategory={vault.handleQuickAssignCategory}
@@ -170,6 +170,9 @@ export const FootageLibraryView: React.FC = () => {
         flowFilter={vault.flowFilter}
         actionFilter={vault.actionFilter}
         onActionFilterChange={vault.setActionFilter}
+        creatorFilter={vault.creatorFilter}
+        onCreatorFilterChange={vault.setCreatorFilter}
+        creatorOptions={vault.creatorOptions}
         punchlineFilter={vault.punchlineFilter}
         tagCountFilter={vault.tagCountFilter}
         onTagCountFilterChange={vault.setTagCountFilter}
@@ -199,9 +202,9 @@ export const FootageLibraryView: React.FC = () => {
       {/* 4. Animated Scope Results Summary, Multi-Select Toolbar & View Mode Switcher */}
       <VaultResultsHeaderBar
         activeScopeDescription={vault.activeScopeDescription}
-        filteredCount={vault.filteredAndSortedFootage.length}
-        scopedTotalCount={vault.categoryScopedFootage.length}
-        totalVaultCount={vault.computedFootage.length}
+        filteredCount={vault.filteredCount}
+        scopedTotalCount={vault.scopedTotalCount}
+        totalVaultCount={vault.totalVaultCount}
         paginatedCount={vault.paginatedFootage.length}
         stagingCount={vault.untaggedFootages.length}
         selectedBatchCount={vault.selectedFootageIdsForBatch.length}
@@ -214,6 +217,7 @@ export const FootageLibraryView: React.FC = () => {
         onViewModeChange={vault.setViewMode}
         sortBy={vault.sortBy}
         onSortByChange={vault.setSortBy}
+        isServerFetching={vault.isServerFetching}
       />
 
       {/* 5. Staggered Spring Footage Results (Grid / Table / Empty State / Pagination) */}
@@ -221,7 +225,7 @@ export const FootageLibraryView: React.FC = () => {
         resultsTransitionKey={vault.resultsTransitionKey}
         activeScopeDescription={vault.activeScopeDescription}
         viewMode={vault.viewMode}
-        filteredCount={vault.filteredAndSortedFootage.length}
+        filteredCount={vault.filteredCount}
         paginatedFootage={vault.paginatedFootage}
         duplicateReasonsById={vault.duplicateScan.itemReasonsById}
         tagMap={vault.tagMap}
@@ -239,6 +243,10 @@ export const FootageLibraryView: React.FC = () => {
         onOpenDirectFootageModal={() => vault.setIsDirectFootageModalOpen(true)}
         sortBy={vault.sortBy}
         onSortByChange={vault.setSortBy}
+        isServerFetching={vault.isServerFetching}
+        isInitialServerLoading={vault.isInitialServerLoading}
+        serverError={vault.serverError}
+        onRetryServerQuery={vault.retryServerQuery}
       />
 
       {/* 6. Fullscreen Dual-Pane Staging Triage Studio Modal */}

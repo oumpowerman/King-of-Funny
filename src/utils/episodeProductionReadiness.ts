@@ -36,6 +36,82 @@ export interface EpisodeProductionReadiness {
   completedItems: EpisodeReadinessCheckItem[];
 }
 
+export type EpisodePublishStatusFilter = 'ALL' | 'UNPUBLISHED' | 'PUBLISHED';
+
+export type EpisodeMissingAssetKey =
+  | 'MISSING_COVER'
+  | 'MISSING_VOICEOVER'
+  | 'MISSING_INTRO';
+
+export type EpisodeMissingAssetMatchMode = 'ANY' | 'ALL';
+
+export interface EpisodeAssetPresence {
+  hasCover: boolean;
+  hasVoiceover: boolean;
+  hasIntro: boolean;
+  hasMasterVideo: boolean;
+  missingCover: boolean;
+  missingVoiceover: boolean;
+  missingIntro: boolean;
+}
+
+const assetPresenceCache = new WeakMap<
+  Episode,
+  { sig: string; result: EpisodeAssetPresence }
+>();
+
+/**
+ * Fast, cached single-source asset presence checker for Episode Archive filters & indicators.
+ */
+export function getEpisodeAssetPresence(episode: Episode): EpisodeAssetPresence {
+  const m = episode.masterVideoInfo;
+  const sig = [
+    m?.coverImageUrl || '',
+    m?.coverDriveFileId || '',
+    m?.voiceoverUrl || '',
+    m?.voiceoverDriveFileId || '',
+    m?.introVideoUrl || '',
+    m?.introDriveFileId || '',
+    m?.masterDriveUrl || '',
+    m?.masterDriveFileId || '',
+  ].join('|');
+
+  const cached = assetPresenceCache.get(episode);
+  if (cached && cached.sig === sig) {
+    return cached.result;
+  }
+
+  const coverPreview = getEpisodeCoverPreviewUrls(m, 240);
+  const mediaAssets = getEpisodeMediaAssetsInfo(m);
+
+  const hasCover = coverPreview.hasCover;
+  const hasVoiceover = mediaAssets.voiceover.hasAsset;
+  const hasIntro = mediaAssets.intro.hasAsset;
+  const hasMasterVideo = mediaAssets.masterVideo.hasAsset;
+
+  const result: EpisodeAssetPresence = {
+    hasCover,
+    hasVoiceover,
+    hasIntro,
+    hasMasterVideo,
+    missingCover: !hasCover,
+    missingVoiceover: !hasVoiceover,
+    missingIntro: !hasIntro,
+  };
+
+  assetPresenceCache.set(episode, { sig, result });
+  return result;
+}
+
+/**
+ * An episode counts as "ลงแล้ว" when either:
+ * 1. Its finished Master Video ("คลิปหลัก") has been uploaded (real Drive file/URL), OR
+ * 2. A teammate manually toggled "ลงแล้ว" (e.g. uploaded via an external system).
+ */
+export function isEpisodePublishedOrUploaded(episode: Episode): boolean {
+  return Boolean(episode.isPublished) || getEpisodeAssetPresence(episode).hasMasterVideo;
+}
+
 const ALL_RANKS: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
 
 function formatMissingRanks(ranks: number[]): string {

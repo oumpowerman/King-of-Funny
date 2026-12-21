@@ -19,10 +19,12 @@ export interface CloudSyncSessionSummary {
 
 export interface CloudSyncCommitResult {
   ok: boolean;
+  isConflict?: boolean;
+  version?: number;
   error?: string;
 }
 
-interface UseDebouncedCloudSyncOptions<T extends Record<string, any>> {
+interface UseDebouncedCloudSyncOptions<T extends object> {
   delayMs?: number;
   onCommit: (id: string, patch: Partial<T>) => Promise<CloudSyncCommitResult>;
 }
@@ -37,7 +39,7 @@ interface UseDebouncedCloudSyncOptions<T extends Record<string, any>> {
  * - Tracks per-item and overall session status: IDLE | PENDING | SAVING | SAVED | ERROR.
  * - Guards against async race conditions via per-item sequence numbers.
  */
-export function useDebouncedCloudSync<T extends Record<string, any>>({
+export function useDebouncedCloudSync<T extends object>({
   delayMs = 550,
   onCommit,
 }: UseDebouncedCloudSyncOptions<T>) {
@@ -136,6 +138,29 @@ export function useDebouncedCloudSync<T extends Record<string, any>>({
             errorMessage: undefined,
           });
           return true;
+        }
+
+        if (result.isConflict) {
+          // Conflict Resolution Modal now owns the unsaved draft; clear local pending timer cleanly
+          if (draftsRef.current[id]) {
+            const nextDrafts = { ...draftsRef.current };
+            delete nextDrafts[id];
+            draftsRef.current = nextDrafts;
+            if (isMountedRef.current) {
+              setDrafts(nextDrafts);
+            }
+          }
+          if (failedPayloadsRef.current[id]) {
+            const nextFailed = { ...failedPayloadsRef.current };
+            delete nextFailed[id];
+            failedPayloadsRef.current = nextFailed;
+          }
+          setItemStatus(id, {
+            state: 'IDLE',
+            lastSavedAt: prevStatus?.lastSavedAt,
+            errorMessage: undefined,
+          });
+          return false;
         }
 
         failedPayloadsRef.current = {

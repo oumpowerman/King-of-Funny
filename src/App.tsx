@@ -17,6 +17,7 @@ import { useAppUrlRouting } from './hooks/useAppUrlRouting';
 import { LegalRouteKind } from './constants/legalDocuments';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { StudioAuthGate } from './components/auth/StudioAuthGate';
 import {
   EpisodeZipExportProvider,
   useEpisodeZipExport,
@@ -52,6 +53,11 @@ const EpisodeBuilderView = lazy(() =>
 const MasterEpisodeArchiveView = lazy(() =>
   import('./components/episodes/MasterEpisodeArchiveView').then((m) => ({
     default: m.MasterEpisodeArchiveView,
+  }))
+);
+const FootageActivityView = lazy(() =>
+  import('./components/activity/FootageActivityView').then((m) => ({
+    default: m.FootageActivityView,
   }))
 );
 
@@ -143,6 +149,11 @@ const PublicLegalPage = lazy(() =>
     default: m.PublicLegalPage,
   }))
 );
+const ConflictResolutionModal = lazy(() =>
+  import('./components/concurrency/ConflictResolutionModal').then((m) => ({
+    default: m.ConflictResolutionModal,
+  }))
+);
 
 function useLazyMount(isActive: boolean): boolean {
   const [hasMounted, setHasMounted] = useState<boolean>(isActive);
@@ -183,6 +194,7 @@ const MainWorkspace: React.FC = () => {
     isSupabaseConfigModalOpen,
     setIsSupabaseConfigModalOpen,
     selectedFootageIdsForBatch,
+    conflictQueue,
   } = useCMS();
   const { isAuthModalOpen } = useAuth();
   const { activeJob } = useEpisodeZipExport();
@@ -217,6 +229,7 @@ const MainWorkspace: React.FC = () => {
     selectedFootageIdsForBatch.length > 0
   );
   const mountZipProgress = useLazyMount(activeJob !== null);
+  const mountConflictModal = useLazyMount(conflictQueue.length > 0);
 
   return (
     <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900">
@@ -258,6 +271,7 @@ const MainWorkspace: React.FC = () => {
                   {activeTab === 'SOURCE_SPLITTER' && <SourceLibraryView />}
                   {activeTab === 'EPISODE_BUILDER' && <EpisodeBuilderView />}
                   {activeTab === 'MASTER_ARCHIVE' && <MasterEpisodeArchiveView />}
+                  {activeTab === 'FOOTAGE_ACTIVITY' && <FootageActivityView />}
                 </motion.div>
               </AnimatePresence>
             </Suspense>
@@ -302,6 +316,7 @@ const MainWorkspace: React.FC = () => {
         )}
         {mountBatchFloatingBar && <BatchCategorizeFloatingBar />}
         {mountZipProgress && <EpisodeZipFloatingProgress />}
+        {mountConflictModal && <ConflictResolutionModal />}
       </Suspense>
     </div>
   );
@@ -354,11 +369,13 @@ export default function App() {
         </Suspense>
       ) : (
         <AuthProvider>
-          <CMSProvider>
-            <EpisodeZipExportProvider>
-              <MainWorkspace />
-            </EpisodeZipExportProvider>
-          </CMSProvider>
+          <StudioAuthGate onNavigateLegal={handleNavigateLegal}>
+            <CMSProvider>
+              <EpisodeZipExportProvider>
+                <MainWorkspace />
+              </EpisodeZipExportProvider>
+            </CMSProvider>
+          </StudioAuthGate>
         </AuthProvider>
       )}
     </MotionConfig>

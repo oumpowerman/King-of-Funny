@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { firestoreService } from '../../firebase/firestoreService';
 import {
   Episode,
   EpisodeWorkflowStage,
   MasterVideoInfo,
 } from '../../types/episode.types';
+import {
+  isCmsVersionConflictError,
+  VersionGuardSaveOptions,
+} from '../../types/concurrency.types';
 import { getReferenceTodayDate } from '../../utils/cooldownCalculator';
 import {
   generateMasterEpisodeFileName,
@@ -14,23 +18,66 @@ import {
 interface UseCMSEpisodeActionsParams {
   episodes: Episode[];
   setEpisodes: React.Dispatch<React.SetStateAction<Episode[]>>;
+  defaultActorName?: string;
 }
 
 export function useCMSEpisodeActions({
   episodes,
   setEpisodes,
+  defaultActorName,
 }: UseCMSEpisodeActionsParams) {
+  const episodesRef = useRef<Episode[]>(episodes);
+  useEffect(() => {
+    episodesRef.current = episodes;
+  }, [episodes]);
+
+  const stampCommittedEpisodeMeta = (
+    episodeId: string,
+    meta: {
+      version: number;
+      updatedAt: string;
+      updatedByName?: string | null;
+      updatedByEmail?: string | null;
+    }
+  ) => {
+    setEpisodes((prev) => {
+      const stamped = prev.map((ep) =>
+        ep.id === episodeId
+          ? {
+              ...ep,
+              version: meta.version,
+              updatedAt: meta.updatedAt,
+              updatedByName: meta.updatedByName ?? ep.updatedByName,
+              updatedByEmail: meta.updatedByEmail ?? ep.updatedByEmail,
+            }
+          : ep
+      );
+      episodesRef.current = stamped;
+      return stamped;
+    });
+  };
+
+  const revertEpisodeToServerRecord = (episodeId: string, serverEp: Episode) => {
+    setEpisodes((prev) => {
+      const reverted = prev.map((ep) => (ep.id === episodeId ? serverEp : ep));
+      episodesRef.current = reverted;
+      return reverted;
+    });
+  };
+
   const saveEpisode = (
     episodePayload: Omit<Episode, 'id' | 'createdAt' | 'masterVideoInfo'> & {
       id?: string;
       masterVideoInfo?: Partial<MasterVideoInfo>;
-    }
+    },
+    options?: VersionGuardSaveOptions
   ): Episode => {
+    const currentEpisodes = episodesRef.current;
     const nextEpId =
       episodePayload.id ||
       generateNextId(
         'EP',
-        episodes.map((e) => e.id)
+        currentEpisodes.map((e) => e.id)
       );
 
     const autoMasterFileName = generateMasterEpisodeFileName(
@@ -57,7 +104,7 @@ export function useCMSEpisodeActions({
     };
 
     if (episodePayload.id) {
-      const existing = episodes.find((e) => e.id === episodePayload.id);
+      const existing = currentEpisodes.find((e) => e.id === episodePayload.id);
       if (existing) {
         const updated: Episode = {
           ...existing,
@@ -68,8 +115,39 @@ export function useCMSEpisodeActions({
             ...fullMasterInfo,
           },
         };
-        setEpisodes((prev) => prev.map((e) => (e.id === existing.id ? updated : e)));
-        firestoreService.saveEpisode(updated).catch((err) => console.warn('Firestore saveEpisode error:', err));
+        const expectedVersion =
+          options?.expectedVersion !== undefined
+            ? options.expectedVersion
+            : typeof existing.version === 'number'
+            ? existing.version
+            : null;
+
+        setEpisodes((prev) => {
+          const next = prev.map((e) => (e.id === existing.id ? updated : e));
+          episodesRef.current = next;
+          return next;
+        });
+
+        firestoreService
+          .saveEpisode(updated, {
+            expectedVersion,
+            forceOverwrite: options?.forceOverwrite,
+          })
+          .then((commitMeta) => {
+            if (commitMeta) {
+              stampCommittedEpisodeMeta(existing.id, commitMeta);
+            }
+          })
+          .catch((err) => {
+            if (isCmsVersionConflictError(err)) {
+              revertEpisodeToServerRecord(
+                existing.id,
+                err.conflict.serverRecord as Episode
+              );
+              return;
+            }
+            console.warn('Firestore saveEpisode error:', err);
+          });
         return updated;
       }
     }
@@ -78,8 +156,12 @@ export function useCMSEpisodeActions({
     const computedCategoryEpisodeNo =
       episodePayload.categoryEpisodeNo ||
       (scope === 'SUBCATEGORY' && episodePayload.targetSubcategoryId
-        ? episodes.filter((e) => e.targetSubcategoryId === episodePayload.targetSubcategoryId).length + 1
-        : episodes.filter((e) => e.mainCategoryTagId === episodePayload.mainCategoryTagId).length + 1);
+        ? currentEpisodes.filter(
+            (e) => e.targetSubcategoryId === episodePayload.targetSubcategoryId
+          ).length + 1
+        : currentEpisodes.filter(
+            (e) => e.mainCategoryTagId === episodePayload.mainCategoryTagId
+          ).length + 1);
 
     const seriesId =
       episodePayload.seriesId ||
@@ -96,44 +178,158 @@ export function useCMSEpisodeActions({
       masterVideoInfo: fullMasterInfo,
       createdAt: getReferenceTodayDate(),
     };
-    setEpisodes((prev) => [newEpisode, ...prev]);
-    firestoreService.saveEpisode(newEpisode).catch((err) => console.warn('Firestore saveEpisode error:', err));
+    setEpisodes((prev) => {
+      const next = [newEpisode, ...prev];
+      episodesRef.current = next;
+      return next;
+    });
+    firestoreService
+      .saveEpisode(newEpisode, { expectedVersion: null })
+      .then((commitMeta) => {
+        if (commitMeta) {
+          stampCommittedEpisodeMeta(newEpisode.id, commitMeta);
+        }
+      })
+      .catch((err) => console.warn('Firestore saveEpisode error:', err));
     return newEpisode;
   };
 
-  const updateEpisodeWorkflowStage = (episodeId: string, stage: EpisodeWorkflowStage) => {
-    setEpisodes((prev) =>
-      prev.map((ep) => {
-        if (ep.id === episodeId) {
-          const updated = { ...ep, workflowStage: stage };
-          firestoreService.saveEpisode(updated).catch((err) => console.warn('Firestore updateEpisodeWorkflowStage error:', err));
-          return updated;
-        }
-        return ep;
+  const updateEpisodeWorkflowStage = (
+    episodeId: string,
+    stage: EpisodeWorkflowStage,
+    options?: VersionGuardSaveOptions
+  ) => {
+    const existing = episodesRef.current.find((ep) => ep.id === episodeId);
+    if (!existing) return;
+
+    const updated: Episode = { ...existing, workflowStage: stage };
+    const expectedVersion =
+      options?.expectedVersion !== undefined
+        ? options.expectedVersion
+        : typeof existing.version === 'number'
+        ? existing.version
+        : null;
+
+    setEpisodes((prev) => {
+      const next = prev.map((ep) => (ep.id === episodeId ? updated : ep));
+      episodesRef.current = next;
+      return next;
+    });
+
+    firestoreService
+      .saveEpisode(updated, {
+        expectedVersion,
+        forceOverwrite: options?.forceOverwrite,
       })
-    );
+      .then((commitMeta) => {
+        if (commitMeta) {
+          stampCommittedEpisodeMeta(episodeId, commitMeta);
+        }
+      })
+      .catch((err) => {
+        if (isCmsVersionConflictError(err)) {
+          revertEpisodeToServerRecord(episodeId, err.conflict.serverRecord as Episode);
+          return;
+        }
+        console.warn('Firestore updateEpisodeWorkflowStage error:', err);
+      });
   };
 
   const updateEpisodeMasterInfo = (
     episodeId: string,
-    updates: Partial<MasterVideoInfo>
+    updates: Partial<MasterVideoInfo>,
+    options?: VersionGuardSaveOptions
   ) => {
-    setEpisodes((prev) =>
-      prev.map((ep) => {
-        if (ep.id === episodeId) {
-          const updated = {
-            ...ep,
-            masterVideoInfo: {
-              ...ep.masterVideoInfo,
-              ...updates,
-            },
-          };
-          firestoreService.saveEpisode(updated).catch((err) => console.warn('Firestore updateEpisodeMasterInfo error:', err));
-          return updated;
-        }
-        return ep;
+    const existing = episodesRef.current.find((ep) => ep.id === episodeId);
+    if (!existing) return;
+
+    const updated: Episode = {
+      ...existing,
+      masterVideoInfo: {
+        ...existing.masterVideoInfo,
+        ...updates,
+      },
+    };
+    const expectedVersion =
+      options?.expectedVersion !== undefined
+        ? options.expectedVersion
+        : typeof existing.version === 'number'
+        ? existing.version
+        : null;
+
+    setEpisodes((prev) => {
+      const next = prev.map((ep) => (ep.id === episodeId ? updated : ep));
+      episodesRef.current = next;
+      return next;
+    });
+
+    firestoreService
+      .saveEpisode(updated, {
+        expectedVersion,
+        forceOverwrite: options?.forceOverwrite,
       })
-    );
+      .then((commitMeta) => {
+        if (commitMeta) {
+          stampCommittedEpisodeMeta(episodeId, commitMeta);
+        }
+      })
+      .catch((err) => {
+        if (isCmsVersionConflictError(err)) {
+          revertEpisodeToServerRecord(episodeId, err.conflict.serverRecord as Episode);
+          return;
+        }
+        console.warn('Firestore updateEpisodeMasterInfo error:', err);
+      });
+  };
+
+  const toggleEpisodePublished = (
+    episodeId: string,
+    nextPublished?: boolean,
+    options?: VersionGuardSaveOptions & { actorName?: string }
+  ) => {
+    const existing = episodesRef.current.find((ep) => ep.id === episodeId);
+    if (!existing) return;
+
+    const targetPublished =
+      typeof nextPublished === 'boolean' ? nextPublished : !existing.isPublished;
+    const actor = (options?.actorName || defaultActorName || '').trim();
+
+    const updated: Episode = {
+      ...existing,
+      isPublished: targetPublished,
+      publishedAt: targetPublished ? new Date().toISOString() : undefined,
+      publishedByName: targetPublished ? actor || undefined : undefined,
+    };
+    const expectedVersion =
+      options?.expectedVersion !== undefined
+        ? options.expectedVersion
+        : typeof existing.version === 'number'
+        ? existing.version
+        : null;
+
+    setEpisodes((prev) => {
+      const next = prev.map((ep) => (ep.id === episodeId ? updated : ep));
+      episodesRef.current = next;
+      return next;
+    });
+
+    firestoreService
+      .saveEpisode(updated, {
+        expectedVersion,
+        forceOverwrite: options?.forceOverwrite,
+      })
+      .then((commitMeta) => {
+        if (commitMeta) {
+          stampCommittedEpisodeMeta(episodeId, commitMeta);
+        }
+      })
+      .catch((err) => {
+        if (isCmsVersionConflictError(err)) {
+          revertEpisodeToServerRecord(episodeId, err.conflict.serverRecord as Episode);
+          return;
+        }
+        console.warn('Firestore toggleEpisodePublished error:', err);
+      });
   };
 
   const deleteEpisode = async (
@@ -141,7 +337,11 @@ export function useCMSEpisodeActions({
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       await firestoreService.deleteEpisode(episodeId);
-      setEpisodes((prev) => prev.filter((ep) => ep.id !== episodeId));
+      setEpisodes((prev) => {
+        const next = prev.filter((ep) => ep.id !== episodeId);
+        episodesRef.current = next;
+        return next;
+      });
       return { ok: true };
     } catch (err) {
       console.warn('Firestore deleteEpisode error:', err);
@@ -155,7 +355,9 @@ export function useCMSEpisodeActions({
 
   const batchUpsertEpisodes = async (
     episodesToUpsert: Episode[],
-    onChunkProgress?: (progress: import('../../firebase/firestoreService').BatchChunkProgress) => void
+    onChunkProgress?: (
+      progress: import('../../firebase/firestoreService').BatchChunkProgress
+    ) => void
   ): Promise<void> => {
     if (!episodesToUpsert || episodesToUpsert.length === 0) return;
 
@@ -169,7 +371,9 @@ export function useCMSEpisodeActions({
       );
       const brandNew = episodesToUpsert.filter((ep) => !existingIds.has(ep.id));
 
-      return [...brandNew, ...updatedExisting];
+      const next = [...brandNew, ...updatedExisting];
+      episodesRef.current = next;
+      return next;
     });
 
     try {
@@ -184,6 +388,7 @@ export function useCMSEpisodeActions({
     batchUpsertEpisodes,
     updateEpisodeWorkflowStage,
     updateEpisodeMasterInfo,
+    toggleEpisodePublished,
     deleteEpisode,
   };
 }

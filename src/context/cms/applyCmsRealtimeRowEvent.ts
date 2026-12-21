@@ -21,7 +21,9 @@ export interface ApplyCmsRealtimeRowEventDeps {
   setIsCloudSynced: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-function applyRecordMutation<T extends { id: string; updatedAt?: string }>(
+function applyRecordMutation<
+  T extends { id: string; version?: number; updatedAt?: string }
+>(
   prev: T[],
   eventType: CmsRealtimeRowEvent['eventType'],
   eventId: string,
@@ -41,6 +43,16 @@ function applyRecordMutation<T extends { id: string; updatedAt?: string }>(
   if (idx >= 0) {
     const existing = prev[idx];
     if (
+      typeof existing.version === 'number' &&
+      typeof incomingData.version === 'number' &&
+      incomingData.version < existing.version
+    ) {
+      return prev;
+    }
+    if (
+      (typeof existing.version !== 'number' ||
+        typeof incomingData.version !== 'number' ||
+        incomingData.version === existing.version) &&
       existing.updatedAt &&
       incomingData.updatedAt &&
       existing.updatedAt > incomingData.updatedAt

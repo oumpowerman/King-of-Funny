@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SplitClipDraft, useCMS } from '../../context/CMSContext';
 import { SourcePlatform } from '../../types/source.types';
 import { generateNextId } from '../../utils/fileNameGenerator';
+import { useEntitySoftPresence } from '../../hooks/useEntitySoftPresence';
+import { SoftPresenceBanner } from '../concurrency/SoftPresenceBanner';
 import { Modal } from '../ui/Modal';
 import { SourceSplitterTopBar } from './sourceSplitter/SourceSplitterTopBar';
 import { SourceStepInfo } from './sourceSplitter/SourceStepInfo';
@@ -48,9 +50,41 @@ export const SourceSplitterModal: React.FC = () => {
     },
   ]);
 
-  // Sync state when modal opens or activeSourceForSplitting changes
+  const initializedSessionKeyRef = useRef<string | null>(null);
+  const sourceBaseVersionRef = useRef<number | null>(null);
+  const [sourceBaseVersionState, setSourceBaseVersionState] = useState<number | null>(null);
+
+  const activeSourceId = activeSourceForSplitting?.id ?? null;
+  const activeSourceVersion =
+    typeof activeSourceForSplitting?.version === 'number'
+      ? activeSourceForSplitting.version
+      : null;
+
+  const { peers: presencePeers } = useEntitySoftPresence({
+    entityKind: 'source',
+    entityId: activeSourceId,
+    mode: 'EDITING',
+    enabled: isSourceSplitterModalOpen && Boolean(activeSourceId),
+  });
+
+  // Sync state ONLY when modal opens or switches to a different source (never wipe typed clips on Cloud drift)
   useEffect(() => {
+    if (!isSourceSplitterModalOpen) {
+      initializedSessionKeyRef.current = null;
+      sourceBaseVersionRef.current = null;
+      setSourceBaseVersionState(null);
+      return;
+    }
+
+    const sessionKey = activeSourceId || '__NEW_SOURCE__';
+    if (initializedSessionKeyRef.current === sessionKey) {
+      return;
+    }
+    initializedSessionKeyRef.current = sessionKey;
+
     if (activeSourceForSplitting) {
+      sourceBaseVersionRef.current = activeSourceVersion;
+      setSourceBaseVersionState(activeSourceVersion);
       setTitle(activeSourceForSplitting.title);
       setOriginalUrl(activeSourceForSplitting.originalUrl);
       setDriveFolderUrl(activeSourceForSplitting.driveFolderUrl || '');
@@ -70,6 +104,8 @@ export const SourceSplitterModal: React.FC = () => {
       setCurrentStep(2);
       setDirection(1);
     } else {
+      sourceBaseVersionRef.current = null;
+      setSourceBaseVersionState(null);
       setTitle('');
       setOriginalUrl('');
       setDriveFolderUrl('');
@@ -94,7 +130,26 @@ export const SourceSplitterModal: React.FC = () => {
       setCurrentStep(1);
       setDirection(1);
     }
-  }, [activeSourceForSplitting, isSourceSplitterModalOpen]);
+  }, [activeSourceForSplitting, activeSourceId, activeSourceVersion, isSourceSplitterModalOpen]);
+
+  const hasCloudDrift =
+    Boolean(activeSourceForSplitting) &&
+    activeSourceVersion !== null &&
+    sourceBaseVersionState !== null &&
+    activeSourceVersion > sourceBaseVersionState;
+
+  const handleReloadLatestSource = () => {
+    if (!activeSourceForSplitting) return;
+    setTitle(activeSourceForSplitting.title);
+    setOriginalUrl(activeSourceForSplitting.originalUrl);
+    setDriveFolderUrl(activeSourceForSplitting.driveFolderUrl || '');
+    setPlatform(activeSourceForSplitting.platform);
+    setChannelOrCreator(activeSourceForSplitting.channelOrCreator || '');
+    setTotalDuration(activeSourceForSplitting.totalDuration || '01:30:00');
+    setSourceTags([...activeSourceForSplitting.tags]);
+    sourceBaseVersionRef.current = activeSourceVersion;
+    setSourceBaseVersionState(activeSourceVersion);
+  };
 
   const nextSourceId = generateNextId(
     'SRC',
@@ -151,7 +206,13 @@ export const SourceSplitterModal: React.FC = () => {
     if (validClips.length === 0) return;
 
     if (activeSourceForSplitting) {
-      appendSplitFootageToSource(activeSourceForSplitting.id, validClips);
+      const expectedVersion =
+        typeof sourceBaseVersionRef.current === 'number'
+          ? sourceBaseVersionRef.current
+          : activeSourceVersion;
+      appendSplitFootageToSource(activeSourceForSplitting.id, validClips, {
+        expectedVersion,
+      });
     } else {
       if (!title.trim()) return;
       createSourceWithSplitFootage(
@@ -233,6 +294,17 @@ export const SourceSplitterModal: React.FC = () => {
       }
     >
       <div className="space-y-4">
+        {activeSourceForSplitting && (
+          <SoftPresenceBanner
+            peers={presencePeers}
+            hasCloudDrift={hasCloudDrift}
+            cloudVersion={activeSourceForSplitting.version}
+            cloudUpdatedAt={activeSourceForSplitting.updatedAt}
+            cloudUpdatedByName={activeSourceForSplitting.updatedByName}
+            onReloadLatest={handleReloadLatestSource}
+          />
+        )}
+
         {/* Sliding Step Carousel Container with 100px Motion Slide */}
         <div className="overflow-hidden relative min-h-[360px] px-1 py-1">
           <AnimatePresence initial={false} custom={direction} mode="wait">

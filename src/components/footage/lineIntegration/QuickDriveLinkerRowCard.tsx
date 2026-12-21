@@ -39,6 +39,7 @@ interface QuickDriveLinkerRowCardProps {
   rowSyncStatus: CloudSyncItemStatus;
   uploadProgress?: ItemAutoUploadProgress;
   isBatchActive?: boolean;
+  isPreviewActive?: boolean;
   cardRef?: (el: HTMLDivElement | null) => void;
   isDragOver: boolean;
   onDragOverCard: (footageId: string, e: React.DragEvent<HTMLDivElement>) => void;
@@ -46,6 +47,7 @@ interface QuickDriveLinkerRowCardProps {
   onDropFileOnCard: (footage: Footage, e: React.DragEvent<HTMLDivElement>) => void;
   onAutoUploadItem: (footage: Footage, localFile?: File) => void;
   onCopyFileName: (footageId: string, fileName: string) => void;
+  onOpenOriginalLink?: (footage: Footage) => void;
   onTitleChange: (footageId: string, nextTitle: string) => void;
   onPunchlineChange: (footageId: string, nextPunchline: string) => void;
   onDriveUrlChange: (footageId: string, nextUrl: string) => void;
@@ -66,6 +68,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
   rowSyncStatus,
   uploadProgress,
   isBatchActive = false,
+  isPreviewActive = false,
   cardRef,
   isDragOver,
   onDragOverCard,
@@ -73,6 +76,7 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
   onDropFileOnCard,
   onAutoUploadItem,
   onCopyFileName,
+  onOpenOriginalLink,
   onTitleChange,
   onPunchlineChange,
   onDriveUrlChange,
@@ -207,18 +211,25 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
             )}
           </button>
 
-          {/* Icon 3: Open Original Social Link */}
+          {/* Icon 3: Open Original Social Link in Reusable Right-Aligned Window */}
           {hasSocial && (
-            <a
-              href={footage.originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="เปิดลิงก์ต้นฉบับ"
-              title={`เปิดลิงก์ต้นฉบับ: ${footage.originalUrl}`}
-              className="w-7 h-7 rounded-lg border bg-white/90 hover:bg-sky-50 border-slate-200/90 hover:border-sky-300 text-sky-700 flex items-center justify-center transition-colors"
+            <button
+              type="button"
+              onClick={() => onOpenOriginalLink?.(footage)}
+              aria-label="เปิดลิงก์ต้นฉบับในหน้าต่างแยก"
+              title={
+                isPreviewActive
+                  ? `กำลังเปิดดูในหน้าต่างแยก: ${footage.originalUrl}`
+                  : `เปิดลิงก์ต้นฉบับในหน้าต่างแยก (ชิดขวา): ${footage.originalUrl}`
+              }
+              className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                isPreviewActive
+                  ? 'bg-sky-100 border-sky-400 text-sky-800 ring-2 ring-sky-200/70'
+                  : 'bg-white/90 hover:bg-sky-50 border-slate-200/90 hover:border-sky-300 text-sky-700'
+              }`}
             >
               <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+            </button>
           )}
 
           {/* Icon 4: Full Tagging & Edit */}

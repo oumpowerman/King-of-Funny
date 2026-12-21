@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { ArchiveSummaryStats, firestoreService } from '../firebase/firestoreService';
 import { idbStorageService } from '../services/idbStorageService';
 import { cmsRepository } from '../services/cmsRepository';
 import { evaluateEpisodeCompleteness } from '../utils/episodeValidator';
+import { isEpisodePublishedOrUploaded } from '../utils/episodeProductionReadiness';
 import { extractEpisodeSeriesInfo } from '../utils/seriesExtractor';
 import { hasDuplicateTags, scanDuplicateTagGroups } from '../utils/tagDeduplicator';
 import { APP_BUILD_LABEL, APP_VERSION } from '../constants/appVersion';
@@ -22,6 +23,9 @@ import { useCMSDuplicateMerge } from './cms/useCMSDuplicateMerge';
 import { useCMSEpisodeActions } from './cms/useCMSEpisodeActions';
 import { useCMSFootageActions } from './cms/useCMSFootageActions';
 import { useCMSNavigationState } from './cms/useCMSNavigationState';
+import { useCMSConflictResolution } from './cms/useCMSConflictResolution';
+import { useAuth } from './AuthContext';
+import { FootageActorSnapshot } from '../types/transaction.types';
 
 export type {
   ActiveNavTab,
@@ -36,6 +40,25 @@ export type {
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
 export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { studioMember, currentUser } = useAuth();
+  const currentActorName =
+    studioMember?.displayName || currentUser?.displayName || currentUser?.email || '';
+  const currentActor: FootageActorSnapshot | null = useMemo(() => {
+    const displayName =
+      studioMember?.displayName?.trim() ||
+      currentUser?.displayName?.trim() ||
+      studioMember?.email?.trim() ||
+      currentUser?.email?.trim() ||
+      '';
+    if (!displayName) return null;
+    return {
+      userId: studioMember?.userId || currentUser?.uid || null,
+      displayName,
+      email: studioMember?.email || currentUser?.email || null,
+      avatarUrl: studioMember?.avatarUrl || null,
+    };
+  }, [studioMember, currentUser]);
+
   // 1. Navigation, Global Modals & Cross-View Builder Preselect State
   const navigationState = useCMSNavigationState();
 
@@ -109,9 +132,15 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       for (let i = 0; i < episodes.length; i++) {
         const ep = episodes[i];
         const comp = evaluateEpisodeCompleteness(ep);
-        if (comp.isComplete) completeEpisodesCount++;
-        else incompleteEpisodesCount++;
-        if (!comp.hasFullFiveSlots) incompleteFootageEpisodesCount++;
+        const isDonePublished = isEpisodePublishedOrUploaded(ep);
+        if (comp.isComplete) {
+          completeEpisodesCount++;
+        } else if (!isDonePublished) {
+          incompleteEpisodesCount++;
+        }
+        if (!comp.hasFullFiveSlots && !isDonePublished) {
+          incompleteFootageEpisodesCount++;
+        }
         seriesKeys.add(extractEpisodeSeriesInfo(ep, analytics.tagMap).seriesKey);
       }
 
@@ -274,6 +303,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sources,
     setSources,
     tagMap: analytics.tagMap,
+    currentActor,
     setSelectedFootageIdsForBatch: navigationState.setSelectedFootageIdsForBatch,
     setActiveDragFootageIds: navigationState.setActiveDragFootageIds,
   });
@@ -282,6 +312,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const episodeActions = useCMSEpisodeActions({
     episodes,
     setEpisodes,
+    defaultActorName: currentActorName,
   });
 
   // 7. Actions: Atomic Duplicate Footage Merge & Reference Migration
@@ -293,6 +324,13 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sources,
     setSources,
     setSelectedFootageIdsForBatch: navigationState.setSelectedFootageIdsForBatch,
+  });
+
+  // 8. Optimistic Concurrency Conflict Resolution Queue
+  const conflictResolution = useCMSConflictResolution({
+    setFootage,
+    setEpisodes,
+    setSources,
   });
 
   const resolvedActiveSourceForSplitting =
@@ -316,6 +354,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...footageActions,
         ...episodeActions,
         ...duplicateMergeActions,
+        ...conflictResolution,
         resetDemoData,
         clearAllClips,
         isClearingClips,

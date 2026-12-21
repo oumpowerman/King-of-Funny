@@ -39,6 +39,9 @@ import { getEpisodeCoverPreviewUrls } from '../../services/episodeCoverDriveServ
 import { getEpisodeMediaAssetsInfo } from '../../services/episodeMediaDriveService';
 import { EpisodeZipActionButton } from './archive/components/EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkButton';
+import { EpisodePublishToggleButton } from './archive/components/EpisodePublishToggleButton';
+import { SoftPresenceBanner } from '../concurrency/SoftPresenceBanner';
+import { useEpisodeDetailConcurrency } from './detail/useEpisodeDetailConcurrency';
 import type { EpisodeRankingSlot, PublishSlot } from '../../types/episode.types';
 import type { RankNumber } from './builder/builder.types';
 
@@ -163,6 +166,18 @@ export const EpisodeDetailModal: React.FC = () => {
     performanceNoteFromEp,
   ]);
 
+  const hasUnsavedMasterLinks = Boolean(
+    episode &&
+      (masterDriveUrl !== masterDriveUrlFromEp ||
+        youtubeUrl !== youtubeUrlFromEp ||
+        facebookUrl !== facebookUrlFromEp ||
+        tiktokUrl !== tiktokUrlFromEp ||
+        instagramUrl !== instagramUrlFromEp ||
+        performanceNote !== performanceNoteFromEp)
+  );
+  const { presencePeers, hasCloudDrift, markBaseVersion, getExpectedVersion } =
+    useEpisodeDetailConcurrency({ episode, isEditMode, hasUnsavedMasterLinks });
+
   if (!episode) {
     if (!selectedEpisodeDetailId) return null;
     return (
@@ -223,36 +238,15 @@ export const EpisodeDetailModal: React.FC = () => {
     e.preventDefault();
     setLinksValidationError(null);
 
-    const driveCheck = normalizeAndValidateMasterLinkUrl(
-      masterDriveUrl,
-      'Google Drive'
-    );
-    if (!driveCheck.ok) {
-      setLinksValidationError(driveCheck.error || 'ลิงก์ Google Drive ไม่ถูกต้อง');
-      return;
-    }
-
+    const driveCheck = normalizeAndValidateMasterLinkUrl(masterDriveUrl, 'Google Drive');
     const ytCheck = normalizeAndValidateMasterLinkUrl(youtubeUrl, 'YouTube');
-    if (!ytCheck.ok) {
-      setLinksValidationError(ytCheck.error || 'ลิงก์ YouTube ไม่ถูกต้อง');
-      return;
-    }
-
     const fbCheck = normalizeAndValidateMasterLinkUrl(facebookUrl, 'Facebook');
-    if (!fbCheck.ok) {
-      setLinksValidationError(fbCheck.error || 'ลิงก์ Facebook ไม่ถูกต้อง');
-      return;
-    }
-
     const ttCheck = normalizeAndValidateMasterLinkUrl(tiktokUrl, 'TikTok');
-    if (!ttCheck.ok) {
-      setLinksValidationError(ttCheck.error || 'ลิงก์ TikTok ไม่ถูกต้อง');
-      return;
-    }
-
     const igCheck = normalizeAndValidateMasterLinkUrl(instagramUrl, 'Instagram');
-    if (!igCheck.ok) {
-      setLinksValidationError(igCheck.error || 'ลิงก์ Instagram ไม่ถูกต้อง');
+
+    const failedCheck = [driveCheck, ytCheck, fbCheck, ttCheck, igCheck].find((c) => !c.ok);
+    if (failedCheck) {
+      setLinksValidationError(failedCheck.error || 'รูปแบบลิงก์ไม่ถูกต้อง');
       return;
     }
 
@@ -266,9 +260,7 @@ export const EpisodeDetailModal: React.FC = () => {
     setPerformanceNote(normalizedNote);
 
     const prevDriveUrl = (episode.masterVideoInfo?.masterDriveUrl || '').trim();
-    const prevDriveFileId = (
-      episode.masterVideoInfo?.masterDriveFileId || ''
-    ).trim();
+    const prevDriveFileId = (episode.masterVideoInfo?.masterDriveFileId || '').trim();
     const didDriveUrlChange = normalizedDriveUrl !== prevDriveUrl;
 
     let masterMediaPatch: Partial<typeof episode.masterVideoInfo> = {};
@@ -282,8 +274,7 @@ export const EpisodeDetailModal: React.FC = () => {
         };
       } else {
         const extractedId = extractGoogleDriveFileId(normalizedDriveUrl) || '';
-        const isDifferentFile =
-          !prevDriveFileId || extractedId !== prevDriveFileId;
+        const isDifferentFile = !prevDriveFileId || extractedId !== prevDriveFileId;
         masterMediaPatch = isDifferentFile
           ? {
               masterDriveFileId: extractedId,
@@ -291,22 +282,24 @@ export const EpisodeDetailModal: React.FC = () => {
               masterSizeBytes: 0,
               masterUpdatedAt: new Date().toISOString(),
             }
-          : {
-              masterDriveFileId: extractedId,
-            };
+          : { masterDriveFileId: extractedId };
       }
     }
 
-    updateEpisodeMasterInfo(episode.id, {
-      masterDriveUrl: normalizedDriveUrl,
-      ...masterMediaPatch,
-      youtubeUrl: ytCheck.value,
-      facebookUrl: fbCheck.value,
-      tiktokUrl: ttCheck.value,
-      instagramUrl: igCheck.value,
-      viewsCount: episode.masterVideoInfo?.viewsCount || 0,
-      performanceNote: normalizedNote,
-    });
+    updateEpisodeMasterInfo(
+      episode.id,
+      {
+        masterDriveUrl: normalizedDriveUrl,
+        ...masterMediaPatch,
+        youtubeUrl: ytCheck.value,
+        facebookUrl: fbCheck.value,
+        tiktokUrl: ttCheck.value,
+        instagramUrl: igCheck.value,
+        viewsCount: episode.masterVideoInfo?.viewsCount || 0,
+        performanceNote: normalizedNote,
+      },
+      { expectedVersion: getExpectedVersion() }
+    );
     triggerLinksSavedNotice();
     triggerSavedNotice();
   };
@@ -442,30 +435,51 @@ export const EpisodeDetailModal: React.FC = () => {
       };
     });
 
-    saveEpisode({
-      ...episode,
-      title: cleanTitle,
-      seriesTitle: cleanSeriesTitle,
-      publishDate: cleanPublishDate,
-      publishSlot: draftPublishSlot,
-      rankings: resolvedDraftRankings,
-      masterVideoInfo: {
-        ...episode.masterVideoInfo,
-        masterFileName: nextMasterFileName,
+    saveEpisode(
+      {
+        ...episode,
+        title: cleanTitle,
+        seriesTitle: cleanSeriesTitle,
+        publishDate: cleanPublishDate,
+        publishSlot: draftPublishSlot,
+        rankings: resolvedDraftRankings,
+        masterVideoInfo: {
+          ...episode.masterVideoInfo,
+          masterFileName: nextMasterFileName,
+        },
       },
-    });
+      { expectedVersion: getExpectedVersion() }
+    );
     setIsEditMode(false);
     triggerSavedNotice();
   };
 
-  const handleCancelEdits = () => {
+  const handleReloadLatestEpisode = () => {
     setDraftTitle(episode.title || '');
     setDraftSeriesTitle(episode.seriesTitle || '');
     setDraftPublishDate(episode.publishDate || '');
     setDraftPublishSlot(episode.publishSlot || 'MORNING_0600');
     setDraftRankings(JSON.parse(JSON.stringify(episode.rankings || [])));
+    setMasterDriveUrl(masterDriveUrlFromEp);
+    setYoutubeUrl(youtubeUrlFromEp);
+    setFacebookUrl(facebookUrlFromEp);
+    setTiktokUrl(tiktokUrlFromEp);
+    setInstagramUrl(instagramUrlFromEp);
+    setPerformanceNote(performanceNoteFromEp);
+    markBaseVersion(episode.version ?? null);
+  };
+
+  const handleCancelEdits = () => {
+    handleReloadLatestEpisode();
     setIsEditMode(false);
   };
+
+  const makeLinkInputHandler =
+    (setter: React.Dispatch<React.SetStateAction<string>>) => (val: string) => {
+      setter(val);
+      setLinksValidationError(null);
+      setLinksSavedNotice(false);
+    };
 
   const currentPickingSlot = draftRankings.find(
     (s) => s.rank === pickerTargetRank
@@ -532,6 +546,11 @@ export const EpisodeDetailModal: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {!isEditMode ? (
                 <>
+                  <EpisodePublishToggleButton
+                    episode={episode}
+                    variant="detail"
+                    expectedVersion={getExpectedVersion()}
+                  />
                   <EpisodeZipActionButton episode={episode} variant="detail" />
                   <EpisodeShareLinkButton episode={episode} variant="detail" />
                   <button
@@ -588,6 +607,15 @@ export const EpisodeDetailModal: React.FC = () => {
         }
       >
         <div className="space-y-4">
+          <SoftPresenceBanner
+            peers={presencePeers}
+            hasCloudDrift={hasCloudDrift}
+            cloudVersion={episode.version}
+            cloudUpdatedAt={episode.updatedAt}
+            cloudUpdatedByName={episode.updatedByName}
+            onReloadLatest={handleReloadLatestEpisode}
+          />
+
           {savedNotice && (
             <div className="px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center justify-between">
               <span>บันทึกข้อมูลเรียบร้อยแล้ว</span>
@@ -708,41 +736,17 @@ export const EpisodeDetailModal: React.FC = () => {
 
                       <EpisodeMasterLinksForm
                         masterDriveUrl={masterDriveUrl}
-                        onChangeMasterDriveUrl={(val) => {
-                          setMasterDriveUrl(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangeMasterDriveUrl={makeLinkInputHandler(setMasterDriveUrl)}
                         youtubeUrl={youtubeUrl}
-                        onChangeYoutubeUrl={(val) => {
-                          setYoutubeUrl(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangeYoutubeUrl={makeLinkInputHandler(setYoutubeUrl)}
                         facebookUrl={facebookUrl}
-                        onChangeFacebookUrl={(val) => {
-                          setFacebookUrl(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangeFacebookUrl={makeLinkInputHandler(setFacebookUrl)}
                         tiktokUrl={tiktokUrl}
-                        onChangeTiktokUrl={(val) => {
-                          setTiktokUrl(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangeTiktokUrl={makeLinkInputHandler(setTiktokUrl)}
                         instagramUrl={instagramUrl}
-                        onChangeInstagramUrl={(val) => {
-                          setInstagramUrl(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangeInstagramUrl={makeLinkInputHandler(setInstagramUrl)}
                         performanceNote={performanceNote}
-                        onChangePerformanceNote={(val) => {
-                          setPerformanceNote(val);
-                          setLinksValidationError(null);
-                          setLinksSavedNotice(false);
-                        }}
+                        onChangePerformanceNote={makeLinkInputHandler(setPerformanceNote)}
                         onSubmit={handleSaveMasterLinks}
                         isSaved={linksSavedNotice}
                         validationError={linksValidationError}

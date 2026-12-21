@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BatchChunkProgress, firestoreService } from '../../firebase/firestoreService';
 import { isStagingTagId, normalizeFootageTags, STAGING_TAG_ID } from '../../services/seedData';
 import { Footage } from '../../types/footage.types';
-import { RawSource, SourcePlatform } from '../../types/source.types';
+import { RawSource } from '../../types/source.types';
 import { CategoryTag } from '../../types/tag.types';
 import { getReferenceTodayDate } from '../../utils/cooldownCalculator';
 import {
@@ -13,8 +13,19 @@ import {
 import {
   BatchDeleteFootageResult,
   QuickSortUndoRecord,
-  SplitClipDraft,
 } from './cms.types';
+import {
+  isCmsVersionConflictError,
+  VersionGuardSaveOptions,
+} from '../../types/concurrency.types';
+import { useCMSSourceActions } from './useCMSSourceActions';
+import { FootageActorSnapshot } from '../../types/transaction.types';
+import { recordFootageTransactions } from '../../services/footageTransactionService';
+import {
+  buildCreatorFields,
+  buildFootageUpdateTransaction,
+  formatTagNameList,
+} from './footageTransactionHelpers';
 
 interface UseCMSFootageActionsParams {
   footage: Footage[];
@@ -22,6 +33,7 @@ interface UseCMSFootageActionsParams {
   sources: RawSource[];
   setSources: React.Dispatch<React.SetStateAction<RawSource[]>>;
   tagMap: Record<string, CategoryTag>;
+  currentActor: FootageActorSnapshot | null;
   setSelectedFootageIdsForBatch: React.Dispatch<React.SetStateAction<string[]>>;
   setActiveDragFootageIds: React.Dispatch<React.SetStateAction<string[]>>;
 }
@@ -32,6 +44,7 @@ export function useCMSFootageActions({
   sources,
   setSources,
   tagMap,
+  currentActor,
   setSelectedFootageIdsForBatch,
   setActiveDragFootageIds,
 }: UseCMSFootageActionsParams) {
@@ -80,6 +93,7 @@ export function useCMSFootageActions({
       standardFileName,
       mascotNotes: payload.mascotNotes.trim(),
       createdAt: getReferenceTodayDate(),
+      ...buildCreatorFields(currentActor),
     };
     const nextFootageList = [newFootage, ...footageRef.current];
     footageRef.current = nextFootageList;
@@ -87,146 +101,36 @@ export function useCMSFootageActions({
     firestoreService
       .saveFootage(newFootage)
       .catch((err) => console.warn('Firestore addDirectFootage error:', err));
+    void recordFootageTransactions(
+      [
+        {
+          footageId: newFootage.id,
+          footageTitle: newFootage.title,
+          actionType: 'CREATE',
+          sourceFlow: 'DIRECT_1_TO_1',
+          summary: `เพิ่มฟุตใหม่ (1:1) · ${formatTagNameList(newFootage.tags, tagMap)}`,
+          changes: { tags: newFootage.tags },
+        },
+      ],
+      currentActor
+    );
     return newFootage;
   };
 
-  // Flow B: 1-to-Many Source Splitter (New Source + N Footages)
-  const createSourceWithSplitFootage = (
-    sourcePayload: {
-      title: string;
-      originalUrl: string;
-      platform: SourcePlatform;
-      channelOrCreator: string;
-      totalDuration?: string;
-      tags: string[];
-      driveFolderUrl?: string;
-      notes: string;
-    },
-    clips: SplitClipDraft[]
-  ) => {
-    const nextSourceId = generateNextId('SRC', sourcesRef.current.map((s) => s.id));
-    const currentFootageIds = footageRef.current.map((f) => f.id);
-    const createdFootage: Footage[] = [];
-
-    for (const clip of clips) {
-      if (!clip.title.trim()) continue;
-      const nextFtId = generateNextId('FT', [
-        ...currentFootageIds,
-        ...createdFootage.map((c) => c.id),
-      ]);
-      const mergedTags = normalizeFootageTags([...sourcePayload.tags, ...clip.tags]);
-      const ftItem: Footage = {
-        id: nextFtId,
-        title: clip.title.trim(),
-        ingestionFlow: 'SPLIT_1_TO_N',
-        sourceId: nextSourceId,
-        originalUrl: sourcePayload.originalUrl.trim(),
-        timestampRange: clip.timestampRange.trim() || '00:00 - 00:35',
-        durationSec: 35,
-        tags: mergedTags,
-        driveFileUrl: clip.driveFileUrl?.trim() || '',
-        standardFileName: generateStandardFileName(nextFtId, clip.title),
-        mascotNotes: clip.mascotNotes.trim(),
-        createdAt: getReferenceTodayDate(),
-      };
-      createdFootage.push(ftItem);
-    }
-
-    const newSource: RawSource = {
-      id: nextSourceId,
-      title: sourcePayload.title.trim(),
-      originalUrl: sourcePayload.originalUrl.trim(),
-      platform: sourcePayload.platform,
-      channelOrCreator: sourcePayload.channelOrCreator.trim() || 'ไม่ระบุช่องต้นทาง',
-      totalDuration: sourcePayload.totalDuration?.trim() || '01:00:00',
-      tags: sourcePayload.tags,
-      driveFolderUrl: sourcePayload.driveFolderUrl?.trim() || '',
-      notes: sourcePayload.notes.trim(),
-      createdAt: getReferenceTodayDate(),
-      splitFootageIds: createdFootage.map((f) => f.id),
-    };
-
-    const nextSources = [newSource, ...sourcesRef.current];
-    sourcesRef.current = nextSources;
-    setSources(nextSources);
-    firestoreService
-      .saveSource(newSource)
-      .catch((err) => console.warn('Firestore saveSource error:', err));
-
-    if (createdFootage.length > 0) {
-      const nextFootageList = [...createdFootage, ...footageRef.current];
-      footageRef.current = nextFootageList;
-      setFootage(nextFootageList);
-      firestoreService
-        .batchSaveFootages(createdFootage)
-        .catch((err) => console.warn('Firestore split footage batch save error:', err));
-    }
-
-    return { source: newSource, createdFootage };
-  };
-
-  // Flow B Continuation
-  const appendSplitFootageToSource = (sourceId: string, clips: SplitClipDraft[]): Footage[] => {
-    const targetSource = sourcesRef.current.find((s) => s.id === sourceId);
-    if (!targetSource) return [];
-
-    const currentFootageIds = footageRef.current.map((f) => f.id);
-    const createdFootage: Footage[] = [];
-
-    for (const clip of clips) {
-      if (!clip.title.trim()) continue;
-      const nextFtId = generateNextId('FT', [
-        ...currentFootageIds,
-        ...createdFootage.map((c) => c.id),
-      ]);
-      const mergedTags = normalizeFootageTags([...targetSource.tags, ...clip.tags]);
-      const ftItem: Footage = {
-        id: nextFtId,
-        title: clip.title.trim(),
-        ingestionFlow: 'SPLIT_1_TO_N',
-        sourceId: targetSource.id,
-        originalUrl: targetSource.originalUrl,
-        timestampRange: clip.timestampRange.trim() || '00:00 - 00:35',
-        durationSec: 35,
-        tags: mergedTags,
-        driveFileUrl: clip.driveFileUrl?.trim() || '',
-        standardFileName: generateStandardFileName(nextFtId, clip.title),
-        mascotNotes: clip.mascotNotes.trim(),
-        createdAt: getReferenceTodayDate(),
-      };
-      createdFootage.push(ftItem);
-    }
-
-    if (createdFootage.length > 0) {
-      const nextFootageList = [...createdFootage, ...footageRef.current];
-      footageRef.current = nextFootageList;
-      setFootage(nextFootageList);
-      firestoreService
-        .batchSaveFootages(createdFootage)
-        .catch((err) => console.warn('Firestore append footage batch save error:', err));
-
-      const updatedSource: RawSource = {
-        ...targetSource,
-        splitFootageIds: [...targetSource.splitFootageIds, ...createdFootage.map((c) => c.id)],
-      };
-
-      const nextSources = sourcesRef.current.map((src) =>
-        src.id === sourceId ? updatedSource : src
-      );
-      sourcesRef.current = nextSources;
-      setSources(nextSources);
-      firestoreService
-        .saveSource(updatedSource)
-        .catch((err) => console.warn('Firestore update source splitFootageIds error:', err));
-    }
-
-    return createdFootage;
-  };
+  // Flow B: 1-to-Many Source Actions (delegated to modular hook)
+  const sourceActions = useCMSSourceActions({
+    footageRef,
+    setFootage,
+    sourcesRef,
+    setSources,
+    currentActor,
+  });
 
   const updateFootage = async (
     id: string,
-    updates: Partial<Footage>
-  ): Promise<{ ok: boolean; error?: string }> => {
+    updates: Partial<Footage>,
+    options?: VersionGuardSaveOptions
+  ): Promise<{ ok: boolean; isConflict?: boolean; version?: number; error?: string }> => {
     const target = footageRef.current.find((ft) => ft.id === id);
     if (!target) {
       return { ok: false, error: 'ไม่พบข้อมูลฟุตเทจที่ต้องการบันทึก' };
@@ -240,16 +144,61 @@ export function useCMSFootageActions({
       ...updates,
       tags: nextTags,
       standardFileName: generateStandardFileName(target.id, nextTitle),
+      // Preserve immutable original creator attribution
+      createdByUserId: target.createdByUserId,
+      createdByName: target.createdByName,
+      createdByEmail: target.createdByEmail,
+      createdByAvatarUrl: target.createdByAvatarUrl,
     };
+
+    const expectedVersion =
+      options?.expectedVersion !== undefined
+        ? options.expectedVersion
+        : typeof target.version === 'number'
+        ? target.version
+        : null;
 
     const nextFootageList = footageRef.current.map((ft) => (ft.id === id ? updatedFt : ft));
     footageRef.current = nextFootageList;
     setFootage(nextFootageList);
 
     try {
-      await firestoreService.saveFootage(updatedFt);
-      return { ok: true };
+      const commitMeta = await firestoreService.saveFootage(updatedFt, {
+        expectedVersion,
+        forceOverwrite: options?.forceOverwrite,
+      });
+      if (commitMeta) {
+        setFootage((prev) => {
+          const stamped = prev.map((ft) =>
+            ft.id === id
+              ? {
+                  ...ft,
+                  version: commitMeta.version,
+                  updatedAt: commitMeta.updatedAt,
+                  updatedByName: commitMeta.updatedByName ?? ft.updatedByName,
+                  updatedByEmail: commitMeta.updatedByEmail ?? ft.updatedByEmail,
+                }
+              : ft
+          );
+          footageRef.current = stamped;
+          return stamped;
+        });
+      }
+      const txEntry = buildFootageUpdateTransaction(target, updatedFt, tagMap);
+      if (txEntry) {
+        void recordFootageTransactions([txEntry], currentActor);
+      }
+      return { ok: true, version: commitMeta?.version };
     } catch (err) {
+      if (isCmsVersionConflictError(err)) {
+        const serverFt = err.conflict.serverRecord as Footage;
+        setFootage((prev) => {
+          const reverted = prev.map((ft) => (ft.id === id ? serverFt : ft));
+          footageRef.current = reverted;
+          return reverted;
+        });
+        return { ok: false, isConflict: true, error: err.message };
+      }
       console.warn('Firestore updateFootage error:', err);
       const message =
         err instanceof Error && err.message
@@ -260,12 +209,31 @@ export function useCMSFootageActions({
   };
 
   const deleteFootage = (id: string) => {
+    const deletedTarget = footageRef.current.find((ft) => ft.id === id);
     const nextFootageList = footageRef.current.filter((ft) => ft.id !== id);
     footageRef.current = nextFootageList;
     setFootage(nextFootageList);
     firestoreService
       .deleteFootage(id)
       .catch((err) => console.warn('Firestore deleteFootage error:', err));
+    if (deletedTarget) {
+      void recordFootageTransactions(
+        [
+          {
+            footageId: deletedTarget.id,
+            footageTitle: deletedTarget.title,
+            actionType: 'DELETE',
+            sourceFlow: 'SINGLE_DELETE',
+            summary: `ลบฟุตออกจากคลัง`,
+            changes: {
+              createdByName: deletedTarget.createdByName || null,
+              tags: deletedTarget.tags,
+            },
+          },
+        ],
+        currentActor
+      );
+    }
 
     const affectedSources = sourcesRef.current.filter((src) =>
       src.splitFootageIds.includes(id)
@@ -329,6 +297,7 @@ export function useCMSFootageActions({
         standardFileName,
         mascotNotes: (item.mascotNotes || '').trim(),
         createdAt: getReferenceTodayDate(),
+        ...buildCreatorFields(currentActor),
       };
       newItems.push(newFootage);
     }
@@ -343,6 +312,18 @@ export function useCMSFootageActions({
       } catch (err) {
         console.warn('Firestore batchSaveFootages error:', err);
       }
+
+      void recordFootageTransactions(
+        newItems.map((ft) => ({
+          footageId: ft.id,
+          footageTitle: ft.title,
+          actionType: 'CREATE',
+          sourceFlow: 'BATCH_IMPORT',
+          summary: `นำเข้าฟุตแบบชุด (${newItems.length} คลิป) · ${formatTagNameList(ft.tags, tagMap)}`,
+          changes: { tags: ft.tags, batchSize: newItems.length },
+        })),
+        currentActor
+      );
     }
 
     return newItems;
@@ -385,6 +366,22 @@ export function useCMSFootageActions({
       } catch (err) {
         console.warn('Firestore batch update tags error:', err);
       }
+
+      const targetLabel = formatTagNameList(newTags, tagMap);
+      void recordFootageTransactions(
+        updatedFootages.map((ft) => ({
+          footageId: ft.id,
+          footageTitle: ft.title,
+          actionType: 'TAG_MOVE',
+          sourceFlow: 'BATCH_TAG',
+          summary:
+            mode === 'REPLACE'
+              ? `เปลี่ยนหมวดหมู่แบบชุดเป็น ${targetLabel}`
+              : `เพิ่มหมวดหมู่แบบชุด ${targetLabel}`,
+          changes: { mode, tags: ft.tags },
+        })),
+        currentActor
+      );
     }
   };
 
@@ -397,6 +394,7 @@ export function useCMSFootageActions({
       return { deletedCount: 0, cloudSynced: true };
     }
     const targetSet = new Set(footageIds);
+    const deletedSnapshots = footageRef.current.filter((ft) => targetSet.has(ft.id));
     const nextFootageList = footageRef.current.filter((ft) => !targetSet.has(ft.id));
     footageRef.current = nextFootageList;
     setFootage(nextFootageList);
@@ -423,6 +421,22 @@ export function useCMSFootageActions({
           await firestoreService.batchSaveSources(modifiedSources);
         }
       });
+      if (deletedSnapshots.length > 0) {
+        void recordFootageTransactions(
+          deletedSnapshots.map((ft) => ({
+            footageId: ft.id,
+            footageTitle: ft.title,
+            actionType: 'DELETE',
+            sourceFlow: 'BATCH_DELETE',
+            summary: `ลบฟุตแบบชุด (${deletedSnapshots.length} คลิป)`,
+            changes: {
+              createdByName: ft.createdByName || null,
+              batchSize: deletedSnapshots.length,
+            },
+          })),
+          currentActor
+        );
+      }
       return {
         deletedCount: footageIds.length,
         cloudSynced: true,
@@ -444,97 +458,6 @@ export function useCMSFootageActions({
         cloudError: friendlyError,
       };
     }
-  };
-
-  // Batch Create Multiple 1:N Sources + Split Footages at once (for Google Drive 1:N Importer)
-  const batchCreateSourcesWithSplitFootage = (
-    groups: Array<{
-      sourcePayload: {
-        title: string;
-        originalUrl: string;
-        platform: SourcePlatform;
-        channelOrCreator: string;
-        totalDuration?: string;
-        tags: string[];
-        driveFolderUrl?: string;
-        notes: string;
-      };
-      clips: SplitClipDraft[];
-    }>
-  ): { createdSources: RawSource[]; createdFootage: Footage[] } => {
-    if (!groups || groups.length === 0) {
-      return { createdSources: [], createdFootage: [] };
-    }
-
-    const accumulatedSourceIds = sourcesRef.current.map((s) => s.id);
-    const accumulatedFootageIds = footageRef.current.map((f) => f.id);
-    const allNewSources: RawSource[] = [];
-    const allNewFootage: Footage[] = [];
-
-    for (const grp of groups) {
-      const { sourcePayload, clips } = grp;
-      const nextSourceId = generateNextId('SRC', accumulatedSourceIds);
-      accumulatedSourceIds.push(nextSourceId);
-
-      const groupFootage: Footage[] = [];
-      for (const clip of clips) {
-        if (!clip.title.trim()) continue;
-        const nextFtId = generateNextId('FT', accumulatedFootageIds);
-        accumulatedFootageIds.push(nextFtId);
-
-        const mergedTags = normalizeFootageTags([...sourcePayload.tags, ...clip.tags]);
-        const ftItem: Footage = {
-          id: nextFtId,
-          title: clip.title.trim(),
-          ingestionFlow: 'SPLIT_1_TO_N',
-          sourceId: nextSourceId,
-          originalUrl: sourcePayload.originalUrl.trim(),
-          timestampRange: clip.timestampRange.trim() || '00:00 - 00:35',
-          durationSec: 35,
-          tags: mergedTags,
-          driveFileUrl: clip.driveFileUrl?.trim() || '',
-          standardFileName: generateStandardFileName(nextFtId, clip.title),
-          mascotNotes: clip.mascotNotes.trim(),
-          createdAt: getReferenceTodayDate(),
-        };
-        groupFootage.push(ftItem);
-        allNewFootage.push(ftItem);
-      }
-
-      const newSource: RawSource = {
-        id: nextSourceId,
-        title: sourcePayload.title.trim(),
-        originalUrl: sourcePayload.originalUrl.trim(),
-        platform: sourcePayload.platform,
-        channelOrCreator: sourcePayload.channelOrCreator.trim() || 'ไม่ระบุช่องต้นทาง',
-        totalDuration: sourcePayload.totalDuration?.trim() || '01:00:00',
-        tags: sourcePayload.tags,
-        driveFolderUrl: sourcePayload.driveFolderUrl?.trim() || '',
-        notes: sourcePayload.notes.trim(),
-        createdAt: getReferenceTodayDate(),
-        splitFootageIds: groupFootage.map((f) => f.id),
-      };
-      allNewSources.push(newSource);
-    }
-
-    if (allNewSources.length > 0) {
-      const nextSources = [...allNewSources, ...sourcesRef.current];
-      sourcesRef.current = nextSources;
-      setSources(nextSources);
-      firestoreService
-        .batchSaveSources(allNewSources)
-        .catch((err) => console.warn('Firestore batch 1:N sources save error:', err));
-    }
-    if (allNewFootage.length > 0) {
-      const nextFootageList = [...allNewFootage, ...footageRef.current];
-      footageRef.current = nextFootageList;
-      setFootage(nextFootageList);
-      firestoreService
-        .batchSaveFootages(allNewFootage)
-        .catch((err) => console.warn('Firestore batch 1:N footage save error:', err));
-    }
-
-    return { createdSources: allNewSources, createdFootage: allNewFootage };
   };
 
   // Quick-Sort Assign Category (REPLACE mode + Auto-exit Staging + Snapshot for 1-Click Undo)
@@ -573,19 +496,35 @@ export function useCMSFootageActions({
     footageRef.current = nextList;
     setFootage(nextList);
 
-    if (updatedFootages.length > 0) {
-      firestoreService
-        .batchSaveFootages(updatedFootages)
-        .catch((err) => console.warn('Firestore quickAssignCategoryToFootage error:', err));
-    }
-
-    setSelectedFootageIdsForBatch((prev) => prev.filter((id) => !targetSet.has(id)));
-    setActiveDragFootageIds([]);
-
     const parentTag = targetTag.parentId ? tagMap[targetTag.parentId] : null;
     const displayTagName = parentTag
       ? `#${parentTag.name} ➔ ${targetTag.name}`
       : `#${targetTag.name}`;
+
+    if (updatedFootages.length > 0) {
+      firestoreService
+        .batchSaveFootages(updatedFootages)
+        .catch((err) => console.warn('Firestore quickAssignCategoryToFootage error:', err));
+
+      void recordFootageTransactions(
+        updatedFootages.map((ft) => ({
+          footageId: ft.id,
+          footageTitle: ft.title,
+          actionType: 'TAG_MOVE',
+          sourceFlow: 'QUICK_SORT',
+          summary: `จัดหมวดด่วนไปที่ ${displayTagName}`,
+          changes: {
+            fromTags: previousTagsByFootageId[ft.id] || [],
+            toTags: assignedTags,
+            targetTagName: displayTagName,
+          },
+        })),
+        currentActor
+      );
+    }
+
+    setSelectedFootageIdsForBatch((prev) => prev.filter((id) => !targetSet.has(id)));
+    setActiveDragFootageIds([]);
 
     setLastQuickSortUndoRecord({
       id: `UNDO-${Date.now()}`,
@@ -626,6 +565,18 @@ export function useCMSFootageActions({
       firestoreService
         .batchSaveFootages(restoredFootages)
         .catch((err) => console.warn('Firestore undoLastQuickSort error:', err));
+
+      void recordFootageTransactions(
+        restoredFootages.map((ft) => ({
+          footageId: ft.id,
+          footageTitle: ft.title,
+          actionType: 'TAG_MOVE',
+          sourceFlow: 'UNDO_QUICK_SORT',
+          summary: `ย้อนกลับการจัดหมวดหมู่ (${formatTagNameList(ft.tags, tagMap)})`,
+          changes: { toTags: ft.tags },
+        })),
+        currentActor
+      );
     }
 
     setSelectedFootageIdsForBatch(targetIds);
@@ -688,6 +639,18 @@ export function useCMSFootageActions({
       } catch (err) {
         console.warn('Firestore batchSyncFootageTagsByMap error:', err);
       }
+
+      void recordFootageTransactions(
+        updatedFootages.map((ft) => ({
+          footageId: ft.id,
+          footageTitle: ft.title,
+          actionType: 'TAG_MOVE',
+          sourceFlow: 'SHEET_TAG_SYNC',
+          summary: `ซิงก์หมวดหมู่ (${formatTagNameList(ft.tags, tagMap)})`,
+          changes: { tags: ft.tags },
+        })),
+        currentActor
+      );
     }
   };
 
@@ -723,6 +686,18 @@ export function useCMSFootageActions({
       console.warn('Firestore batchSyncFootageCreatedAtByMap error:', err);
     }
 
+    void recordFootageTransactions(
+      updatedFootages.map((ft) => ({
+        footageId: ft.id,
+        footageTitle: ft.title,
+        actionType: 'UPDATE',
+        sourceFlow: 'DATE_SYNC',
+        summary: `ปรับวันที่สร้างเป็น ${ft.createdAt}`,
+        changes: { createdAt: ft.createdAt },
+      })),
+      currentActor
+    );
+
     return updatedFootages.length;
   };
 
@@ -754,14 +729,24 @@ export function useCMSFootageActions({
       console.warn('Firestore batchCleanExistingFootageTitles error:', err);
     }
 
+    void recordFootageTransactions(
+      updatedFootages.map((ft) => ({
+        footageId: ft.id,
+        footageTitle: ft.title,
+        actionType: 'UPDATE',
+        sourceFlow: 'TITLE_CLEANUP',
+        summary: `ทำความสะอาดชื่อคลิปอัตโนมัติ`,
+        changes: { title: ft.title },
+      })),
+      currentActor
+    );
+
     return updatedFootages.length;
   };
 
   return {
     addDirectFootage,
-    createSourceWithSplitFootage,
-    appendSplitFootageToSource,
-    batchCreateSourcesWithSplitFootage,
+    ...sourceActions,
     updateFootage,
     deleteFootage,
     batchAddDirectFootage,

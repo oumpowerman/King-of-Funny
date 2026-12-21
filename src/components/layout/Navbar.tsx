@@ -6,6 +6,7 @@ import {
   Zap,
   LayoutDashboard,
   Film,
+  History,
   ListOrdered,
   Archive,
   CheckCircle2,
@@ -23,6 +24,7 @@ const TAB_LABELS: Record<ActiveNavTab, { icon: LucideIcon; title: string; subtit
   SOURCE_SPLITTER: { icon: Scissors, title: 'คลังไลฟ์ / คลิปยาว', subtitle: 'Live Source & Video Clipper' },
   EPISODE_BUILDER: { icon: ListOrdered, title: 'จัดคลิป 5 อันดับ', subtitle: 'Episode Builder & Cooldown' },
   MASTER_ARCHIVE: { icon: Archive, title: 'คลังคลิปหลัก Master', subtitle: 'ภาพรวมสัดส่วนหมวดหมู่ & ความคุ้มค่าฟุตเทจ' },
+  FOOTAGE_ACTIVITY: { icon: History, title: 'ประวัติหาฟุต', subtitle: 'Transaction & ยอดรายคน' },
 };
 
 interface NavbarProps {

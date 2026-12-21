@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Film,
   FolderTree,
+  History,
   LayoutDashboard,
   ListOrdered,
   Lock,
@@ -24,6 +25,7 @@ import {
 } from './MissingDriveNotiIndicator';
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 import { CountUpNumber } from '../ui/CountUpNumber';
+import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 
 const SIDEBAR_SPRING = {
   type: 'spring' as const,
@@ -69,7 +71,7 @@ export const Sidebar: React.FC = () => {
     [missingDriveCount, untaggedCount, missingPunchlineCount]
   );
 
-  const { role, setIsAuthModalOpen } = useAuth();
+  const { role, studioMember, setIsAuthModalOpen } = useAuth();
   const [isHovered, setIsHovered] = useState(false);
   const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
   const hoverTimerRef = useRef<number | null>(null);
@@ -162,6 +164,12 @@ export const Sidebar: React.FC = () => {
       sublabel: 'สัดส่วนหมวด & ความคุ้มค่า',
       count: episodes.length,
       icon: <Archive className="w-4 h-4 shrink-0" />,
+    },
+    {
+      id: 'FOOTAGE_ACTIVITY',
+      label: 'ประวัติหาฟุต',
+      sublabel: 'Transaction & ยอดรายคน',
+      icon: <History className="w-4 h-4 shrink-0" />,
     },
   ];
 
@@ -612,14 +620,14 @@ export const Sidebar: React.FC = () => {
             </AnimatePresence>
           </button>
 
-          {/* User Role & Auth Switcher */}
+          {/* Verified User Account & Role */}
           <button
             type="button"
             onClick={() => {
               setIsAuthModalOpen(true);
               handleCollapseImmediate();
             }}
-            title="จัดการบัญชีผู้ใช้งาน และสลับสิทธิ์ Admin / Editor"
+            title={`${studioMember?.displayName || 'บัญชีผู้ใช้งาน'} (${role === 'ADMIN' ? 'Admin' : 'Editor'}) · จัดการบัญชีและ Google Drive`}
             className={`h-8 flex items-center text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-indigo-900 rounded-xl transition-colors overflow-hidden cursor-pointer ${
               isHovered
                 ? 'w-full justify-between gap-2 px-2.5'
@@ -632,10 +640,16 @@ export const Sidebar: React.FC = () => {
               }`}
             >
               <span className="w-5 flex items-center justify-center shrink-0">
-                {role === 'ADMIN' ? (
-                  <ShieldCheck className="w-4 h-4 text-purple-500 shrink-0" />
+                {studioMember ? (
+                  <StudioMemberAvatar
+                    name={studioMember.displayName}
+                    avatarUrl={studioMember.avatarUrl}
+                    size="xs"
+                  />
+                ) : role === 'ADMIN' ? (
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
                 ) : (
-                  <Lock className="w-4 h-4 text-sky-500 shrink-0" />
+                  <Lock className="w-4 h-4 text-sky-600 shrink-0" />
                 )}
               </span>
               <AnimatePresence initial={false}>
@@ -648,7 +662,7 @@ export const Sidebar: React.FC = () => {
                     transition={{ duration: 0.18, ease: TEXT_EASE }}
                     className="truncate font-semibold"
                   >
-                    สิทธิ์ผู้ใช้งาน
+                    {studioMember?.displayName || 'บัญชีผู้ใช้งาน'}
                   </motion.span>
                 )}
               </AnimatePresence>

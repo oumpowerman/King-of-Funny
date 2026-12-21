@@ -213,7 +213,15 @@ export async function fetchCmsTableDelta<T>(
     const rows = (data || []) as SqlJsonRow<T>[];
     for (let i = 0; i < rows.length; i++) {
       if (rows[i] && rows[i].data) {
-        results.push(rows[i].data);
+        const record = rows[i].data as Record<string, unknown>;
+        if (!record.updatedAt && rows[i].updated_at) {
+          results.push({
+            ...rows[i].data,
+            updatedAt: rows[i].updated_at,
+          });
+        } else {
+          results.push(rows[i].data);
+        }
       }
     }
 
@@ -238,7 +246,7 @@ export async function fetchCmsSingleRow<T>(
 
   const { data, error } = await client
     .from(tableName)
-    .select('data')
+    .select('updated_at, data')
     .eq('id', id)
     .maybeSingle();
 
@@ -246,6 +254,13 @@ export async function fetchCmsSingleRow<T>(
     throw new Error(`[Supabase ${tableName}/${id}] ${error.message}`);
   }
   if (!data || !data.data) return null;
+  const record = data.data as Record<string, unknown>;
+  if (!record.updatedAt && typeof data.updated_at === 'string') {
+    return {
+      ...(data.data as T),
+      updatedAt: data.updated_at,
+    };
+  }
   return data.data as T;
 }
 

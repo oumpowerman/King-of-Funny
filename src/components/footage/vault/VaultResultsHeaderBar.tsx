@@ -4,6 +4,7 @@ import {
   CheckSquare,
   LayoutGrid,
   List,
+  Loader2,
   Square,
 } from 'lucide-react';
 import type { FootageLibrarySortBy } from '../../ui/SearchFilterBar';
@@ -27,6 +28,7 @@ export interface VaultResultsHeaderBarProps {
   onViewModeChange: (mode: VaultViewMode) => void;
   sortBy?: FootageLibrarySortBy;
   onSortByChange?: (sort: FootageLibrarySortBy) => void;
+  isServerFetching?: boolean;
 }
 
 export const VaultResultsHeaderBar: React.FC<VaultResultsHeaderBarProps> = ({
@@ -39,6 +41,7 @@ export const VaultResultsHeaderBar: React.FC<VaultResultsHeaderBarProps> = ({
   onViewModeChange,
   sortBy,
   onSortByChange,
+  isServerFetching = false,
 }) => {
   const isCustomScope = activeScopeDescription.key !== 'ALL_VAULT';
 
@@ -59,6 +62,12 @@ export const VaultResultsHeaderBar: React.FC<VaultResultsHeaderBarProps> = ({
         <span className="font-extrabold text-xs sm:text-sm text-slate-900 font-mono tabular-nums whitespace-nowrap">
           <AnimatedMetricNumber value={filteredCount} suffix=" คลิป" />
         </span>
+        {isServerFetching && (
+          <Loader2
+            className="w-3.5 h-3.5 text-indigo-600 animate-spin shrink-0"
+            aria-label="กำลังค้นหาจาก Server"
+          />
+        )}
       </div>
 
       {/* Right: Sort Selector + Select Current Page + View Mode Switcher */}

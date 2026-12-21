@@ -20,7 +20,10 @@ import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
 import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
-import { evaluateEpisodeProductionReadiness } from '../../../../utils/episodeProductionReadiness';
+import {
+  evaluateEpisodeProductionReadiness,
+  isEpisodePublishedOrUploaded,
+} from '../../../../utils/episodeProductionReadiness';
 import {
   formatEpisodeSequenceIssueTooltip,
   formatEpisodeSkippedBeforeLabel,
@@ -48,6 +51,7 @@ import {
 } from './EpisodeReadinessIndicators';
 import { EpisodeZipActionButton } from './EpisodeZipActionButton';
 import { EpisodeShareLinkButton } from './EpisodeShareLinkButton';
+import { EpisodePublishToggleButton } from './EpisodePublishToggleButton';
 import type { Episode } from '../../../../types/episode.types';
 import type { EpisodeFootageMix } from '../hooks/useMasterArchiveMetrics';
 
@@ -199,8 +203,9 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
           const epCoverErr =
             cardCoverError?.episodeId === ep.id ? cardCoverError.message : null;
 
+          const isPublishedOrUploaded = isEpisodePublishedOrUploaded(ep);
           const isCompleteGreenCard =
-            readiness.isFullyComplete &&
+            (readiness.isFullyComplete || isPublishedOrUploaded) &&
             !seqIssue?.isDuplicate &&
             !(seqIssue && seqIssue.skippedBeforeNos.length > 0);
 
@@ -211,7 +216,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                   ? 'border-rose-300 hover:border-rose-400 ring-2 ring-rose-200/80 shadow-[0_0_22px_-4px_rgba(244,63,94,0.38)]'
                   : seqIssue && seqIssue.skippedBeforeNos.length > 0
                   ? 'border-amber-300 hover:border-amber-400 ring-2 ring-amber-200/80 shadow-[0_0_22px_-4px_rgba(245,158,11,0.36)]'
-                  : !completeness.isComplete
+                  : !completeness.isComplete && !isPublishedOrUploaded
                   ? 'border-amber-200/90 hover:border-amber-300'
                   : 'border-white/90 hover:border-indigo-200/90'
               }`;
@@ -513,6 +518,7 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <EpisodePublishToggleButton episode={ep} variant="card" />
                       <EpisodeShareLinkButton episode={ep} variant="card" />
                       <EpisodeZipActionButton episode={ep} variant="card" />
                       <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors shrink-0" />

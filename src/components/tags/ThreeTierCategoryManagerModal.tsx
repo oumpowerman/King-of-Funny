@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, GitMerge, Tags, X } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
+import { useAuth } from '../../context/AuthContext';
 import { CategoryTier } from '../../types/tag.types';
 import { BaseModal } from '../ui/BaseModal';
 import { Tab1StatusRulesConfig } from './tabs/Tab1StatusRulesConfig';
@@ -28,6 +29,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
     threeTierStudioTab,
     setThreeTierStudioTab,
   } = useCMS();
+  const { isAdmin } = useAuth();
 
   const {
     isThreeTierManagerOpen,
@@ -144,7 +146,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
   };
 
   const handleRequestClearAllClips = () => {
-    if (isBatchMovingTags) return;
+    if (isBatchMovingTags || !isAdmin) return;
     setIsThreeTierManagerOpen(false);
     setIsClearClipsModalOpen(true);
   };
@@ -197,6 +199,7 @@ export const ThreeTierCategoryManagerModal: React.FC = () => {
             duplicateGroupsCount={duplicateGroupsCount}
             isDeduplicatingTags={isDeduplicatingTags}
             onRunDeduplicateTags={handleRunDeduplicateTags}
+            isAdmin={isAdmin}
           />
         }
         headerContent={

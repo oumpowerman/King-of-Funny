@@ -35,6 +35,14 @@ export interface Footage {
   punchlineNote?: string; // คำสร้อยประจำฟุตเทจ (ซิงก์แบบ Realtime ไปยังทุก EP ที่ไม่ได้ล็อกค่า)
   mascotNotes: string; // Punchline / reaction guidance for the mascot narrator
   createdAt: string; // YYYY-MM-DD
+  createdByUserId?: string;
+  createdByName?: string;
+  createdByEmail?: string;
+  createdByAvatarUrl?: string;
+  version?: number;
+  updatedAt?: string;
+  updatedByName?: string;
+  updatedByEmail?: string;
 }
 
 export interface ComputedFootage extends Footage {

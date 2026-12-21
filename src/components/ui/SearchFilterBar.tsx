@@ -1,5 +1,5 @@
 import React from 'react';
-import { Filter, RotateCcw, Search, Tags, X } from 'lucide-react';
+import { Filter, RotateCcw, Search, Tags, User, X } from 'lucide-react';
 import { CooldownStatus, IngestionFlow } from '../../types/footage.types';
 import type { FootagePunchlineFilter } from '../footage/vault/vaultPunchlineFilter';
 import type {
@@ -39,6 +39,9 @@ interface SearchFilterBarProps {
   flowFilter: IngestionFlow | 'ALL';
   actionFilter: FootageActionFilter;
   onActionFilterChange: (filter: FootageActionFilter) => void;
+  creatorFilter?: string;
+  onCreatorFilterChange?: (creator: string) => void;
+  creatorOptions?: Array<{ name: string; count: number }>;
   punchlineFilter?: FootagePunchlineFilter;
   tagCountFilter?: FootageTagCountFilter;
   onTagCountFilterChange?: (filter: FootageTagCountFilter) => void;
@@ -113,6 +116,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   flowFilter,
   actionFilter,
   onActionFilterChange,
+  creatorFilter = 'ALL',
+  onCreatorFilterChange,
+  creatorOptions = [],
   punchlineFilter = 'ALL',
   tagCountFilter = 'ALL',
   onTagCountFilterChange,
@@ -127,6 +133,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     statusFilter !== 'ALL' ||
     flowFilter !== 'ALL' ||
     actionFilter !== 'ALL' ||
+    creatorFilter !== 'ALL' ||
     punchlineFilter !== 'ALL' ||
     tagCountFilter !== 'ALL';
 
@@ -184,6 +191,30 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               <option value="HIGH_VELOCITY_WARNING">คลิปใช้ถี่ / เฝ้าระวัง</option>
             </select>
           </div>
+
+          {onCreatorFilterChange && creatorOptions.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 flex-1 sm:flex-initial">
+              <User className="w-3.5 h-3.5 text-amber-600/80 hidden sm:inline shrink-0" />
+              <select
+                value={creatorFilter}
+                onChange={(e) => onCreatorFilterChange(e.target.value)}
+                className={`w-full sm:w-auto max-w-[200px] px-2.5 py-1.5 text-xs font-semibold border rounded-xl focus:outline-none cursor-pointer truncate transition-colors ${
+                  creatorFilter !== 'ALL'
+                    ? 'bg-amber-50/90 border-amber-300 text-amber-950 focus:border-amber-500'
+                    : 'bg-white/75 border-indigo-100/90 text-slate-800 focus:border-indigo-400'
+                }`}
+                aria-label="กรองตามผู้หาฟุต"
+                title="กรองฟุตเทจตามชื่อผู้หาฟุต"
+              >
+                <option value="ALL">ผู้หาฟุต: ทุกคน</option>
+                {creatorOptions.map((opt) => (
+                  <option key={opt.name} value={opt.name}>
+                    {opt.name} ({opt.count.toLocaleString()})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {hasActiveFilters && (
             <button

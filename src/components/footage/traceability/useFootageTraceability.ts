@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCMS } from '../../../context/CMSContext';
 import { useDebouncedCloudSync } from '../../../hooks/useDebouncedCloudSync';
+import { useEntitySoftPresence } from '../../../hooks/useEntitySoftPresence';
 import type { ComputedFootage, Footage } from '../../../types/footage.types';
 import { buildFootageCatchphraseUpdate } from '../../../utils/episodeScriptGenerator';
 import { generateStandardFileName } from '../../../utils/fileNameGenerator';
@@ -25,6 +26,28 @@ export function useFootageTraceability() {
     useState<TraceabilityTabId>('DETAILS_AND_TAGS');
   const [copiedFileName, setCopiedFileName] = useState(false);
 
+  const baseFootage = traceabilityFootageId
+    ? computedFootageMap[traceabilityFootageId] || null
+    : null;
+
+  // Track the Cloud version when this footage was opened or last committed by this user
+  const baseVersionByIdRef = useRef<Record<string, number | null>>({});
+
+  const commitFootageWithVersionGuard = useCallback(
+    async (id: string, patch: Partial<Footage>) => {
+      const expectedVersion =
+        baseVersionByIdRef.current[id] !== undefined
+          ? baseVersionByIdRef.current[id]
+          : null;
+      const result = await updateFootage(id, patch, { expectedVersion });
+      if (result.ok && typeof result.version === 'number') {
+        baseVersionByIdRef.current[id] = result.version;
+      }
+      return result;
+    },
+    [updateFootage]
+  );
+
   const {
     summary: syncSummary,
     getItemDraft,
@@ -34,15 +57,56 @@ export function useFootageTraceability() {
     flushAll,
     retryItem,
     retryAllFailed,
+    discardItem,
     resetSession,
   } = useDebouncedCloudSync<Footage>({
     delayMs: TRACEABILITY_DEBOUNCE_MS,
-    onCommit: updateFootage,
+    onCommit: commitFootageWithVersionGuard,
   });
 
-  const baseFootage = traceabilityFootageId
-    ? computedFootageMap[traceabilityFootageId] || null
-    : null;
+  const activeDraft = baseFootage ? getItemDraft(baseFootage.id) : undefined;
+  const hasActiveDraft = Boolean(
+    activeDraft && Object.keys(activeDraft).length > 0
+  );
+
+  // Initialize / advance baseVersion when opening or when Cloud updates cleanly while user isn't typing
+  useEffect(() => {
+    if (!baseFootage) return;
+    const currentCloudVersion =
+      typeof baseFootage.version === 'number' ? baseFootage.version : null;
+
+    if (baseVersionByIdRef.current[baseFootage.id] === undefined) {
+      baseVersionByIdRef.current[baseFootage.id] = currentCloudVersion;
+      return;
+    }
+
+    if (!hasActiveDraft && currentCloudVersion !== null) {
+      baseVersionByIdRef.current[baseFootage.id] = currentCloudVersion;
+    }
+  }, [baseFootage, hasActiveDraft]);
+
+  const hasCloudDrift = Boolean(
+    baseFootage &&
+      hasActiveDraft &&
+      typeof baseFootage.version === 'number' &&
+      typeof baseVersionByIdRef.current[baseFootage.id] === 'number' &&
+      baseFootage.version > (baseVersionByIdRef.current[baseFootage.id] as number)
+  );
+
+  const handleReloadLatestFromCloud = useCallback(() => {
+    if (!baseFootage) return;
+    discardItem(baseFootage.id);
+    baseVersionByIdRef.current[baseFootage.id] =
+      typeof baseFootage.version === 'number' ? baseFootage.version : null;
+  }, [baseFootage, discardItem]);
+
+  // Live Soft Presence via Supabase Realtime Presence (zero DB writes)
+  const { peers: presencePeers } = useEntitySoftPresence({
+    entityKind: 'footage',
+    entityId: baseFootage?.id || null,
+    mode: 'EDITING',
+    enabled: Boolean(baseFootage),
+  });
 
   // Merge active local draft so inputs remain 0ms responsive without Firestore snapshot jitter
   const footage = useMemo<ComputedFootage | null>(() => {
@@ -61,6 +125,7 @@ export function useFootageTraceability() {
   useEffect(() => {
     setCopiedFileName(false);
     if (!traceabilityFootageId) {
+      baseVersionByIdRef.current = {};
       resetSession();
     }
   }, [traceabilityFootageId, resetSession]);
@@ -183,6 +248,9 @@ export function useFootageTraceability() {
     syncSummary,
     currentSyncStatus,
     debounceMs: TRACEABILITY_DEBOUNCE_MS,
+    presencePeers,
+    hasCloudDrift,
+    handleReloadLatestFromCloud,
     handleClose,
     handleOpenParentSource,
     handleSelectEpisode,

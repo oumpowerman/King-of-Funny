@@ -260,7 +260,13 @@ export function subscribeCmsRealtimeTableEvents(
           return;
         }
 
-        const newRow = payload.new as Partial<SqlJsonRow> | undefined;
+        const newRow = payload.new as
+          | (Partial<SqlJsonRow> & {
+              version?: number;
+              updated_by_name?: string | null;
+              updated_by_email?: string | null;
+            })
+          | undefined;
         const rowId =
           typeof newRow?.id === 'string'
             ? newRow.id
@@ -269,13 +275,24 @@ export function subscribeCmsRealtimeTableEvents(
             : '';
 
         if (rowId && newRow?.data && typeof newRow.data === 'object') {
+          const mergedData: Record<string, unknown> = {
+            ...(newRow.data as Record<string, unknown>),
+            ...(typeof newRow.version === 'number' ? { version: newRow.version } : {}),
+            ...(typeof newRow.updated_at === 'string'
+              ? { updatedAt: newRow.updated_at }
+              : {}),
+            ...(newRow.updated_by_name ? { updatedByName: newRow.updated_by_name } : {}),
+            ...(newRow.updated_by_email
+              ? { updatedByEmail: newRow.updated_by_email }
+              : {}),
+          };
           onRowEvent({
             collection,
             eventType,
             id: rowId,
             updatedAt:
               typeof newRow.updated_at === 'string' ? newRow.updated_at : undefined,
-            data: newRow.data as Record<string, unknown>,
+            data: mergedData,
           });
         }
       }

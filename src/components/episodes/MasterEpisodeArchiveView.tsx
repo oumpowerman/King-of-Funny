@@ -201,6 +201,15 @@ export const MasterEpisodeArchiveView: React.FC = () => {
     completenessFilter,
     setCompletenessFilter,
     completenessCounts,
+    publishStatusFilter,
+    setPublishStatusFilter,
+    publishStatusCounts,
+    missingAssetFilters,
+    onToggleMissingAssetFilter,
+    onClearMissingAssetFilters,
+    missingAssetMatchMode,
+    setMissingAssetMatchMode,
+    missingAssetCounts,
     onlySequenceIssues,
     setOnlySequenceIssues,
     sequenceIssueEpisodeCount,
@@ -365,6 +374,15 @@ export const MasterEpisodeArchiveView: React.FC = () => {
               categoryRanking={categoryRanking}
               selectedFootageTagIds={selectedFootageTagIds}
               onToggleFootageTag={handleToggleFootageTag}
+              publishStatusFilter={publishStatusFilter}
+              onPublishStatusChange={setPublishStatusFilter}
+              publishStatusCounts={publishStatusCounts}
+              missingAssetFilters={missingAssetFilters}
+              onToggleMissingAssetFilter={onToggleMissingAssetFilter}
+              onClearMissingAssetFilters={onClearMissingAssetFilters}
+              missingAssetMatchMode={missingAssetMatchMode}
+              onChangeMissingAssetMatchMode={setMissingAssetMatchMode}
+              missingAssetCounts={missingAssetCounts}
               isThreeTierDrawerOpen={isThreeTierDrawerOpen}
               onToggleThreeTierDrawer={() =>
                 setIsThreeTierDrawerOpen((prev) => !prev)

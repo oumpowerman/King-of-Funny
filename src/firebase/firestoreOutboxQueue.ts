@@ -23,12 +23,20 @@ import {
   CMS_TABLES,
   upsertCmsSingleRow,
 } from './cmsSupabaseBackend';
+import { upsertCmsEntityWithVersionGuard } from './cmsSupabaseVersionGuard';
+import {
+  GuardedEntityKind,
+  GuardedEntityRecord,
+  isCmsVersionConflictError,
+} from '../types/concurrency.types';
+import { enqueueConflictItem } from '../services/cmsConflictBus';
 
 export interface OutboxEnqueueInput {
   collection: OutboxCollectionKey;
   action: 'upsert' | 'delete';
   entityId: string;
   payload?: Record<string, unknown>;
+  expectedVersion?: number | null;
   errorMessage?: string;
 }
 
@@ -147,6 +155,10 @@ export async function enqueueOutboxOperations(
         input.action === 'upsert' && input.payload
           ? (sanitizeForFirestore(input.payload) as Record<string, unknown>)
           : undefined,
+      expectedVersion:
+        prev?.expectedVersion !== undefined
+          ? prev.expectedVersion
+          : input.expectedVersion,
       createdAt: prev?.createdAt || nowIso,
       updatedAt: nowIso,
       retryCount: prev?.retryCount || 0,
@@ -246,10 +258,26 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
         Array<{ id: string; data: Record<string, unknown> }>
       >();
       const deletesByTable = new Map<string, string[]>();
+      const guardedUpserts: Array<{
+        kind: GuardedEntityKind;
+        collection: SyncCollectionKey;
+        entityId: string;
+        payload: Record<string, unknown>;
+        expectedVersion: number | null;
+      }> = [];
 
       const resolveTable = (col: OutboxCollectionKey): string => {
         if (col === 'settings') return CMS_TABLES.system_settings;
         return CMS_TABLES[col];
+      };
+
+      const resolveGuardedKind = (
+        col: OutboxCollectionKey
+      ): GuardedEntityKind | null => {
+        if (col === 'footages') return 'footage';
+        if (col === 'episodes') return 'episode';
+        if (col === 'sources') return 'source';
+        return null;
       };
 
       for (let i = 0; i < items.length; i++) {
@@ -273,13 +301,46 @@ export async function flushOutboxQueue(isManualTrigger = false): Promise<OutboxF
           deletesByTable.set(tableName, arr);
           deletedItems.push({ id: rec.entityId, col: rec.collection });
         } else if (rec.payload) {
-          const arr = upsertsByTable.get(tableName) || [];
-          arr.push({
-            id: rec.entityId,
-            data: { ...rec.payload, updatedAt: nowIso },
-          });
-          upsertsByTable.set(tableName, arr);
-          upsertedCols.add(rec.collection);
+          const guardedKind = resolveGuardedKind(rec.collection);
+          if (guardedKind && rec.expectedVersion !== undefined) {
+            guardedUpserts.push({
+              kind: guardedKind,
+              collection: rec.collection,
+              entityId: rec.entityId,
+              payload: rec.payload,
+              expectedVersion: rec.expectedVersion ?? null,
+            });
+          } else {
+            const arr = upsertsByTable.get(tableName) || [];
+            arr.push({
+              id: rec.entityId,
+              data: { ...rec.payload, updatedAt: nowIso },
+            });
+            upsertsByTable.set(tableName, arr);
+            upsertedCols.add(rec.collection);
+          }
+        }
+      }
+
+      for (let i = 0; i < guardedUpserts.length; i++) {
+        const item = guardedUpserts[i];
+        try {
+          await upsertCmsEntityWithVersionGuard(
+            item.kind,
+            item.entityId,
+            item.payload as unknown as GuardedEntityRecord,
+            { expectedVersion: item.expectedVersion }
+          );
+          upsertedCols.add(item.collection);
+        } catch (err) {
+          if (isCmsVersionConflictError(err)) {
+            enqueueConflictItem({
+              ...err.conflict,
+              sourceLabel: 'คิวออฟไลน์ที่ส่งย้อนหลัง',
+            });
+            continue;
+          }
+          throw err;
         }
       }
 

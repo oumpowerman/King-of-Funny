@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Archive,
   Film,
+  History,
   LayoutDashboard,
   ListOrdered,
   Palette,
@@ -30,6 +31,7 @@ import {
   VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
 import { CountUpNumber } from '../ui/CountUpNumber';
+import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 
 interface MobileNavigationProps {
   isOpen: boolean;
@@ -70,7 +72,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
     missingPunchlineCount,
   });
 
-  const { role, setIsAuthModalOpen } = useAuth();
+  const { role, studioMember, setIsAuthModalOpen } = useAuth();
 
   const readyTotal = computedFootage.filter(
     (f) => f.cooldownStatus === 'NEW_UNTOUCHED' || f.cooldownStatus === 'READY_FRESH'
@@ -121,6 +123,17 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
       sublabel: 'สัดส่วนหมวด & ความคุ้มค่า',
       count: episodes.length,
       icon: <Archive className="w-5 h-5" />,
+    },
+  ];
+
+  const drawerNavItems: typeof navItems = [
+    ...navItems,
+    {
+      id: 'FOOTAGE_ACTIVITY',
+      label: 'ประวัติหาฟุต',
+      shortLabel: 'ประวัติ',
+      sublabel: 'Transaction & ยอดรายคน',
+      icon: <History className="w-5 h-5" />,
     },
   ];
 
@@ -244,10 +257,10 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                 {/* Section 2: Main Navigation Pages */}
                 <div className="space-y-1.5">
                   <div className="px-1 text-xs font-bold text-indigo-400">
-                    เมนูหน้าหลัก (5 ส่วนงาน)
+                    เมนูหน้าหลัก (6 ส่วนงาน)
                   </div>
                   <nav className="space-y-1">
-                    {navItems.map((item) => {
+                    {drawerNavItems.map((item) => {
                       const isActive = activeTab === item.id;
                       const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
                       const hasTriageAlerts =
@@ -385,9 +398,18 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                           : 'bg-sky-50/85 text-sky-950 border-sky-200/80 hover:bg-sky-100/80'
                       }`}
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      {studioMember ? (
+                        <StudioMemberAvatar
+                          name={studioMember.displayName}
+                          avatarUrl={studioMember.avatarUrl}
+                          size="xs"
+                        />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      )}
                       <span className="truncate">
-                        สิทธิ์ผู้ใช้งาน: {role === 'ADMIN' ? 'Admin' : 'Editor'}
+                        {studioMember?.displayName || 'บัญชีผู้ใช้งาน'} ·{' '}
+                        {role === 'ADMIN' ? 'Admin' : 'Editor'}
                       </span>
                     </button>
                   </div>

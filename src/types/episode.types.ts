@@ -80,4 +80,11 @@ export interface Episode {
   masterVideoInfo: MasterVideoInfo;
   createdAt: string;
   supabaseSyncInfo?: EpisodeSupabaseSyncInfo;
+  isPublished?: boolean;
+  publishedAt?: string;
+  publishedByName?: string;
+  version?: number;
+  updatedAt?: string;
+  updatedByName?: string;
+  updatedByEmail?: string;
 }

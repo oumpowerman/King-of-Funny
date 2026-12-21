@@ -18,6 +18,7 @@ import {
   uploadBufferToGoogleDrive,
   verifyGoogleAccessToken,
 } from './_lib/socialDriveTransport.js';
+import { verifyStudioRequestAuth } from './_lib/studioAuthGuard.js';
 
 interface ProviderResolutionResult {
   urls: string[];
@@ -355,6 +356,16 @@ export default async function handler(
 
   // Health / Configuration Status Check (never spends RapidAPI quota; exposes no secrets)
   if (req.method === 'GET') {
+    const studioAuth = await verifyStudioRequestAuth(req);
+    if (!studioAuth.ok) {
+      sendJson(res, studioAuth.statusCode, {
+        ok: false,
+        code: studioAuth.code,
+        error: studioAuth.error,
+      });
+      return;
+    }
+
     const reqUrl = new URL(req.url || '/api/social-to-drive', 'http://localhost');
     const shouldProbe = reqUrl.searchParams.get('probe') === '1';
     const customCobaltParam = (
@@ -401,6 +412,19 @@ export default async function handler(
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+    return;
+  }
+
+  // 0. Authenticate caller as an approved Studio Member (Supabase JWT in X-Studio-Auth)
+  const studioAuth = await verifyStudioRequestAuth(req, {
+    preferredHeader: 'x-studio-auth',
+  });
+  if (!studioAuth.ok) {
+    sendJson(res, studioAuth.statusCode, {
+      ok: false,
+      errorCode: 'UNKNOWN_ERROR',
+      error: studioAuth.error,
+    });
     return;
   }
 

@@ -3,13 +3,16 @@ import { motion } from 'motion/react';
 import {
   FileEdit,
   GitMerge,
+  History,
   Scissors,
   Trophy,
   Video,
   X,
 } from 'lucide-react';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
+import { SoftPresenceBanner } from '../../concurrency/SoftPresenceBanner';
 import { StatusBadge } from '../../ui/StatusBadge';
+import { StudioMemberAvatar } from '../../ui/StudioMemberAvatar';
 import {
   TraceabilityModalHeaderProps,
   TraceabilityTabId,
@@ -26,6 +29,9 @@ export const TraceabilityModalHeader: React.FC<
   onChangeTab,
   onOpenParentSource,
   onClose,
+  presencePeers = [],
+  hasCloudDrift = false,
+  onReloadLatest,
 }) => {
   const tabs: {
     id: TraceabilityTabId;
@@ -49,6 +55,11 @@ export const TraceabilityModalHeader: React.FC<
       label: 'คู่ผสมซ้ำ',
       count: coUsedCount,
       icon: <GitMerge className="w-3.5 h-3.5 shrink-0" />,
+    },
+    {
+      id: 'TRANSACTION_HISTORY',
+      label: 'ประวัติรายการ',
+      icon: <History className="w-3.5 h-3.5 shrink-0" />,
     },
   ];
 
@@ -90,6 +101,39 @@ export const TraceabilityModalHeader: React.FC<
               )}
             </span>
           )}
+
+          {footage.createdByName && (
+            <>
+              <span className="text-indigo-200" aria-hidden="true">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-slate-600 truncate max-w-[210px] sm:max-w-[280px]">
+                <StudioMemberAvatar
+                  name={footage.createdByName}
+                  avatarUrl={footage.createdByAvatarUrl}
+                  size="xs"
+                />
+                <span className="truncate">
+                  หาโดย{' '}
+                  <strong className="font-bold text-indigo-900">
+                    {footage.createdByName}
+                  </strong>
+                </span>
+              </span>
+            </>
+          )}
+
+          {footage.updatedByName &&
+            footage.updatedByName !== footage.createdByName && (
+              <>
+                <span className="text-indigo-200 hidden md:inline" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-slate-500 truncate max-w-[200px] hidden md:inline">
+                  แก้ล่าสุด {footage.updatedByName}
+                </span>
+              </>
+            )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -122,7 +166,7 @@ export const TraceabilityModalHeader: React.FC<
           {footage.title || 'ไม่มีชื่อคลิป'}
         </h2>
 
-        <div className="grid grid-cols-3 lg:flex items-center gap-1 p-0.5 bg-indigo-50/80 border border-indigo-100/90 rounded-xl w-full lg:w-auto shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex items-center gap-1 p-0.5 bg-indigo-50/80 border border-indigo-100/90 rounded-xl w-full lg:w-auto shrink-0">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -163,6 +207,16 @@ export const TraceabilityModalHeader: React.FC<
           })}
         </div>
       </div>
+
+      {/* Row 3: Quiet Soft Presence & Cloud Drift Awareness Strip (only shown when active) */}
+      <SoftPresenceBanner
+        peers={presencePeers}
+        hasCloudDrift={hasCloudDrift}
+        cloudVersion={footage.version}
+        cloudUpdatedAt={footage.updatedAt}
+        cloudUpdatedByName={footage.updatedByName || footage.updatedByEmail}
+        onReloadLatest={onReloadLatest}
+      />
     </header>
   );
 };

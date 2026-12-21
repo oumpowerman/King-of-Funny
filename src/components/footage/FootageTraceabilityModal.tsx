@@ -6,6 +6,7 @@ import { TraceabilityCoUsageTab } from './traceability/TraceabilityCoUsageTab';
 import { TraceabilityDetailsTab } from './traceability/TraceabilityDetailsTab';
 import { TraceabilityEpisodeHistoryTab } from './traceability/TraceabilityEpisodeHistoryTab';
 import { TraceabilityModalHeader } from './traceability/TraceabilityModalHeader';
+import { TraceabilityTransactionTab } from './traceability/TraceabilityTransactionTab';
 import { useFootageTraceability } from './traceability/useFootageTraceability';
 
 const TAB_SLIDE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -22,6 +23,9 @@ export const FootageTraceabilityModal: React.FC = () => {
     copiedFileName,
     syncSummary,
     debounceMs,
+    presencePeers,
+    hasCloudDrift,
+    handleReloadLatestFromCloud,
     handleClose,
     handleOpenParentSource,
     handleSelectEpisode,
@@ -72,6 +76,9 @@ export const FootageTraceabilityModal: React.FC = () => {
             onChangeTab={setActiveTab}
             onOpenParentSource={handleOpenParentSource}
             onClose={handleClose}
+            presencePeers={presencePeers}
+            hasCloudDrift={hasCloudDrift}
+            onReloadLatest={handleReloadLatestFromCloud}
           />
 
           {/* Independent Scrollable Tab Viewport */}
@@ -115,6 +122,10 @@ export const FootageTraceabilityModal: React.FC = () => {
                     settings={settings}
                     onSelectPartnerFootage={handleSelectPartnerFootage}
                   />
+                )}
+
+                {activeTab === 'TRANSACTION_HISTORY' && (
+                  <TraceabilityTransactionTab footage={footage} />
                 )}
               </motion.div>
             </AnimatePresence>

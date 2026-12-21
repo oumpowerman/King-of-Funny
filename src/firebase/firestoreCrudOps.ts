@@ -30,13 +30,20 @@ import {
   fetchCmsSingleRow,
   upsertCmsSingleRow,
 } from './cmsSupabaseBackend';
+import { upsertCmsEntityWithVersionGuard } from './cmsSupabaseVersionGuard';
+import {
+  isCmsVersionConflictError,
+  VersionGuardCommitMeta,
+  VersionGuardSaveOptions,
+} from '../types/concurrency.types';
+import { enqueueConflictItem, removeConflictItem } from '../services/cmsConflictBus';
 
-async function executeWithOutboxFallback(
-  cloudAction: () => Promise<void>,
+async function executeWithOutboxFallback<T = void>(
+  cloudAction: () => Promise<T>,
   fallbackOps: OutboxEnqueueInput[]
-): Promise<void> {
+): Promise<T> {
   try {
-    await cloudAction();
+    const result = await cloudAction();
     // If any of these entities had stale pending outbox items, clear them now that live write succeeded
     void removeOutboxOperations(
       fallbackOps.map((op) => ({
@@ -44,7 +51,19 @@ async function executeWithOutboxFallback(
         entityId: op.entityId,
       }))
     );
+    return result;
   } catch (err) {
+    if (isCmsVersionConflictError(err)) {
+      // Never blindly retry a 409 version conflict in the offline outbox; route to Conflict Resolution Modal
+      void removeOutboxOperations(
+        fallbackOps.map((op) => ({
+          collection: op.collection,
+          entityId: op.entityId,
+        }))
+      );
+      enqueueConflictItem(err.conflict);
+      throw err;
+    }
     if (isQuotaExhaustedError(err)) {
       markFirestoreQuotaExhausted(true);
     }
@@ -231,17 +250,32 @@ export async function batchDeleteCategories(
   );
 }
 
-export async function saveSource(source: RawSource) {
+export async function saveSource(
+  source: RawSource,
+  options?: VersionGuardSaveOptions
+): Promise<VersionGuardCommitMeta | void> {
   const now = new Date().toISOString();
   const basePayload = sanitizeForFirestore({
     ...source,
     updatedAt: now,
   }) as Record<string, unknown>;
+  const expectedVersion =
+    options?.expectedVersion !== undefined
+      ? options.expectedVersion
+      : typeof source.version === 'number'
+      ? source.version
+      : null;
 
-  await executeWithOutboxFallback(
+  return executeWithOutboxFallback(
     async () => {
+      let commitMeta: VersionGuardCommitMeta | undefined;
       if (isCmsSupabaseConfigured()) {
-        await upsertCmsSingleRow(CMS_TABLES.sources, source.id, basePayload);
+        commitMeta = await upsertCmsEntityWithVersionGuard(
+          'source',
+          source.id,
+          source,
+          options
+        );
       } else {
         const docRef = doc(db, 'sources', source.id);
         await setDoc(
@@ -253,12 +287,22 @@ export async function saveSource(source: RawSource) {
           { merge: true }
         );
       }
+      removeConflictItem('source', source.id);
       emitSyncPulse({
         upsertedCollections: ['sources'],
         mutationType: 'sources:upsert',
       });
+      return commitMeta;
     },
-    [{ collection: 'sources', action: 'upsert', entityId: source.id, payload: basePayload }]
+    [
+      {
+        collection: 'sources',
+        action: 'upsert',
+        entityId: source.id,
+        payload: basePayload,
+        expectedVersion,
+      },
+    ]
   );
 }
 
@@ -327,17 +371,32 @@ export async function deleteSource(sourceId: string) {
   );
 }
 
-export async function saveFootage(footage: Footage) {
+export async function saveFootage(
+  footage: Footage,
+  options?: VersionGuardSaveOptions
+): Promise<VersionGuardCommitMeta | void> {
   const now = new Date().toISOString();
   const basePayload = sanitizeForFirestore({
     ...footage,
     updatedAt: now,
   }) as Record<string, unknown>;
+  const expectedVersion =
+    options?.expectedVersion !== undefined
+      ? options.expectedVersion
+      : typeof footage.version === 'number'
+      ? footage.version
+      : null;
 
-  await executeWithOutboxFallback(
+  return executeWithOutboxFallback(
     async () => {
+      let commitMeta: VersionGuardCommitMeta | undefined;
       if (isCmsSupabaseConfigured()) {
-        await upsertCmsSingleRow(CMS_TABLES.footages, footage.id, basePayload);
+        commitMeta = await upsertCmsEntityWithVersionGuard(
+          'footage',
+          footage.id,
+          footage,
+          options
+        );
       } else {
         const docRef = doc(db, 'footages', footage.id);
         await setDoc(
@@ -349,12 +408,22 @@ export async function saveFootage(footage: Footage) {
           { merge: true }
         );
       }
+      removeConflictItem('footage', footage.id);
       emitSyncPulse({
         upsertedCollections: ['footages'],
         mutationType: 'footages:upsert',
       });
+      return commitMeta;
     },
-    [{ collection: 'footages', action: 'upsert', entityId: footage.id, payload: basePayload }]
+    [
+      {
+        collection: 'footages',
+        action: 'upsert',
+        entityId: footage.id,
+        payload: basePayload,
+        expectedVersion,
+      },
+    ]
   );
 }
 
@@ -452,17 +521,32 @@ export async function batchDeleteFootages(
   );
 }
 
-export async function saveEpisode(episode: Episode) {
+export async function saveEpisode(
+  episode: Episode,
+  options?: VersionGuardSaveOptions
+): Promise<VersionGuardCommitMeta | void> {
   const now = new Date().toISOString();
   const basePayload = sanitizeForFirestore({
     ...episode,
     updatedAt: now,
   }) as Record<string, unknown>;
+  const expectedVersion =
+    options?.expectedVersion !== undefined
+      ? options.expectedVersion
+      : typeof episode.version === 'number'
+      ? episode.version
+      : null;
 
-  await executeWithOutboxFallback(
+  return executeWithOutboxFallback(
     async () => {
+      let commitMeta: VersionGuardCommitMeta | undefined;
       if (isCmsSupabaseConfigured()) {
-        await upsertCmsSingleRow(CMS_TABLES.episodes, episode.id, basePayload);
+        commitMeta = await upsertCmsEntityWithVersionGuard(
+          'episode',
+          episode.id,
+          episode,
+          options
+        );
       } else {
         const docRef = doc(db, 'episodes', episode.id);
         await setDoc(
@@ -474,12 +558,22 @@ export async function saveEpisode(episode: Episode) {
           { merge: true }
         );
       }
+      removeConflictItem('episode', episode.id);
       emitSyncPulse({
         upsertedCollections: ['episodes'],
         mutationType: 'episodes:upsert',
       });
+      return commitMeta;
     },
-    [{ collection: 'episodes', action: 'upsert', entityId: episode.id, payload: basePayload }]
+    [
+      {
+        collection: 'episodes',
+        action: 'upsert',
+        entityId: episode.id,
+        payload: basePayload,
+        expectedVersion,
+      },
+    ]
   );
 }
 

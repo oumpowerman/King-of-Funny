@@ -1,11 +1,13 @@
 import { ComputedFootage } from '../../../types/footage.types';
 import { RawSource } from '../../../types/source.types';
 import { CategoryTag, SystemSettings } from '../../../types/tag.types';
+import type { EntityPresenceMember } from '../../../types/concurrency.types';
 
 export type TraceabilityTabId =
   | 'DETAILS_AND_TAGS'
   | 'EPISODE_HISTORY'
-  | 'CO_USAGE_MATRIX';
+  | 'CO_USAGE_MATRIX'
+  | 'TRANSACTION_HISTORY';
 
 export interface CoUsedPartnerEntry {
   partner: ComputedFootage;
@@ -22,6 +24,9 @@ export interface TraceabilityModalHeaderProps {
   onChangeTab: (tab: TraceabilityTabId) => void;
   onOpenParentSource: () => void;
   onClose: () => void;
+  presencePeers?: EntityPresenceMember[];
+  hasCloudDrift?: boolean;
+  onReloadLatest?: () => void;
 }
 
 export interface TraceabilityDetailsTabProps {

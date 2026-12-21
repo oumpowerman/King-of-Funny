@@ -12,4 +12,8 @@ export interface RawSource {
   notes: string;
   createdAt: string;
   splitFootageIds: string[]; // Array of FT-XXXX IDs cut from this source
+  version?: number;
+  updatedAt?: string;
+  updatedByName?: string;
+  updatedByEmail?: string;
 }

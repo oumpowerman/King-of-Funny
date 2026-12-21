@@ -212,9 +212,9 @@ export function getCmsSupabaseClient(
     if (cached) return cached;
     const client = createClient(envUrl, envKey, {
       auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
         storageKey: 'rrl-cms-supabase-auth-v1',
       },
     });
@@ -236,9 +236,9 @@ export function getCmsSupabaseClient(
 
   const client = createClient(url, anonKey, {
     auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
       storageKey: 'rrl-cms-supabase-auth-v1',
     },
   });
@@ -248,8 +248,119 @@ export function getCmsSupabaseClient(
 }
 
 /**
+ * Invite-Only Studio Login & Allowlist RLS SQL Script.
+ */
+export const STUDIO_AUTH_ALLOWLIST_SQL = `-- ============================================================================
+-- เรียงเรื่องลั่น CMS — สคริปต์เปิดระบบ Login แบบ Invite-Only (Allowlist + RLS)
+-- 1) ปิด "Allow new users to sign up" ใน Authentication -> Providers -> Email
+-- 2) รันสคริปต์นี้ใน SQL Editor
+-- 3) สร้างผู้ใช้แรกใน Authentication -> Users แล้วรันคำสั่ง Bootstrap Admin ด้านล่างสุด
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.cms_team_members (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL UNIQUE CHECK (char_length(TRIM(email)) BETWEEN 3 AND 254),
+  display_name TEXT NOT NULL CHECK (char_length(TRIM(display_name)) BETWEEN 1 AND 120),
+  role TEXT NOT NULL DEFAULT 'EDITOR' CHECK (role IN ('ADMIN', 'EDITOR')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  version BIGINT NOT NULL DEFAULT 1 CHECK (version >= 1),
+  created_by UUID NULL REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_by UUID NULL REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at TIMESTAMPTZ NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_team_members_active_role
+  ON public.cms_team_members (is_active, role, updated_at DESC)
+  WHERE deleted_at IS NULL;
+
+CREATE OR REPLACE FUNCTION public.is_approved_member()
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.cms_team_members m
+    WHERE m.user_id = auth.uid() AND m.is_active = TRUE AND m.deleted_at IS NULL
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_studio_admin()
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.cms_team_members m
+    WHERE m.user_id = auth.uid() AND m.is_active = TRUE AND m.deleted_at IS NULL AND m.role = 'ADMIN'
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_approved_member() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_studio_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_approved_member() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_studio_admin() TO authenticated, service_role;
+
+ALTER TABLE public.cms_team_members ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.cms_team_members FROM anon, authenticated;
+GRANT SELECT ON TABLE public.cms_team_members TO authenticated;
+
+DROP POLICY IF EXISTS "cms_team_members_select_self_or_admin" ON public.cms_team_members;
+CREATE POLICY "cms_team_members_select_self_or_admin"
+  ON public.cms_team_members FOR SELECT TO authenticated
+  USING (deleted_at IS NULL AND (user_id = auth.uid() OR public.is_studio_admin()));
+
+-- ล็อกสิทธิ์ตาราง CMS หลักทั้ง 7 ตารางเฉพาะสมาชิกที่ล็อกอินและผ่าน Allowlist
+DROP POLICY IF EXISTS "cms_footages_all_access" ON public.cms_footages;
+DROP POLICY IF EXISTS "cms_footages_approved_member_access" ON public.cms_footages;
+CREATE POLICY "cms_footages_approved_member_access" ON public.cms_footages FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+DROP POLICY IF EXISTS "cms_episodes_all_access" ON public.cms_episodes;
+DROP POLICY IF EXISTS "cms_episodes_approved_member_access" ON public.cms_episodes;
+CREATE POLICY "cms_episodes_approved_member_access" ON public.cms_episodes FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+DROP POLICY IF EXISTS "cms_sources_all_access" ON public.cms_sources;
+DROP POLICY IF EXISTS "cms_sources_approved_member_access" ON public.cms_sources;
+CREATE POLICY "cms_sources_approved_member_access" ON public.cms_sources FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+DROP POLICY IF EXISTS "cms_categories_all_access" ON public.cms_categories;
+DROP POLICY IF EXISTS "cms_categories_approved_member_access" ON public.cms_categories;
+CREATE POLICY "cms_categories_approved_member_access" ON public.cms_categories FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+DROP POLICY IF EXISTS "cms_category_groups_all_access" ON public.cms_category_groups;
+DROP POLICY IF EXISTS "cms_category_groups_approved_member_access" ON public.cms_category_groups;
+CREATE POLICY "cms_category_groups_approved_member_access" ON public.cms_category_groups FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+DROP POLICY IF EXISTS "cms_system_settings_all_access" ON public.cms_system_settings;
+DROP POLICY IF EXISTS "cms_system_settings_approved_member_select" ON public.cms_system_settings;
+DROP POLICY IF EXISTS "cms_system_settings_approved_member_write" ON public.cms_system_settings;
+DROP POLICY IF EXISTS "cms_system_settings_approved_member_update" ON public.cms_system_settings;
+DROP POLICY IF EXISTS "cms_system_settings_admin_delete" ON public.cms_system_settings;
+CREATE POLICY "cms_system_settings_approved_member_select" ON public.cms_system_settings FOR SELECT TO authenticated
+  USING (public.is_approved_member() AND id <> 'google_drive_oauth_vault');
+CREATE POLICY "cms_system_settings_approved_member_write" ON public.cms_system_settings FOR INSERT TO authenticated
+  WITH CHECK (public.is_approved_member() AND id <> 'google_drive_oauth_vault');
+CREATE POLICY "cms_system_settings_approved_member_update" ON public.cms_system_settings FOR UPDATE TO authenticated
+  USING (public.is_approved_member() AND id <> 'google_drive_oauth_vault')
+  WITH CHECK (public.is_approved_member() AND id <> 'google_drive_oauth_vault');
+CREATE POLICY "cms_system_settings_admin_delete" ON public.cms_system_settings FOR DELETE TO authenticated
+  USING (public.is_studio_admin() AND id <> 'google_drive_oauth_vault');
+
+DROP POLICY IF EXISTS "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records;
+DROP POLICY IF EXISTS "cms_drive_sync_records_approved_member_access" ON public.cms_drive_sync_records;
+CREATE POLICY "cms_drive_sync_records_approved_member_access" ON public.cms_drive_sync_records FOR ALL TO authenticated
+  USING (public.is_approved_member()) WITH CHECK (public.is_approved_member());
+
+-- Bootstrap Admin คนแรก (แก้ไขอีเมลแล้วรันหลังสร้าง User ใน Authentication -> Users):
+-- INSERT INTO public.cms_team_members (user_id, email, display_name, role, is_active)
+-- SELECT id, LOWER(email), 'หัวหน้าสตูดิโอ (Admin)', 'ADMIN', TRUE
+-- FROM auth.users WHERE LOWER(email) = LOWER('your-admin@example.com')
+-- ON CONFLICT (user_id) DO UPDATE SET role = 'ADMIN', is_active = TRUE, deleted_at = NULL, updated_at = NOW();
+`;
+
+/**
  * Complete SQL Setup Script for creating the 7 CMS tables, B-Tree indexes on updated_at,
- * permissive anon/authenticated RLS policies, and enabling Realtime on cms_system_settings.
+ * strict Allowlist RLS policies, and enabling Realtime on cms_* tables.
  */
 export const CMS_SUPABASE_SQL_SCHEMA = `-- ============================================================================
 -- เรียงเรื่องลั่น CMS — สคริปต์สร้างตารางฐานข้อมูลหลักบน Supabase (PostgreSQL)
@@ -310,9 +421,6 @@ CREATE TABLE IF NOT EXISTS public.cms_drive_sync_records (
   data JSONB NOT NULL
 );
 
--- ============================================================================
--- เปิดสิทธิ์การเข้าถึง (RLS Policies) สำหรับทีมงานผ่าน API Key ของโปรเจกต์
--- ============================================================================
 ALTER TABLE public.cms_footages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_episodes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_sources ENABLE ROW LEVEL SECURITY;
@@ -321,26 +429,7 @@ ALTER TABLE public.cms_category_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_system_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cms_drive_sync_records ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "cms_footages_all_access" ON public.cms_footages;
-CREATE POLICY "cms_footages_all_access" ON public.cms_footages FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_episodes_all_access" ON public.cms_episodes;
-CREATE POLICY "cms_episodes_all_access" ON public.cms_episodes FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_sources_all_access" ON public.cms_sources;
-CREATE POLICY "cms_sources_all_access" ON public.cms_sources FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_categories_all_access" ON public.cms_categories;
-CREATE POLICY "cms_categories_all_access" ON public.cms_categories FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_category_groups_all_access" ON public.cms_category_groups;
-CREATE POLICY "cms_category_groups_all_access" ON public.cms_category_groups FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_system_settings_all_access" ON public.cms_system_settings;
-CREATE POLICY "cms_system_settings_all_access" ON public.cms_system_settings FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records;
-CREATE POLICY "cms_drive_sync_records_all_access" ON public.cms_drive_sync_records FOR ALL USING (true) WITH CHECK (true);
+${STUDIO_AUTH_ALLOWLIST_SQL}
 
 -- ============================================================================
 -- เปิดใช้งาน Realtime บนตารางสัญญาณซิงก์และตารางข้อมูลหลักทั้งหมด (ซิงก์สดข้ามเครื่องทันที)

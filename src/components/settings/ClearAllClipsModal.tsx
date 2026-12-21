@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
+import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../ui/Modal';
 
 export const ClearAllClipsModal: React.FC = () => {
@@ -28,6 +29,7 @@ export const ClearAllClipsModal: React.FC = () => {
     clearAllClips,
     isClearingClips,
   } = useCMS();
+  const { isAdmin } = useAuth();
 
   const [justCleared, setJustCleared] = useState(false);
 
@@ -40,6 +42,7 @@ export const ClearAllClipsModal: React.FC = () => {
   };
 
   const handleConfirmClear = async () => {
+    if (!isAdmin) return;
     await clearAllClips();
     setJustCleared(true);
   };
@@ -188,7 +191,7 @@ export const ClearAllClipsModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleConfirmClear}
-                disabled={isClearingClips}
+                disabled={isClearingClips || !isAdmin}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
               >
                 {isClearingClips ? (

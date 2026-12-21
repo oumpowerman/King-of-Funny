@@ -14,6 +14,7 @@ import {
 import { extractDefaultRankFields } from '../../utils/episodeScriptGenerator';
 import { hasRealDriveLink } from '../../utils/fileNameGenerator';
 import { StatusBadge } from '../ui/StatusBadge';
+import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
 import { TagPill } from '../ui/TagPill';
 import { VideoThumbnailPreview } from './VideoThumbnailPreview';
 
@@ -197,6 +198,22 @@ export const FootageCard: React.FC<FootageCardProps> = ({
             <p className="text-xs font-medium text-[#2B5435] truncate">
               คำสร้อย: &ldquo;{punchlineNote}&rdquo;
             </p>
+          )}
+
+          {footage.createdByName && (
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 min-w-0">
+              <StudioMemberAvatar
+                name={footage.createdByName}
+                avatarUrl={footage.createdByAvatarUrl}
+                size="xs"
+              />
+              <span className="truncate">
+                หาโดย{' '}
+                <span className="font-bold text-indigo-900">
+                  {footage.createdByName}
+                </span>
+              </span>
+            </div>
           )}
 
           {duplicateReasons && duplicateReasons.length > 0 && (

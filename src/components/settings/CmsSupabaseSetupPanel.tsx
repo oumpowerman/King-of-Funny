@@ -31,6 +31,8 @@ import {
   subscribeCmsRealtimeStatus,
   testCmsSupabaseDatabase,
 } from '../../firebase/cmsSupabaseBackend';
+import { ServerSearchSqlMigrationBox } from './ServerSearchSqlMigrationBox';
+import { TransactionsSqlMigrationBox } from './TransactionsSqlMigrationBox';
 
 interface CmsSupabaseSetupPanelProps {
   localCounts: {
@@ -441,6 +443,9 @@ export const CmsSupabaseSetupPanel: React.FC<CmsSupabaseSetupPanelProps> = ({
               </span>
             </div>
           )}
+
+          <ServerSearchSqlMigrationBox isSupabaseReady={isActive} />
+          <TransactionsSqlMigrationBox isSupabaseReady={isActive} />
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
+import { useAuth } from '../../context/AuthContext';
 import {
   APP_BUILD_LABEL,
   APP_VERSION,
@@ -48,6 +49,7 @@ export const SyncCenterModal: React.FC = () => {
     seedToCloud,
     isSeedingToCloud,
   } = useCMS();
+  const { isAdmin } = useAuth();
 
   const [activeTab, setActiveTab] = useState<SyncCenterTab>('overview');
   const [isBroadcastingForceSync, setIsBroadcastingForceSync] = useState(false);
@@ -175,11 +177,15 @@ export const SyncCenterModal: React.FC = () => {
       label: 'กู้คืน & สำรอง',
       icon: <History className="w-3.5 h-3.5 shrink-0" />,
     },
-    {
-      id: 'advanced',
-      label: 'ตั้งค่าขั้นสูง',
-      icon: <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />,
-    },
+    ...(isAdmin
+      ? [
+          {
+            id: 'advanced' as const,
+            label: 'ตั้งค่าขั้นสูง',
+            icon: <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -299,7 +305,7 @@ export const SyncCenterModal: React.FC = () => {
             </div>
           )}
 
-          {activeTab === 'advanced' && (
+          {activeTab === 'advanced' && isAdmin && (
             <SyncAdvancedTab
               localCounts={{
                 footage: drift.localFootage,

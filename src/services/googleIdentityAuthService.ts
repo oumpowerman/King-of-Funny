@@ -1,4 +1,5 @@
 import { googleOAuthClientId } from '../firebase/config';
+import { getStudioAuthHeaders } from './studioAuthService';
 
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
@@ -111,6 +112,7 @@ export async function checkServerDriveAuthStatus(): Promise<ServerDriveAuthStatu
   }
 
   try {
+    const authHeaders = await getStudioAuthHeaders('authorization');
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4500);
     const res = await fetch(DRIVE_AUTH_API_ENDPOINT, {
@@ -118,6 +120,7 @@ export async function checkServerDriveAuthStatus(): Promise<ServerDriveAuthStatu
       cache: 'no-store',
       headers: {
         Accept: 'application/json',
+        ...authHeaders,
       },
       signal: controller.signal,
     });
@@ -159,6 +162,7 @@ export async function requestServerRefreshedDriveToken(): Promise<GoogleDriveTok
 
   inFlightServerRefreshPromise = (async () => {
     try {
+      const authHeaders = await getStudioAuthHeaders('authorization');
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 12_000);
       const res = await fetch(DRIVE_AUTH_API_ENDPOINT, {
@@ -167,6 +171,7 @@ export async function requestServerRefreshedDriveToken(): Promise<GoogleDriveTok
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
+          ...authHeaders,
         },
         body: JSON.stringify({ action: 'refresh' }),
         signal: controller.signal,
@@ -215,12 +220,14 @@ export async function requestServerRefreshedDriveToken(): Promise<GoogleDriveTok
 export async function revokeServerDriveAuth(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
+    const authHeaders = await getStudioAuthHeaders('authorization');
     await fetch(DRIVE_AUTH_API_ENDPOINT, {
       method: 'POST',
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
+        ...authHeaders,
       },
       body: JSON.stringify({ action: 'revoke' }),
     });
@@ -420,12 +427,14 @@ async function requestGoogleDriveAuthViaServerCodeFlow(
     codeClient.requestCode();
   });
 
+  const authHeaders = await getStudioAuthHeaders('authorization');
   const exchangeRes = await fetch(DRIVE_AUTH_API_ENDPOINT, {
     method: 'POST',
     cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
+      ...authHeaders,
     },
     body: JSON.stringify({
       action: 'exchange',

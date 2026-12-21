@@ -14,18 +14,34 @@ import {
   UserRole,
 } from '../firebase/authService';
 import { firestoreService } from '../firebase/firestoreService';
-import { testFirestoreConnection } from '../firebase/config';
 import {
+  getCmsSupabaseClient,
   isCmsSupabaseConfigured,
   loadCmsSupabaseDbConfig,
   subscribeCmsSupabaseDbConfig,
 } from '../firebase/cmsSupabaseConfig';
 import { checkServerDriveAuthStatus } from '../services/googleIdentityAuthService';
+import {
+  fetchApprovedMemberProfile,
+  requestStudioPasswordReset,
+  signInStudioAccount,
+  signOutStudioAccount,
+  StudioAuthStatus,
+  StudioMemberProfile,
+  updateStudioOwnAvatar,
+  updateStudioOwnPassword,
+} from '../services/studioAuthService';
 import { parseAppRouteFromLocation } from '../utils/appRouteUrl';
 
-const PROACTIVE_REFRESH_BUFFER_MS = 4 * 60 * 1000; // Refresh 4 minutes before access token expires
+const PROACTIVE_REFRESH_BUFFER_MS = 4 * 60 * 1000;
 
 interface AuthContextType {
+  // Real Studio Auth & Database-Enforced RBAC
+  authStatus: StudioAuthStatus;
+  authErrorMessage: string | null;
+  isPasswordRecoveryMode: boolean;
+  studioMember: StudioMemberProfile | null;
+  isAuthenticated: boolean;
   currentUser: AppAuthUser | null;
   userProfile: UserProfile | null;
   role: UserRole;
@@ -34,39 +50,88 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
-  quickLoginAsRole: (role: UserRole, customName?: string) => Promise<void>;
+  loginWithEmail: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  changeOwnPassword: (
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateOwnAvatar: (
+    avatarUrl: string | null
+  ) => Promise<{ ok: boolean; error?: string }>;
+  clearPasswordRecoveryMode: () => void;
+  recheckStudioSession: () => Promise<void>;
+  logout: () => Promise<void>;
+
+  // Shared Studio Google Drive OAuth (decoupled from personal login)
   signInWithGoogle: () => Promise<string>;
+  disconnectGoogleDrive: () => Promise<void>;
   refreshDriveTokenSilently: () => Promise<string | null>;
   driveAccessToken: string | null;
+  connectedDriveEmail: string | null;
   isGoogleDriveConnected: boolean;
   isPersistentRefreshEnabled: boolean;
   isServerRefreshConfigured: boolean;
-  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function mapMemberToAppUser(member: StudioMemberProfile): AppAuthUser {
+  return {
+    uid: member.userId,
+    email: member.email,
+    displayName: member.displayName,
+    photoURL: member.avatarUrl || null,
+    isAnonymous: false,
+  };
+}
+
+function mapMemberToUserProfile(member: StudioMemberProfile): UserProfile {
+  return {
+    id: member.userId,
+    email: member.email,
+    displayName: member.displayName,
+    role: member.role,
+    createdAt: member.createdAt,
+    lastLoginAt: member.updatedAt,
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [currentUser, setCurrentUser] = useState<AppAuthUser | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [authStatus, setAuthStatus] = useState<StudioAuthStatus>(() =>
+    isCmsSupabaseConfigured() ? 'LOADING' : 'UNCONFIGURED'
+  );
+  const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
+  const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState(false);
+  const [studioMember, setStudioMember] = useState<StudioMemberProfile | null>(
+    null
+  );
+  const [isActionLoading, setIsActionLoading] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(
     () => parseAppRouteFromLocation().modalSlug === 'auth'
   );
+
+  // Shared Studio Google Drive OAuth state
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
     authService.getDriveAccessToken()
+  );
+  const [connectedDriveEmail, setConnectedDriveEmail] = useState<string | null>(
+    () => loadPersistedDriveTokenPayload()?.connectedEmail ?? null
   );
   const [isServerRefreshConfigured, setIsServerRefreshConfigured] =
     useState(false);
   const [isPersistentRefreshEnabled, setIsPersistentRefreshEnabled] =
     useState(false);
+
   const [cloudBackendKey, setCloudBackendKey] = useState<string>(() => {
     const cfg = loadCmsSupabaseDbConfig();
     return isCmsSupabaseConfigured(cfg)
       ? `supabase::${cfg.url}::${cfg.anonKey}`
-      : 'firestore';
+      : 'unconfigured';
   });
 
   const isPersistentRefreshEnabledRef = useRef(false);
@@ -82,9 +147,116 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const verifyCurrentSupabaseSession = useCallback(async () => {
+    if (!isCmsSupabaseConfigured()) {
+      setStudioMember(null);
+      setAuthStatus('UNCONFIGURED');
+      setAuthErrorMessage(null);
+      return;
+    }
+
+    const client = getCmsSupabaseClient();
+    if (!client) {
+      setStudioMember(null);
+      setAuthStatus('UNCONFIGURED');
+      setAuthErrorMessage(null);
+      return;
+    }
+
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session?.user) {
+        setStudioMember(null);
+        setAuthStatus('UNAUTHENTICATED');
+        return;
+      }
+
+      const check = await fetchApprovedMemberProfile(data.session.user.id);
+      if (check.status === 'APPROVED') {
+        setStudioMember(check.member);
+        setAuthErrorMessage(null);
+        setAuthStatus('AUTHENTICATED');
+        return;
+      }
+
+      // Sign out immediately if user is not allowlisted or suspended
+      await client.auth.signOut().catch(() => {});
+      setStudioMember(null);
+
+      if (check.status === 'TABLE_MISSING') {
+        setAuthErrorMessage(check.message);
+        setAuthStatus('TABLE_MISSING');
+      } else if (check.status === 'SUSPENDED' || check.status === 'NOT_ALLOWLISTED') {
+        setAuthErrorMessage(check.message);
+        setAuthStatus('DENIED');
+      } else {
+        setAuthErrorMessage(check.message);
+        setAuthStatus('UNAUTHENTICATED');
+      }
+    } catch {
+      setStudioMember(null);
+      setAuthStatus('UNAUTHENTICATED');
+    }
+  }, []);
+
+  // Track Supabase CMS config changes (Dev setup or Vercel ENV)
+  useEffect(() => {
+    return subscribeCmsSupabaseDbConfig((cfg) => {
+      const nextKey = isCmsSupabaseConfigured(cfg)
+        ? `supabase::${cfg.url}::${cfg.anonKey}`
+        : 'unconfigured';
+      setCloudBackendKey((prev) => (prev === nextKey ? prev : nextKey));
+    });
+  }, []);
+
+  // Subscribe to Supabase Auth session & Allowlist verification
+  useEffect(() => {
+    if (!isCmsSupabaseConfigured()) {
+      setStudioMember(null);
+      setAuthStatus('UNCONFIGURED');
+      return;
+    }
+
+    const client = getCmsSupabaseClient();
+    if (!client) {
+      setStudioMember(null);
+      setAuthStatus('UNCONFIGURED');
+      return;
+    }
+
+    setAuthStatus('LOADING');
+    void verifyCurrentSupabaseSession();
+
+    const { data: subscription } = client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecoveryMode(true);
+      }
+      if (event === 'SIGNED_OUT') {
+        setStudioMember(null);
+        setAuthStatus('UNAUTHENTICATED');
+        return;
+      }
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED' ||
+        event === 'INITIAL_SESSION'
+      ) {
+        void verifyCurrentSupabaseSession();
+      }
+    });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, [cloudBackendKey, verifyCurrentSupabaseSession]);
+
+  const isAuthenticated = authStatus === 'AUTHENTICATED' && studioMember !== null;
+
   const refreshDriveTokenSilently = useCallback(async (): Promise<
     string | null
   > => {
+    if (!isAuthenticated) return null;
     const refreshed = await authService.refreshDriveTokenViaServer();
     if (!refreshed) {
       isPersistentRefreshEnabledRef.current = false;
@@ -96,9 +268,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     isPersistentRefreshEnabledRef.current = refreshed.persistentRefreshEnabled;
     setIsPersistentRefreshEnabled(refreshed.persistentRefreshEnabled);
     setDriveAccessToken(refreshed.accessToken);
-    setCurrentUser((prev) => prev || refreshed.user);
+    setConnectedDriveEmail(refreshed.connectedEmail);
     return refreshed.accessToken;
-  }, []);
+  }, [isAuthenticated]);
 
   const scheduleTokenLifecycle = useCallback(
     (expiresAt: number) => {
@@ -146,55 +318,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [clearScheduledTimer, refreshDriveTokenSilently]
   );
 
+  // Probe server-side persistent Refresh Token ONLY after studio authentication succeeds
   useEffect(() => {
-    return subscribeCmsSupabaseDbConfig((cfg) => {
-      const nextKey = isCmsSupabaseConfigured(cfg)
-        ? `supabase::${cfg.url}::${cfg.anonKey}`
-        : 'firestore';
-      setCloudBackendKey((prev) => (prev === nextKey ? prev : nextKey));
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!isCmsSupabaseConfigured()) {
-      void testFirestoreConnection();
+    if (!isAuthenticated) {
+      clearScheduledTimer();
+      return;
     }
 
-    // Listen to direct Google Identity Services (GIS) auth session state
-    const unsubscribe = authService.onAuthChange(async (user) => {
-      setCurrentUser(user);
-      if (user) {
-        try {
-          const profile = await authService.getUserProfile(user);
-          setUserProfile(profile);
-        } catch (err) {
-          console.warn('Failed to load user profile:', err);
-        }
-      } else {
-        const savedRole = authService.getPersistedRole();
-        setUserProfile({
-          id: `session-${savedRole.toLowerCase()}`,
-          email:
-            savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
-          displayName:
-            savedRole === 'ADMIN'
-              ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
-              : 'ผู้ตัดต่อคลิป (Team Editor)',
-          role: savedRole,
-        });
-      }
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // Probe server-side persistent Refresh Token capability on mount & refresh silently if needed
-  useEffect(() => {
     let active = true;
     void checkServerDriveAuthStatus().then(async (status) => {
       if (!active) return;
       setIsServerRefreshConfigured(status.serverConfigured);
+      if (status.connectedEmail) {
+        setConnectedDriveEmail(status.connectedEmail);
+      }
       const hasPersistent = status.serverConfigured && status.hasRefreshToken;
       isPersistentRefreshEnabledRef.current = hasPersistent;
       setIsPersistentRefreshEnabled(hasPersistent);
@@ -219,11 +356,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       active = false;
     };
-  }, [cloudBackendKey, refreshDriveTokenSilently, scheduleTokenLifecycle]);
+  }, [
+    isAuthenticated,
+    cloudBackendKey,
+    clearScheduledTimer,
+    refreshDriveTokenSilently,
+    scheduleTokenLifecycle,
+  ]);
 
-  // Auto-refresh silently when user wakes a sleeping tab and token expired in background
+  // Auto-refresh shared Drive token silently when waking a sleeping tab
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !isAuthenticated) return;
     const handleVisibilityChange = () => {
       if (
         document.visibilityState !== 'visible' ||
@@ -245,10 +388,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [refreshDriveTokenSilently, scheduleTokenLifecycle]);
+  }, [isAuthenticated, refreshDriveTokenSilently, scheduleTokenLifecycle]);
 
-  // Real-time Cloud Sync for Google Drive OAuth Token across tabs & devices
+  // Real-time Cloud Sync for Shared Studio Google Drive OAuth Token (ONLY when authenticated)
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     const unsubDriveAuth = firestoreService.subscribeGoogleDriveAuth(
       (cloudAuth) => {
         const now = Date.now();
@@ -261,6 +406,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             syncToCloud: false,
           });
           setDriveAccessToken(cloudAuth.token);
+          if (cloudAuth.connectedEmail) {
+            setConnectedDriveEmail(cloudAuth.connectedEmail);
+          }
           scheduleTokenLifecycle(cloudAuth.expiresAt);
         } else if (
           localPayload &&
@@ -273,6 +421,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             syncToCloud: true,
           });
           setDriveAccessToken(localPayload.token);
+          if (localPayload.connectedEmail) {
+            setConnectedDriveEmail(localPayload.connectedEmail);
+          }
           scheduleTokenLifecycle(localPayload.expiresAt);
         } else if (isPersistentRefreshEnabledRef.current) {
           void refreshDriveTokenSilently().then((newToken) => {
@@ -298,30 +449,83 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       clearScheduledTimer();
     };
   }, [
+    isAuthenticated,
     cloudBackendKey,
     clearScheduledTimer,
     refreshDriveTokenSilently,
     scheduleTokenLifecycle,
   ]);
 
-  const quickLoginAsRole = async (role: UserRole, customName?: string) => {
-    setIsLoading(true);
-    try {
-      const profile = await authService.quickLoginAs(role, customName);
-      setUserProfile(profile);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const currentRole: UserRole = studioMember?.role ?? 'EDITOR';
+  const isAdmin = isAuthenticated && studioMember?.role === 'ADMIN';
+  const isEditor = isAuthenticated;
 
-  const signInWithGoogle = async (): Promise<string> => {
-    setIsLoading(true);
+  const loginWithEmail = useCallback(async (email: string, password: string) => {
+    setIsActionLoading(true);
+    setAuthErrorMessage(null);
     try {
-      const { user, accessToken, expiresAt, profile, persistentRefreshEnabled } =
-        await authService.signInWithGoogle();
-      setCurrentUser(user);
-      setUserProfile(profile);
+      const res = await signInStudioAccount(email, password);
+      if (res.ok) {
+        setStudioMember(res.member);
+        setAuthStatus('AUTHENTICATED');
+        return { ok: true };
+      }
+      setAuthErrorMessage(res.error);
+      if (res.code === 'TABLE_MISSING') {
+        setAuthStatus('TABLE_MISSING');
+      } else if (res.code === 'DENIED') {
+        setAuthStatus('DENIED');
+      } else {
+        setAuthStatus('UNAUTHENTICATED');
+      }
+      return { ok: false, error: res.error };
+    } finally {
+      setIsActionLoading(false);
+    }
+  }, []);
+
+  const sendPasswordReset = useCallback(async (email: string) => {
+    return requestStudioPasswordReset(email);
+  }, []);
+
+  const changeOwnPassword = useCallback(async (newPassword: string) => {
+    const res = await updateStudioOwnPassword(newPassword);
+    if (res.ok) {
+      setIsPasswordRecoveryMode(false);
+    }
+    return res;
+  }, []);
+
+  const clearPasswordRecoveryMode = useCallback(() => {
+    setIsPasswordRecoveryMode(false);
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<string> => {
+    if (!isAuthenticated) {
+      throw new Error('กรุณาเข้าสู่ระบบสตูดิโอก่อนเชื่อมต่อ Google Drive');
+    }
+
+    // If persistent refresh is enabled on server, allow any approved member to silently renew first
+    if (!isAdmin) {
+      if (isPersistentRefreshEnabledRef.current) {
+        const refreshed = await refreshDriveTokenSilently();
+        if (refreshed) return refreshed;
+      }
+      throw new Error(
+        'การเชื่อมต่อบัญชี Google Drive กลางของสตูดิโอสงวนสิทธิ์เฉพาะ Admin กรุณาแจ้ง Admin เพื่อเชื่อมต่อสิทธิ์ Drive'
+      );
+    }
+
+    setIsActionLoading(true);
+    try {
+      const {
+        accessToken,
+        expiresAt,
+        connectedEmail,
+        persistentRefreshEnabled,
+      } = await authService.connectStudioGoogleDrive();
       setDriveAccessToken(accessToken);
+      setConnectedDriveEmail(connectedEmail);
       isPersistentRefreshEnabledRef.current = persistentRefreshEnabled;
       setIsPersistentRefreshEnabled(persistentRefreshEnabled);
       if (persistentRefreshEnabled) {
@@ -330,38 +534,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       scheduleTokenLifecycle(expiresAt);
       return accessToken;
     } finally {
-      setIsLoading(false);
+      setIsActionLoading(false);
     }
-  };
+  }, [isAuthenticated, isAdmin, refreshDriveTokenSilently, scheduleTokenLifecycle]);
 
-  const logout = async () => {
-    clearScheduledTimer();
-    isPersistentRefreshEnabledRef.current = false;
-    setIsPersistentRefreshEnabled(false);
-    tokenExpiresAtRef.current = 0;
-    await authService.logout();
-    setDriveAccessToken(null);
-    const savedRole = authService.getPersistedRole();
-    setUserProfile({
-      id: `session-${savedRole.toLowerCase()}`,
-      email:
-        savedRole === 'ADMIN' ? 'admin@studio.local' : 'editor@studio.local',
-      displayName:
-        savedRole === 'ADMIN'
-          ? 'หัวหน้าโปรดิวเซอร์ (Admin)'
-          : 'ผู้ตัดต่อ (Editor)',
-      role: savedRole,
-    });
-  };
+  const disconnectGoogleDrive = useCallback(async (): Promise<void> => {
+    if (!isAdmin) {
+      throw new Error('เฉพาะ Admin เท่านั้นที่สามารถถอดการเชื่อมต่อ Google Drive กลางได้');
+    }
+    setIsActionLoading(true);
+    try {
+      clearScheduledTimer();
+      isPersistentRefreshEnabledRef.current = false;
+      setIsPersistentRefreshEnabled(false);
+      tokenExpiresAtRef.current = 0;
+      await authService.disconnectStudioGoogleDrive();
+      setDriveAccessToken(null);
+      setConnectedDriveEmail(null);
+    } finally {
+      setIsActionLoading(false);
+    }
+  }, [isAdmin, clearScheduledTimer]);
 
-  const currentRole: UserRole = userProfile?.role || 'EDITOR';
-  const isAdmin = currentRole === 'ADMIN' || currentRole === 'PRODUCER';
-  const isEditor = currentRole === 'EDITOR' || isAdmin;
+  const logout = useCallback(async () => {
+    setIsActionLoading(true);
+    try {
+      clearScheduledTimer();
+      isPersistentRefreshEnabledRef.current = false;
+      setIsPersistentRefreshEnabled(false);
+      tokenExpiresAtRef.current = 0;
+      authService.clearLocalDriveTokenOnly();
+      setDriveAccessToken(null);
+      setConnectedDriveEmail(null);
+      setIsAuthModalOpen(false);
+      await signOutStudioAccount();
+      setStudioMember(null);
+      setAuthErrorMessage(null);
+      setIsPasswordRecoveryMode(false);
+      setAuthStatus(
+        isCmsSupabaseConfigured() ? 'UNAUTHENTICATED' : 'UNCONFIGURED'
+      );
+    } finally {
+      setIsActionLoading(false);
+    }
+  }, [clearScheduledTimer]);
+
+  const updateOwnAvatar = useCallback(
+    async (avatarUrl: string | null): Promise<{ ok: boolean; error?: string }> => {
+      const res = await updateStudioOwnAvatar(avatarUrl);
+      if (res.ok) {
+        setStudioMember((prev) =>
+          prev ? { ...prev, avatarUrl: res.avatarUrl ?? null } : prev
+        );
+      }
+      return { ok: res.ok, error: res.error };
+    },
+    []
+  );
+
+  const currentUser = studioMember ? mapMemberToAppUser(studioMember) : null;
+  const userProfile = studioMember ? mapMemberToUserProfile(studioMember) : null;
+  const isLoading = authStatus === 'LOADING' || isActionLoading;
   const isGoogleDriveConnected = Boolean(driveAccessToken);
 
   return (
     <AuthContext.Provider
       value={{
+        authStatus,
+        authErrorMessage,
+        isPasswordRecoveryMode,
+        studioMember,
+        isAuthenticated,
         currentUser,
         userProfile,
         role: currentRole,
@@ -370,14 +613,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isLoading,
         isAuthModalOpen,
         setIsAuthModalOpen,
-        quickLoginAsRole,
+        loginWithEmail,
+        sendPasswordReset,
+        changeOwnPassword,
+        updateOwnAvatar,
+        clearPasswordRecoveryMode,
+        recheckStudioSession: verifyCurrentSupabaseSession,
+        logout,
         signInWithGoogle,
+        disconnectGoogleDrive,
         refreshDriveTokenSilently,
         driveAccessToken,
+        connectedDriveEmail,
         isGoogleDriveConnected,
         isPersistentRefreshEnabled,
         isServerRefreshConfigured,
-        logout,
       }}
     >
       {children}
