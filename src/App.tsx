@@ -15,8 +15,10 @@ import { clearPendingShareTarget } from './utils/platformDetector';
 import { getPublicLegalRouteFromLocation } from './utils/appRouteUrl';
 import { useAppUrlRouting } from './hooks/useAppUrlRouting';
 import { LegalRouteKind } from './constants/legalDocuments';
+import { FEATURE_FLAGS } from './constants/featureFlags';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { WorkspaceThemeProvider } from './context/WorkspaceThemeContext';
 import { StudioAuthGate } from './components/auth/StudioAuthGate';
 import {
   EpisodeZipExportProvider,
@@ -178,8 +180,8 @@ function useLazyMount(isActive: boolean): boolean {
 
 const WorkspaceFallback: React.FC = () => (
   <div className="min-h-[45vh] flex items-center justify-center">
-    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/85 border border-stone-200/80 text-stone-600 text-xs font-medium">
-      <Loader2 className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/85 wood:bg-[#FFFDF9] border border-stone-200/80 wood:border-[#DFD2C0] text-stone-600 wood:text-[#5C4B3D] text-xs font-medium shadow-2xs">
+      <Loader2 className="w-4 h-4 animate-spin text-emerald-600 wood:text-[#3F6F4B] shrink-0" />
       <span>กำลังเปิดหน้าทำงาน...</span>
     </div>
   </div>
@@ -292,7 +294,7 @@ const MainWorkspace: React.FC = () => {
   ]);
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900">
+    <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900 wood:text-[#2C221A]">
       {/* Auto-Expanding Hover Sidebar (Desktop/Laptop Only: hidden md:flex) */}
       <Sidebar />
 
@@ -328,7 +330,8 @@ const MainWorkspace: React.FC = () => {
                   {activeTab === 'DASHBOARD' && <DashboardView />}
                   {activeTab === 'E2E_PIPELINE' && <E2EPipelineBoard />}
                   {activeTab === 'FOOTAGE_LIBRARY' && <FootageLibraryView />}
-                  {activeTab === 'SOURCE_SPLITTER' && <SourceLibraryView />}
+                  {FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED &&
+                    activeTab === 'SOURCE_SPLITTER' && <SourceLibraryView />}
                   {activeTab === 'EPISODE_BUILDER' && <EpisodeBuilderView />}
                   {activeTab === 'MASTER_ARCHIVE' && <MasterEpisodeArchiveView />}
                   {activeTab === 'FOOTAGE_ACTIVITY' && <FootageActivityView />}
@@ -350,7 +353,9 @@ const MainWorkspace: React.FC = () => {
             }}
           />
         )}
-        {mountSourceSplitter && <SourceSplitterModal />}
+        {FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && mountSourceSplitter && (
+          <SourceSplitterModal />
+        )}
         {mountTraceability && <FootageTraceabilityModal />}
         {mountVideoPreview && <VideoPreviewModal />}
         {mountEpisodeDetail && <EpisodeDetailModal />}
@@ -430,25 +435,27 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {legalRoute ? (
-        <Suspense fallback={<WorkspaceFallback />}>
-          <PublicLegalPage
-            kind={legalRoute}
-            onNavigateLegal={handleNavigateLegal}
-            onEnterApp={handleEnterApp}
-          />
-        </Suspense>
-      ) : (
-        <AuthProvider>
-          <StudioAuthGate onNavigateLegal={handleNavigateLegal}>
-            <CMSProvider>
-              <EpisodeZipExportProvider>
-                <MainWorkspace />
-              </EpisodeZipExportProvider>
-            </CMSProvider>
-          </StudioAuthGate>
-        </AuthProvider>
-      )}
+      <WorkspaceThemeProvider>
+        {legalRoute ? (
+          <Suspense fallback={<WorkspaceFallback />}>
+            <PublicLegalPage
+              kind={legalRoute}
+              onNavigateLegal={handleNavigateLegal}
+              onEnterApp={handleEnterApp}
+            />
+          </Suspense>
+        ) : (
+          <AuthProvider>
+            <StudioAuthGate onNavigateLegal={handleNavigateLegal}>
+              <CMSProvider>
+                <EpisodeZipExportProvider>
+                  <MainWorkspace />
+                </EpisodeZipExportProvider>
+              </CMSProvider>
+            </StudioAuthGate>
+          </AuthProvider>
+        )}
+      </WorkspaceThemeProvider>
     </MotionConfig>
   );
 }

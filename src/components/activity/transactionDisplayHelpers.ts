@@ -91,6 +91,7 @@ export const SOURCE_FLOW_LABELS: Record<string, string> = {
   SHEET_TAG_SYNC: 'ซิงก์แท็กชีต',
   DETAIL_EDIT: 'หน้าแก้ไขคลิป',
   TITLE_CLEANUP: 'ล้างชื่อคลิป',
+  PUNCHLINE_CLEANUP: 'ล้างคำสร้อยระบบ',
   DATE_SYNC: 'ซิงก์วันที่',
   SINGLE_DELETE: 'ลบรายคลิป',
   BATCH_DELETE: 'ลบแบบชุด',

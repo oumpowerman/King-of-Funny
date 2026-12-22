@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant wood (&:where([data-theme="studio-wood"], [data-theme="studio-wood"] *));
+
 @theme {
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.45;
@@ -19,9 +21,18 @@
   :root {
     --font-sans: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --scrollbar-thumb: rgba(139, 92, 246, 0.16);
+    --scrollbar-thumb-hover: rgba(99, 102, 241, 0.28);
+    --scrollbar-thumb-active: rgba(99, 102, 241, 0.45);
+    --scrollbar-thumb-moz: rgba(139, 92, 246, 0.22);
   }
 
-
+  :root[data-theme="studio-wood"] {
+    --scrollbar-thumb: rgba(138, 88, 55, 0.20);
+    --scrollbar-thumb-hover: rgba(120, 75, 46, 0.34);
+    --scrollbar-thumb-active: rgba(96, 58, 34, 0.50);
+    --scrollbar-thumb-moz: rgba(138, 88, 55, 0.28);
+  }
 
   html {
     font-size: 16.5px;
@@ -48,6 +59,39 @@
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
     line-height: 1.55;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  /* Studio Wood Desk Canvas: Sunlit Light Oak Grain + Warm Desk Lamp Wash */
+  html[data-theme="studio-wood"],
+  html[data-theme="studio-wood"] body {
+    background-color: #EAE0D0;
+    background-image:
+      radial-gradient(64% 52% at 12% 6%, rgba(255, 250, 236, 0.72) 0%, rgba(255, 250, 236, 0) 70%),
+      radial-gradient(54% 48% at 88% 92%, rgba(166, 121, 76, 0.16) 0%, rgba(166, 121, 76, 0) 72%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='220' viewBox='0 0 360 220'%3E%3Cfilter id='oak'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011 0.14' numOctaves='3' seed='7'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.48 0 0 0 0 0.31 0 0 0 0 0.17 0 0 0 0.075 0'/%3E%3C/filter%3E%3Crect width='360' height='220' filter='url(%23oak)'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(
+        180deg,
+        rgba(145, 102, 62, 0.032) 0px,
+        rgba(145, 102, 62, 0.032) 2px,
+        transparent 2px,
+        transparent 16px,
+        rgba(255, 252, 245, 0.14) 16px,
+        rgba(255, 252, 245, 0.14) 17px,
+        transparent 17px,
+        transparent 38px
+      ),
+      linear-gradient(155deg, #F2E9DB 0%, #EAE0D0 48%, #E2D3BD 100%);
+    background-size: auto, auto, 360px 220px, auto, auto;
+    background-attachment: fixed;
+    color: #2C221A;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html,
+    body {
+      transition: none;
+    }
   }
 
   .font-mono,
@@ -66,7 +110,7 @@
 }
 
 /* ==========================================================================
-   iOS Pastel Frosted Glass Design System (Subtle Blur · High Readability)
+   iOS Pastel Frosted Glass Design System (Default Theme: ios-glass)
    ========================================================================== */
 .ios-pastel-canvas {
   background-color: transparent;
@@ -161,6 +205,104 @@
 }
 
 /* ==========================================================================
+   Studio Wood Desk Design System (Theme: studio-wood)
+   Light Oak Desk Surface · Linen Desk-Mat Panels · Warm Ivory Paper Cards
+   ========================================================================== */
+:root[data-theme="studio-wood"] .ios-glass-shell {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 248, 241, 0.94) 0%,
+    rgba(246, 239, 228, 0.92) 100%
+  );
+  -webkit-backdrop-filter: blur(10px) saturate(112%);
+  backdrop-filter: blur(10px) saturate(112%);
+  border-color: rgba(217, 200, 178, 0.92);
+  box-shadow:
+    0 4px 18px -6px rgba(84, 56, 30, 0.11),
+    inset 0 1px 0 rgba(255, 253, 249, 0.96);
+}
+
+:root[data-theme="studio-wood"] .ios-glass-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(250, 245, 237, 0.95) 0%,
+    rgba(245, 238, 227, 0.92) 100%
+  );
+  -webkit-backdrop-filter: blur(8px) saturate(108%);
+  backdrop-filter: blur(8px) saturate(108%);
+  border-color: rgba(221, 206, 186, 0.94);
+  box-shadow:
+    0 2px 8px -2px rgba(84, 56, 30, 0.06),
+    0 10px 24px -12px rgba(92, 61, 34, 0.10),
+    inset 0 1px 0 rgba(255, 253, 248, 0.92);
+}
+
+:root[data-theme="studio-wood"] .studio-card,
+:root[data-theme="studio-wood"] .ios-glass-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 249, 0.97) 0%,
+    rgba(251, 246, 238, 0.95) 100%
+  );
+  -webkit-backdrop-filter: blur(6px) saturate(105%);
+  backdrop-filter: blur(6px) saturate(105%);
+  border-color: rgba(224, 210, 191, 0.95);
+  box-shadow:
+    0 1px 4px -1px rgba(84, 56, 30, 0.06),
+    0 8px 18px -10px rgba(92, 61, 34, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+:root[data-theme="studio-wood"] .studio-card:hover,
+:root[data-theme="studio-wood"] .ios-glass-card:hover {
+  border-color: rgba(198, 173, 144, 0.95);
+  box-shadow:
+    0 5px 14px -4px rgba(84, 56, 30, 0.12),
+    0 12px 24px -10px rgba(120, 75, 46, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+:root[data-theme="studio-wood"] .ios-glass-modal {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 249, 0.98) 0%,
+    rgba(249, 243, 234, 0.97) 100%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(110%);
+  backdrop-filter: blur(14px) saturate(110%);
+  border-color: rgba(217, 200, 178, 0.95);
+  box-shadow:
+    0 24px 54px -14px rgba(68, 45, 24, 0.22),
+    0 8px 22px -8px rgba(84, 56, 30, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+:root[data-theme="studio-wood"] .ios-glass-popover {
+  background: rgba(255, 253, 249, 0.97);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+  backdrop-filter: blur(12px) saturate(110%);
+  border-color: rgba(217, 200, 178, 0.95);
+  box-shadow:
+    0 16px 38px -10px rgba(68, 45, 24, 0.18),
+    0 4px 12px -2px rgba(84, 56, 30, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+:root[data-theme="studio-wood"] .ios-primary-btn {
+  background: linear-gradient(135deg, #528761 0%, #3F6F4B 54%, #335C3E 100%);
+  box-shadow:
+    0 4px 14px -3px rgba(59, 104, 69, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="studio-wood"] .ios-primary-btn:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    0 6px 18px -3px rgba(59, 104, 69, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+/* ==========================================================================
    Uniform Ultra-Slim 3px Nearly-Invisible Scrollbars (All X & Y Axes)
    --------------------------------------------------------------------------
    Note: Tailwind v4 emits `.scrollbar-thin { scrollbar-width: thin; }`, which
@@ -189,7 +331,7 @@ body,
   .thin-scrollbar,
   .scrollbar-ultraslim {
     scrollbar-width: thin !important;
-    scrollbar-color: rgba(139, 92, 246, 0.22) transparent !important;
+    scrollbar-color: var(--scrollbar-thumb-moz) transparent !important;
   }
 }
 
@@ -228,7 +370,7 @@ body,
 .scrollbar-earth::-webkit-scrollbar-thumb,
 .thin-scrollbar::-webkit-scrollbar-thumb,
 .scrollbar-ultraslim::-webkit-scrollbar-thumb {
-  background-color: rgba(139, 92, 246, 0.16) !important;
+  background-color: var(--scrollbar-thumb) !important;
   border-radius: 9999px !important;
 }
 
@@ -237,7 +379,7 @@ body,
 .scrollbar-earth:hover::-webkit-scrollbar-thumb,
 .thin-scrollbar:hover::-webkit-scrollbar-thumb,
 .scrollbar-ultraslim:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(99, 102, 241, 0.28) !important;
+  background-color: var(--scrollbar-thumb-hover) !important;
 }
 
 ::-webkit-scrollbar-thumb:hover,
@@ -246,7 +388,7 @@ body,
 .scrollbar-earth::-webkit-scrollbar-thumb:hover,
 .thin-scrollbar::-webkit-scrollbar-thumb:hover,
 .scrollbar-ultraslim::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(99, 102, 241, 0.45) !important;
+  background-color: var(--scrollbar-thumb-active) !important;
 }
 
 .no-scrollbar {
@@ -259,3 +401,4 @@ body,
   width: 0 !important;
   height: 0 !important;
 }
+

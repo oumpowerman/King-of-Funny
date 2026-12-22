@@ -19,6 +19,7 @@ import {
   hasUnreadReleaseNote,
   markLatestReleaseSeen,
 } from '../../constants/releaseNotes';
+import { FEATURE_FLAGS } from '../../constants/featureFlags';
 
 export function useCMSNavigationState() {
   const initialRouteRef = useRef<AppRouteSnapshot | null>(null);
@@ -141,15 +142,22 @@ export function useCMSNavigationState() {
     useState<FootageVaultFilterRequest | null>(null);
 
   const setActiveTab = useCallback((nextTab: ActiveNavTab) => {
+    const safeNextTab: ActiveNavTab =
+      !FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && nextTab === 'SOURCE_SPLITTER'
+        ? 'DASHBOARD'
+        : nextTab;
     setActiveTabRaw((prevTab) => {
-      if (prevTab !== nextTab) {
+      if (prevTab !== safeNextTab) {
         setActiveViewModal(null);
       }
-      return nextTab;
+      return safeNextTab;
     });
   }, []);
 
   const setIsSourceSplitterModalOpen = useCallback((open: boolean) => {
+    if (!FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && open) {
+      return;
+    }
     setIsSourceSplitterModalOpenRaw(open);
     if (!open) {
       setActiveSourceForSplitting(null);
@@ -158,18 +166,26 @@ export function useCMSNavigationState() {
   }, []);
 
   const openSourceSplitterFor = useCallback((source: RawSource | null) => {
+    if (!FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED) {
+      return;
+    }
     setActiveSourceForSplitting(source);
     setActiveSourceIdForSplitting(source?.id || null);
     setIsSourceSplitterModalOpenRaw(true);
   }, []);
 
   const applyAppRoute = useCallback((route: AppRouteSnapshot) => {
-    setActiveTabRaw(route.activeTab);
+    const safeTab: ActiveNavTab =
+      !FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED &&
+      route.activeTab === 'SOURCE_SPLITTER'
+        ? 'DASHBOARD'
+        : route.activeTab;
+    setActiveTabRaw(safeTab);
     setSelectedEpisodeDetailId(route.episodeId);
     setTraceabilityFootageId(route.clipId);
     setPreviewFootageId(route.previewId);
 
-    if (route.sourceId) {
+    if (FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && route.sourceId) {
       setIsSourceSplitterModalOpenRaw(true);
       setActiveSourceIdForSplitting(
         route.sourceId === 'new' ? null : route.sourceId

@@ -26,6 +26,11 @@ import {
   buildFootageUpdateTransaction,
   formatTagNameList,
 } from './footageTransactionHelpers';
+import {
+  buildCleanedFootageTitlesBatch,
+  buildClearedSystemPunchlinesBatch,
+} from './footageCleanupHelpers';
+import { isAutoImportPlaceholderNote } from '../../components/footage/vault/vaultPunchlineFilter';
 
 interface UseCMSFootageActionsParams {
   footage: Footage[];
@@ -76,7 +81,8 @@ export function useCMSFootageActions({
   }): Footage => {
     const nextId = generateNextId('FT', footageRef.current.map((f) => f.id));
     const cleanedTitle = cleanFootageTitle(payload.title);
-    const cleanedPunchline = (payload.punchlineNote || '').trim();
+    const rawPunchline = (payload.punchlineNote || '').trim();
+    const cleanedPunchline = isAutoImportPlaceholderNote(rawPunchline) ? '' : rawPunchline;
     const standardFileName = generateStandardFileName(nextId, cleanedTitle);
     const newFootage: Footage = {
       id: nextId,
@@ -89,7 +95,7 @@ export function useCMSFootageActions({
       tags: normalizeFootageTags(payload.tags),
       driveFileUrl: payload.driveFileUrl.trim(),
       ...(payload.thumbnailUrl ? { thumbnailUrl: payload.thumbnailUrl.trim() } : {}),
-      ...(cleanedPunchline ? { punchlineNote: cleanedPunchline } : {}),
+      punchlineNote: cleanedPunchline,
       standardFileName,
       mascotNotes: payload.mascotNotes.trim(),
       createdAt: getReferenceTodayDate(),
@@ -263,6 +269,8 @@ export function useCMSFootageActions({
       driveFileUrl?: string;
       originalUrl?: string;
       thumbnailUrl?: string;
+      rankTitle?: string;
+      punchlineNote?: string;
       mascotNotes?: string;
       tags?: string[];
       durationSec?: number;
@@ -281,6 +289,9 @@ export function useCMSFootageActions({
       const nextId = generateNextId(idPrefix, accumulatedIds);
       accumulatedIds.push(nextId);
       const standardFileName = generateStandardFileName(nextId, cleanedTitle);
+      const rawPunch = (item.punchlineNote || '').trim();
+      const safePunchline = isAutoImportPlaceholderNote(rawPunch) ? '' : rawPunch;
+      const cleanRank = (item.rankTitle || '').trim();
       const newFootage: Footage = {
         id: nextId,
         title: cleanedTitle,
@@ -294,6 +305,8 @@ export function useCMSFootageActions({
         ),
         driveFileUrl: (item.driveFileUrl || '').trim(),
         ...(item.thumbnailUrl ? { thumbnailUrl: item.thumbnailUrl.trim() } : {}),
+        ...(cleanRank ? { rankTitle: cleanRank } : {}),
+        punchlineNote: safePunchline,
         standardFileName,
         mascotNotes: (item.mascotNotes || '').trim(),
         createdAt: getReferenceTodayDate(),
@@ -701,46 +714,39 @@ export function useCMSFootageActions({
     return updatedFootages.length;
   };
 
-  // Batch Clean Leading Rank Prefixes (e.g. "1. ", "2. ", "1) ") from existing vault footages
   const batchCleanExistingFootageTitles = async (
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ): Promise<number> => {
-    const updatedFootages: Footage[] = [];
-    const nextList = footageRef.current.map((ft) => {
-      const cleaned = cleanFootageTitle(ft.title);
-      if (!cleaned || cleaned === ft.title.trim()) return ft;
-      const updatedFt: Footage = {
-        ...ft,
-        title: cleaned,
-        standardFileName: generateStandardFileName(ft.id, cleaned),
-      };
-      updatedFootages.push(updatedFt);
-      return updatedFt;
-    });
-
+    const { nextList, updatedFootages, transactions } =
+      buildCleanedFootageTitlesBatch(footageRef.current);
     if (updatedFootages.length === 0) return 0;
-
     footageRef.current = nextList;
     setFootage(nextList);
-
     try {
       await firestoreService.batchSaveFootages(updatedFootages, onChunkProgress);
     } catch (err) {
       console.warn('Firestore batchCleanExistingFootageTitles error:', err);
     }
+    void recordFootageTransactions(transactions, currentActor);
+    return updatedFootages.length;
+  };
 
-    void recordFootageTransactions(
-      updatedFootages.map((ft) => ({
-        footageId: ft.id,
-        footageTitle: ft.title,
-        actionType: 'UPDATE',
-        sourceFlow: 'TITLE_CLEANUP',
-        summary: `ทำความสะอาดชื่อคลิปอัตโนมัติ`,
-        changes: { title: ft.title },
-      })),
-      currentActor
-    );
-
+  // Non-destructive batch clear of system-placeholder punchlines (sets punchlineNote: '' while preserving mascotNotes history)
+  const batchClearSystemPunchlines = async (
+    footageIds: string[],
+    onChunkProgress?: (progress: BatchChunkProgress) => void
+  ): Promise<number> => {
+    const { nextList, updatedFootages, transactions } =
+      buildClearedSystemPunchlinesBatch(footageRef.current, footageIds);
+    if (updatedFootages.length === 0) return 0;
+    footageRef.current = nextList;
+    setFootage(nextList);
+    try {
+      await firestoreService.batchSaveFootages(updatedFootages, onChunkProgress);
+    } catch (err) {
+      console.warn('Firestore batchClearSystemPunchlines error:', err);
+    }
+    void recordFootageTransactions(transactions, currentActor);
     return updatedFootages.length;
   };
 
@@ -754,6 +760,7 @@ export function useCMSFootageActions({
     batchSyncFootageTagsByMap,
     batchSyncFootageCreatedAtByMap,
     batchCleanExistingFootageTitles,
+    batchClearSystemPunchlines,
     batchDeleteFootage,
     lastQuickSortUndoRecord,
     quickAssignCategoryToFootage,

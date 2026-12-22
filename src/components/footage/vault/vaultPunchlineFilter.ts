@@ -16,12 +16,16 @@ export interface VaultPunchlineCounts {
 const AUTO_IMPORT_PLACEHOLDER_PATTERNS: RegExp[] = [
   /^พักรอจัดหมวดหมู่/i,
   /^นำเข้าจากโฟลเดอร์/i,
+  /^นำเข้าจาก\s*Drive/i,
   /^นำเข้าแบบข้อความ/i,
   /^ส่งลิงก์ผ่าน\s*LINE\s*OA/i,
   /^บันทึกด่วนจาก\s+/i,
   /^หั่นจากโฟลเดอร์/i,
   /^ช็อตจากโฟลเดอร์ย่อย/i,
-  /^ซิงค์จากตาราง/i,
+  /^ซิง[ค์ก์]จากชี[ทต]/i,
+  /^ซิง[ค์ก์]จากตาราง/i,
+  /^ซิง[ค์ก์]จากฟุตเทจ/i,
+  /^ซิง[ค์ก์]จัดอันดับจาก/i,
   /^EP\s*:/i,
 ];
 
@@ -38,7 +42,7 @@ export function isAutoImportPlaceholderNote(rawText: string): boolean {
 /**
  * Determines whether a Footage item in the Footage Library has a genuine human-written
  * punchline (คำสร้อย). Empty strings, dashes, and all system auto-import placeholder notes
- * (such as `พักรอจัดหมวดหมู่ (จากโฟลเดอร์ "...")`) return `false`.
+ * (such as `ซิงค์จากชีท (...)` or `พักรอจัดหมวดหมู่ (จากโฟลเดอร์ "...")`) return `false`.
  */
 export function hasRealVaultPunchline(
   footage: ComputedFootage | Footage | null | undefined
@@ -73,6 +77,38 @@ export function hasRealVaultPunchline(
   }
 
   return true;
+}
+
+/**
+ * Identifies clips whose catchphrase slot still contains a system-generated placeholder
+ * (or legacy placeholder in mascotNotes without an explicit empty `punchlineNote: ''`).
+ * Never matches clips that already have a real human-written punchline or were already cleared.
+ */
+export function hasSystemPlaceholderPunchlineToClear(
+  footage: ComputedFootage | Footage | null | undefined
+): boolean {
+  if (!footage) return false;
+
+  if (typeof footage.punchlineNote === 'string') {
+    const cleanPunch = footage.punchlineNote.trim();
+    if (!cleanPunch) return false;
+    return isAutoImportPlaceholderNote(cleanPunch);
+  }
+
+  const rawNotes = (footage.mascotNotes || '').trim();
+  if (!rawNotes) return false;
+
+  const punchMatch = rawNotes.match(/คำสร้อย\s*:\s*([^·|\n]+)/i);
+  if (punchMatch) {
+    return isAutoImportPlaceholderNote(punchMatch[1].trim());
+  }
+
+  const rankMatch = rawNotes.match(/ชื่ออันดับ\s*:\s*([^·|\n]+)/i);
+  if (rankMatch) {
+    return false;
+  }
+
+  return isAutoImportPlaceholderNote(rawNotes);
 }
 
 export function computeVaultPunchlineCounts(

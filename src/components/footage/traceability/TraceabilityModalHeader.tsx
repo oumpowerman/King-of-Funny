@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
+import { FEATURE_FLAGS } from '../../../constants/featureFlags';
 import { SoftPresenceBanner } from '../../concurrency/SoftPresenceBanner';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { StudioMemberAvatar } from '../../ui/StudioMemberAvatar';
@@ -90,7 +91,7 @@ export const TraceabilityModalHeader: React.FC<
             <span className="inline-flex items-center gap-1 font-semibold text-indigo-700 min-w-0 truncate max-w-[160px] sm:max-w-none">
               <Scissors className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
               <span className="font-mono truncate">{footage.sourceId}</span>
-              {parentSource && (
+              {FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && parentSource && (
                 <button
                   type="button"
                   onClick={onOpenParentSource}

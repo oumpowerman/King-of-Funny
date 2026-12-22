@@ -1,7 +1,19 @@
 import React from 'react';
-import { Filter, RotateCcw, Search, Tags, User, X } from 'lucide-react';
+import {
+  ClipboardCheck,
+  Filter,
+  RotateCcw,
+  Search,
+  Tags,
+  User,
+  X,
+} from 'lucide-react';
 import { CooldownStatus, IngestionFlow } from '../../types/footage.types';
 import type { FootagePunchlineFilter } from '../footage/vault/vaultPunchlineFilter';
+import type {
+  FootageDataQualityFilter,
+  VaultDataQualitySummary,
+} from '../footage/vault/vaultDataQualityFilter';
 import type {
   FootageTagCountFilter,
   VaultTagCountSummary,
@@ -43,6 +55,9 @@ interface SearchFilterBarProps {
   onCreatorFilterChange?: (creator: string) => void;
   creatorOptions?: Array<{ name: string; count: number }>;
   punchlineFilter?: FootagePunchlineFilter;
+  dataQualityFilter?: FootageDataQualityFilter;
+  onDataQualityFilterChange?: (filter: FootageDataQualityFilter) => void;
+  dataQualitySummary?: VaultDataQualitySummary;
   tagCountFilter?: FootageTagCountFilter;
   onTagCountFilterChange?: (filter: FootageTagCountFilter) => void;
   tagCountSummary?: VaultTagCountSummary;
@@ -108,6 +123,58 @@ const TAG_COUNT_OPTIONS: readonly TagCountOptionConfig[] = [
   },
 ];
 
+interface DataQualityOptionConfig {
+  value: FootageDataQualityFilter;
+  label: string;
+  title: string;
+  activeClass: string;
+  inactiveClass: string;
+  getCount: (summary: VaultDataQualitySummary) => number;
+}
+
+const DATA_QUALITY_OPTIONS: readonly DataQualityOptionConfig[] = [
+  {
+    value: 'ALL',
+    label: 'ทั้งหมด',
+    title: 'แสดงฟุตเทจทุกระดับความสมบูรณ์',
+    activeClass: 'bg-white text-indigo-700 shadow-2xs',
+    inactiveClass: 'text-slate-600 hover:text-indigo-700',
+    getCount: (s) => s.all,
+  },
+  {
+    value: 'NEEDS_CLEANUP',
+    label: 'ต้องเคลียร์',
+    title: 'กรองเฉพาะคลิปที่ยังไม่มีคำสร้อยจริง หรือชื่อคลิปยังไม่สมบูรณ์',
+    activeClass: 'bg-amber-50 text-amber-900 shadow-2xs ring-1 ring-amber-300/90',
+    inactiveClass: 'text-slate-600 hover:text-amber-800 hover:bg-amber-50/70',
+    getCount: (s) => s.needsCleanup,
+  },
+  {
+    value: 'MISSING_PUNCHLINE',
+    label: 'ขาดคำสร้อย',
+    title: 'กรองเฉพาะคลิปที่ว่าง, เป็น "-", หรือเป็นข้อความระบบ (เช่น ซิงค์จากชีท...)',
+    activeClass: 'bg-orange-50 text-orange-900 shadow-2xs ring-1 ring-orange-300/90',
+    inactiveClass: 'text-slate-600 hover:text-orange-800 hover:bg-orange-50/70',
+    getCount: (s) => s.missingPunchline,
+  },
+  {
+    value: 'INCOMPLETE_TITLE',
+    label: 'ชื่อไม่สมบูรณ์',
+    title: 'กรองเฉพาะชื่ออัตโนมัติ (คลิปจาก...), ชื่อไฟล์ดิบ (IMG_/VID_/.mp4) หรือยังมีเลข 1. 2. หน้าชื่อ',
+    activeClass: 'bg-rose-50 text-rose-800 shadow-2xs ring-1 ring-rose-300/90',
+    inactiveClass: 'text-slate-600 hover:text-rose-700 hover:bg-rose-50/70',
+    getCount: (s) => s.incompleteTitle,
+  },
+  {
+    value: 'COMPLETE',
+    label: 'สมบูรณ์แล้ว',
+    title: 'กรองเฉพาะคลิปที่มีทั้งชื่อคลิปจริงและคำสร้อยจริงครบแล้ว',
+    activeClass: 'bg-emerald-50 text-emerald-800 shadow-2xs ring-1 ring-emerald-200/90',
+    inactiveClass: 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50/70',
+    getCount: (s) => s.complete,
+  },
+];
+
 export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   searchQuery,
   onSearchChange,
@@ -120,6 +187,9 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
   onCreatorFilterChange,
   creatorOptions = [],
   punchlineFilter = 'ALL',
+  dataQualityFilter = 'ALL',
+  onDataQualityFilterChange,
+  dataQualitySummary,
   tagCountFilter = 'ALL',
   onTagCountFilterChange,
   tagCountSummary,
@@ -135,6 +205,7 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
     actionFilter !== 'ALL' ||
     creatorFilter !== 'ALL' ||
     punchlineFilter !== 'ALL' ||
+    dataQualityFilter !== 'ALL' ||
     tagCountFilter !== 'ALL';
 
   const selectActionValue: FootageActionFilter = EXTERNAL_ACTION_FILTERS.has(
@@ -255,6 +326,54 @@ export const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
                     title={opt.title}
                     onClick={() =>
                       onTagCountFilterChange(
+                        isActive && opt.value !== 'ALL' ? 'ALL' : opt.value
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActive ? opt.activeClass : opt.inactiveClass
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span
+                      className={`text-[11px] ${
+                        isActive ? 'opacity-90' : 'opacity-65'
+                      }`}
+                    >
+                      ({count.toLocaleString()})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Row 3: Data Quality Cleanup Filter (All / Needs Cleanup / Missing Punchline / Incomplete Title / Complete) */}
+      {onDataQualityFilterChange && dataQualitySummary && (
+        <div className="pt-2 border-t border-indigo-100/70 flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0">
+            <ClipboardCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span className="hidden sm:inline">คุณภาพข้อมูล</span>
+          </span>
+
+          <div
+            role="group"
+            aria-label="กรองฟุตเทจตามความสมบูรณ์ของชื่อคลิปและคำสร้อย"
+            className="flex-1 min-w-0 overflow-x-auto scrollbar-ultraslim"
+          >
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-indigo-50/75 border border-indigo-100/90 font-mono tabular-nums text-xs">
+              {DATA_QUALITY_OPTIONS.map((opt) => {
+                const isActive = dataQualityFilter === opt.value;
+                const count = opt.getCount(dataQualitySummary);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={opt.title}
+                    onClick={() =>
+                      onDataQualityFilterChange(
                         isActive && opt.value !== 'ALL' ? 'ALL' : opt.value
                       )
                     }

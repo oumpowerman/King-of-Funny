@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -161,14 +160,7 @@ export const StudioMonitorLoginPanel: React.FC<StudioMonitorLoginPanelProps> = (
   };
 
   return (
-    <motion.div
-      key="studio-monitor-os"
-      initial={{ opacity: 0, scale: 0.94, y: 12 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 8 }}
-      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full max-w-[440px] space-y-3.5"
-    >
+    <div className="w-full max-w-[440px] space-y-3.5">
       {/* Monitor Frame Surface (Solid High-Contrast Dark Studio OS) */}
       <div className="rounded-2xl bg-[#101626]/95 border border-amber-400/25 shadow-2xl shadow-black/60 overflow-hidden">
         {/* Studio OS Top Window Bar */}
@@ -571,6 +563,6 @@ export const StudioMonitorLoginPanel: React.FC<StudioMonitorLoginPanelProps> = (
           ข้อกำหนดการใช้งาน
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 };

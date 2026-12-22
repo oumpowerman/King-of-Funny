@@ -10,6 +10,7 @@ export type FootageTransactionSourceFlow =
   | 'SHEET_TAG_SYNC'
   | 'DETAIL_EDIT'
   | 'TITLE_CLEANUP'
+  | 'PUNCHLINE_CLEANUP'
   | 'DATE_SYNC'
   | 'SINGLE_DELETE'
   | 'BATCH_DELETE';

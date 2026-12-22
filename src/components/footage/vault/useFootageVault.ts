@@ -37,11 +37,15 @@ import {
   filterPrePunchlineVaultFootage,
   sortVaultFootageItems,
 } from './vaultFilterSortHelpers';
+import { FootagePunchlineFilter } from './vaultPunchlineFilter';
 import {
-  FootagePunchlineFilter,
-  computeVaultPunchlineCounts,
-  hasRealVaultPunchline,
-} from './vaultPunchlineFilter';
+  FootageDataQualityFilter,
+  computeVaultDataQualitySummary,
+  dataQualityToPunchlineFilter,
+  matchesFootageDataQualityFilter,
+  punchlineToDataQualityFilter,
+  toVaultPunchlineCounts,
+} from './vaultDataQualityFilter';
 import {
   FootageTagCountFilter,
   computeVaultTagCountSummary,
@@ -107,14 +111,19 @@ export const useFootageVault = () => {
   const [flowFilter, setFlowFilter] = useState<IngestionFlow | 'ALL'>('ALL');
   const [actionFilter, setActionFilter] = useState<FootageActionFilter>('ALL');
   const [creatorFilter, setCreatorFilter] = useState<string>('ALL');
-  const [punchlineFilter, setPunchlineFilter] =
-    useState<FootagePunchlineFilter>('ALL');
+  const [dataQualityFilter, setDataQualityFilter] =
+    useState<FootageDataQualityFilter>('ALL');
   const [tagCountFilter, setTagCountFilter] =
     useState<FootageTagCountFilter>('ALL');
   const [dateHierarchyFilter, setDateHierarchyFilter] =
     useState<DateHierarchyFilterState>(DEFAULT_DATE_HIERARCHY_FILTER);
   const [sortBy, setSortBy] = useState<FootageLibrarySortBy>('REST_DAYS_DESC');
   const [viewMode, setViewMode] = useState<VaultViewMode>('GRID');
+
+  const punchlineFilter = dataQualityToPunchlineFilter(dataQualityFilter);
+  const setPunchlineFilter = (next: FootagePunchlineFilter) => {
+    setDataQualityFilter(punchlineToDataQualityFilter(next));
+  };
 
   const creatorOptions = useMemo(
     () => buildCreatorFilterOptions(computedFootage),
@@ -153,7 +162,7 @@ export const useFootageVault = () => {
     flowFilter,
     actionFilter,
     creatorFilter,
-    punchlineFilter,
+    dataQualityFilter,
     tagCountFilter,
     dateHierarchyFilter,
     sortBy,
@@ -169,7 +178,7 @@ export const useFootageVault = () => {
       setSearchQuery('');
       setStatusFilter('ALL');
       setFlowFilter('ALL');
-      setPunchlineFilter('ALL');
+      setDataQualityFilter('ALL');
       setTagCountFilter('ALL');
       setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
       setSelectedGroupId(null);
@@ -370,7 +379,7 @@ export const useFootageVault = () => {
     setFlowFilter('ALL');
     setActionFilter('ALL');
     setCreatorFilter('ALL');
-    setPunchlineFilter('ALL');
+    setDataQualityFilter('ALL');
     setTagCountFilter('ALL');
     setDateHierarchyFilter(DEFAULT_DATE_HIERARCHY_FILTER);
     setSortBy('REST_DAYS_DESC');
@@ -484,31 +493,29 @@ export const useFootageVault = () => {
 
   const isServerModeActive =
     creatorFilter === 'ALL' &&
+    dataQualityFilter === 'ALL' &&
     serverQuery.isServerModeActive &&
     Boolean(serverQuery.serverResult);
 
   // Stage 1: Filter by tags, status, flow, 4-tier date/workflow hierarchy, action, creator, and search
-  // (Skipped only when server query already returned authoritative page & counts)
-  const prePunchlineFilteredFootage = useMemo(
+  // Computed across scoped footage so live Data Quality counts stay accurate in every view mode.
+  const preQualityFilteredFootage = useMemo(
     () =>
-      isServerModeActive
-        ? []
-        : filterPrePunchlineVaultFootage({
-            categoryScopedFootage,
-            dateHierarchyFilter,
-            statusFilter,
-            flowFilter,
-            actionFilter,
-            creatorFilter,
-            queryTokens,
-            tagMap,
-            ready5CategoryIds,
-            allNew5CategoryIds,
-            smartMixCategoryIds,
-            duplicateScan,
-          }),
+      filterPrePunchlineVaultFootage({
+        categoryScopedFootage,
+        dateHierarchyFilter,
+        statusFilter,
+        flowFilter,
+        actionFilter,
+        creatorFilter,
+        queryTokens,
+        tagMap,
+        ready5CategoryIds,
+        allNew5CategoryIds,
+        smartMixCategoryIds,
+        duplicateScan,
+      }),
     [
-      isServerModeActive,
       categoryScopedFootage,
       dateHierarchyFilter,
       statusFilter,
@@ -524,27 +531,29 @@ export const useFootageVault = () => {
     ]
   );
 
+  const dataQualitySummary = useMemo(
+    () => computeVaultDataQualitySummary(preQualityFilteredFootage),
+    [preQualityFilteredFootage]
+  );
   const punchlineCounts = useMemo(
-    () => computeVaultPunchlineCounts(prePunchlineFilteredFootage),
-    [prePunchlineFilteredFootage]
+    () => toVaultPunchlineCounts(dataQualitySummary),
+    [dataQualitySummary]
   );
 
-  // Stage 2A: Apply independent punchlineFilter
-  const punchlineFilteredFootage = useMemo(() => {
+  // Stage 2A: Apply unified Data Quality filter
+  const qualityFilteredFootage = useMemo(() => {
     if (isServerModeActive) return [];
-    return punchlineFilter === 'ALL'
-      ? prePunchlineFilteredFootage
-      : prePunchlineFilteredFootage.filter((ft) =>
-          punchlineFilter === 'MISSING'
-            ? !hasRealVaultPunchline(ft)
-            : hasRealVaultPunchline(ft)
+    return dataQualityFilter === 'ALL'
+      ? preQualityFilteredFootage
+      : preQualityFilteredFootage.filter((ft) =>
+          matchesFootageDataQualityFilter(ft, dataQualityFilter)
         );
-  }, [isServerModeActive, prePunchlineFilteredFootage, punchlineFilter]);
+  }, [isServerModeActive, preQualityFilteredFootage, dataQualityFilter]);
 
   // Cross-facet live tag-count summary (computed before applying tagCountFilter itself)
   const tagCountSummary = useMemo(
-    () => computeVaultTagCountSummary(punchlineFilteredFootage, tagMap),
-    [punchlineFilteredFootage, tagMap]
+    () => computeVaultTagCountSummary(qualityFilteredFootage, tagMap),
+    [qualityFilteredFootage, tagMap]
   );
 
   // Stage 2B: Apply exact tag-count filter and sort
@@ -552,8 +561,8 @@ export const useFootageVault = () => {
     if (isServerModeActive) return [];
     const filtered =
       tagCountFilter === 'ALL'
-        ? punchlineFilteredFootage
-        : punchlineFilteredFootage.filter((ft) =>
+        ? qualityFilteredFootage
+        : qualityFilteredFootage.filter((ft) =>
             matchesFootageTagCountFilter(
               getFootageRealTagCount(ft, tagMap),
               tagCountFilter
@@ -569,7 +578,7 @@ export const useFootageVault = () => {
     });
   }, [
     isServerModeActive,
-    punchlineFilteredFootage,
+    qualityFilteredFootage,
     tagCountFilter,
     tagMap,
     actionFilter,
@@ -585,9 +594,7 @@ export const useFootageVault = () => {
   const effectiveVaultMetrics = isServerModeActive
     ? serverQuery.serverResult!.scopeMetrics
     : vaultMetrics;
-  const effectivePunchlineCounts = isServerModeActive
-    ? serverQuery.serverResult!.punchlineCounts
-    : punchlineCounts;
+  const effectivePunchlineCounts = punchlineCounts;
   const effectiveTagCountSummary = isServerModeActive
     ? serverQuery.serverResult!.tagCountSummary
     : tagCountSummary;
@@ -625,7 +632,7 @@ export const useFootageVault = () => {
 
   const resultsTransitionKey = useMemo(() => {
     const dateKey = `${dateHierarchyFilter.year}_${dateHierarchyFilter.month}_${dateHierarchyFilter.day}_${dateHierarchyFilter.subfolder}`;
-    return `${activeScopeDescription.key}__${dateKey}__${statusFilter}__${flowFilter}__${actionFilter}__${creatorFilter}__${punchlineFilter}__${tagCountFilter}__${sortBy}__p${currentPage}`;
+    return `${activeScopeDescription.key}__${dateKey}__${statusFilter}__${flowFilter}__${actionFilter}__${creatorFilter}__${dataQualityFilter}__${tagCountFilter}__${sortBy}__p${currentPage}`;
   }, [
     activeScopeDescription.key,
     dateHierarchyFilter,
@@ -633,7 +640,7 @@ export const useFootageVault = () => {
     flowFilter,
     actionFilter,
     creatorFilter,
-    punchlineFilter,
+    dataQualityFilter,
     tagCountFilter,
     sortBy,
     currentPage,
@@ -715,6 +722,9 @@ export const useFootageVault = () => {
     punchlineFilter,
     setPunchlineFilter,
     punchlineCounts: effectivePunchlineCounts,
+    dataQualityFilter,
+    setDataQualityFilter,
+    dataQualitySummary,
     tagCountFilter,
     setTagCountFilter,
     tagCountSummary: effectiveTagCountSummary,

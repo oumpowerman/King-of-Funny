@@ -26,6 +26,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('rrl_workspace_theme_v1');
+          var theme = saved === 'studio-wood' ? 'studio-wood' : 'ios-glass';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'studio-wood' ? '#EAE0D0' : '#F5F7FD');
+          }
+        } catch (e) {
+          document.documentElement.dataset.theme = 'ios-glass';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

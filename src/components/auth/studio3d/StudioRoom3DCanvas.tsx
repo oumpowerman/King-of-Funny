@@ -9,11 +9,12 @@ import { buildStudioRoomArchitecture } from './studioRoomArchitecture';
 import { buildStudioRoomProps, StudioPropsHandle } from './studioRoomProps';
 import { buildStudioFigurines } from './studioRoomFigurines';
 
-export type StudioCameraViewMode = 'ROOM' | 'MONITOR';
+export type StudioCameraViewMode = 'ROOM' | 'MONITOR' | 'ENTER_STUDIO';
 export type StudioHoverTarget = 'MONITOR' | 'LAMP' | null;
 
 interface StudioRoom3DCanvasProps {
   viewMode: StudioCameraViewMode;
+  initialViewMode?: StudioCameraViewMode;
   isLampOn: boolean;
   channelName: string;
   channelSubtitle: string;
@@ -22,6 +23,7 @@ interface StudioRoom3DCanvasProps {
   onSelectMonitor: () => void;
   onToggleLamp: () => void;
   onHoverChange?: (target: StudioHoverTarget) => void;
+  onFirstFrameRendered?: () => void;
   onWebGlFallback: () => void;
 }
 
@@ -51,6 +53,7 @@ function detectSoftwareWebGL(): { available: boolean; isSoftwareGl: boolean } {
 
 export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
   viewMode,
+  initialViewMode,
   isLampOn,
   channelName,
   channelSubtitle,
@@ -59,10 +62,12 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
   onSelectMonitor,
   onToggleLamp,
   onHoverChange,
+  onFirstFrameRendered,
   onWebGlFallback,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const propsHandleRef = useRef<StudioPropsHandle | null>(null);
+  const mountInitialModeRef = useRef<StudioCameraViewMode>(initialViewMode ?? viewMode);
 
   const stateRef = useRef({
     viewMode,
@@ -71,6 +76,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
     onSelectMonitor,
     onToggleLamp,
     onHoverChange,
+    onFirstFrameRendered,
     onWebGlFallback,
   });
 
@@ -82,6 +88,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       onSelectMonitor,
       onToggleLamp,
       onHoverChange,
+      onFirstFrameRendered,
       onWebGlFallback,
     };
   }, [
@@ -91,6 +98,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
     onSelectMonitor,
     onToggleLamp,
     onHoverChange,
+    onFirstFrameRendered,
     onWebGlFallback,
   ]);
 
@@ -102,6 +110,13 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       logoSrc
     );
   }, [channelName, channelSubtitle, logoSrc]);
+
+  // Play the muted looping intro video only while viewing the 3D room (pause on login panel / dive-in / reduced motion)
+  useEffect(() => {
+    propsHandleRef.current?.monitorVideoHandle.setShouldPlay(
+      viewMode === 'ROOM' && !reducedMotion
+    );
+  }, [viewMode, reducedMotion]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -178,6 +193,8 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       channelSubtitle,
       logoSrc,
       maxAnisotropy,
+      initialVideoPlay:
+        mountInitialModeRef.current === 'ROOM' && !stateRef.current.reducedMotion,
     });
     propsHandleRef.current = props;
     scene.add(props.group);
@@ -299,8 +316,18 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
         .addScaledVector(props.monitorForwardNormal, dist);
       return out;
     };
+    const getMonitorDivePos = (out: THREE.Vector3) => {
+      out
+        .copy(props.monitorCenterWorld)
+        .addScaledVector(props.monitorForwardNormal, 0.24);
+      return out;
+    };
 
-    if (stateRef.current.viewMode === 'MONITOR') {
+    const startMode = mountInitialModeRef.current;
+    if (startMode === 'ENTER_STUDIO') {
+      getMonitorDivePos(camera.position);
+      _currentLook.copy(props.monitorCenterWorld);
+    } else if (startMode === 'MONITOR') {
       getMonitorZoomPos(camera.position);
       _currentLook.copy(props.monitorCenterWorld);
     } else {
@@ -326,11 +353,12 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       hoveredTarget = next;
       renderer.domElement.style.cursor = next ? 'pointer' : 'default';
       props.monitorScreenHandle.setHoverBoost(next === 'MONITOR');
+      props.monitorVideoHandle.setHoverBoost(next === 'MONITOR');
       stateRef.current.onHoverChange?.(next);
     };
 
     const runRaycast = (clientX: number, clientY: number): StudioHoverTarget => {
-      if (stateRef.current.viewMode === 'MONITOR') return null;
+      if (stateRef.current.viewMode !== 'ROOM') return null;
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
       _pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -371,7 +399,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
         );
       }
 
-      if (stateRef.current.viewMode === 'MONITOR') {
+      if (stateRef.current.viewMode !== 'ROOM') {
         setHoverTarget(null);
         return;
       }
@@ -401,7 +429,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       if (e.pointerType === 'touch' && activeTouchId === e.pointerId) {
         activeTouchId = null;
       }
-      if (stateRef.current.viewMode === 'MONITOR') return;
+      if (stateRef.current.viewMode !== 'ROOM') return;
       const dx = e.clientX - pointerDownPos.x;
       const dy = e.clientY - pointerDownPos.y;
       if (dx * dx + dy * dy > 196) return;
@@ -451,6 +479,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
     // Animation Loop (Composer on GPU | Direct Render + afterDraw on SW WebGL)
     // =======================================================================
     let isDisposed = false;
+    let emittedFirstFrame = false;
     let frameId = 0;
     let lastTimeMs = performance.now();
     let lastClockSyncMs = lastTimeMs;
@@ -497,9 +526,13 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
         elapsedSec += delta;
       }
 
-      // 1. Damped Camera Parallax, Touch-Drag Explore & Monitor Zoom
-      const camLambda = activeMode === 'MONITOR' ? 5.6 : 4.6;
-      if (activeMode === 'MONITOR') {
+      // 1. Damped Camera Parallax, Touch-Drag Explore, Monitor Zoom & Seamless Portal Push/Pull
+      const camLambda =
+        activeMode === 'ENTER_STUDIO' ? 6.2 : activeMode === 'MONITOR' ? 5.6 : 3.8;
+      if (activeMode === 'ENTER_STUDIO') {
+        getMonitorDivePos(_targetPos);
+        _targetLook.copy(props.monitorCenterWorld);
+      } else if (activeMode === 'MONITOR') {
         getMonitorZoomPos(_targetPos);
         _targetLook.copy(props.monitorCenterWorld);
       } else {
@@ -550,9 +583,13 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
         delta
       );
 
-      // Monitor hover rim glow (subtle baseline so screen text stays razor-sharp)
+      // Monitor hover & dive-in rim glow (subtle baseline so screen text stays razor-sharp)
       const targetRimEmissive =
-        activeMode === 'ROOM' && hoveredTarget === 'MONITOR' ? 1.85 : 0.16;
+        activeMode === 'ENTER_STUDIO'
+          ? 3.4
+          : activeMode === 'ROOM' && hoveredTarget === 'MONITOR'
+          ? 1.85
+          : 0.16;
       props.monitorHoverRimMat.emissiveIntensity = THREE.MathUtils.damp(
         props.monitorHoverRimMat.emissiveIntensity,
         targetRimEmissive,
@@ -630,6 +667,15 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
         composer.render();
       } else {
         renderer.render(scene, camera);
+      }
+
+      if (!emittedFirstFrame) {
+        emittedFirstFrame = true;
+        window.requestAnimationFrame(() => {
+          if (!isDisposed) {
+            stateRef.current.onFirstFrameRendered?.();
+          }
+        });
       }
 
       if (isSoftwareGl) {

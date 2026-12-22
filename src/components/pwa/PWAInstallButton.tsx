@@ -17,11 +17,16 @@ import { useChannelBrand } from '../../hooks/useChannelBrand';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
+  variant?: 'default' | 'compact' | 'drawer';
+  onAfterDirectImport?: () => void;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   compact = false,
+  variant,
+  onAfterDirectImport,
 }) => {
+  const resolvedVariant = variant ?? (compact ? 'compact' : 'default');
   const {
     isInstalled,
     isInstallable,
@@ -70,19 +75,46 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleInstallClick}
-        className={
-          compact
-            ? 'inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap'
-            : 'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap'
-        }
-        title="ติดตั้งแอปลงเครื่องเพื่อแชร์ลิงก์จาก YouTube / IG / FB / TikTok เข้าแอปได้ทันที"
-      >
-        <Download className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-        <span className={compact ? 'hidden min-[420px]:inline' : ''}>ติดตั้งแอป</span>
-      </button>
+      {resolvedVariant === 'drawer' ? (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/60 hover:bg-white border border-indigo-100/70 wood:bg-[#F5ECE0]/70 wood:hover:bg-[#FFFDF9] wood:border-[#DFD2C0] text-slate-600 hover:text-slate-900 wood:text-[#6B5B4D] wood:hover:text-[#2C221A] text-xs font-medium transition-colors cursor-pointer"
+          title="ติดตั้งแอปลงหน้าจอโฮม หรือดูวิธีแชร์ลิงก์จากโซเชียล"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0 truncate">
+            <Smartphone className="w-4 h-4 text-emerald-600 wood:text-[#528761] shrink-0" />
+            <span className="truncate">
+              {isInstallable
+                ? 'ติดตั้งแอปลงเครื่อง'
+                : 'ติดตั้งลงหน้าจอโฮม & แชร์ลิงก์'}
+            </span>
+          </span>
+          <span className="text-[11px] font-semibold text-emerald-700 wood:text-[#3F6F4B] shrink-0">
+            {isInstallable ? 'ติดตั้ง' : 'ดูวิธี'}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          className={
+            resolvedVariant === 'compact'
+              ? 'inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap'
+              : 'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap'
+          }
+          title="ติดตั้งแอปลงเครื่องเพื่อแชร์ลิงก์จาก YouTube / IG / FB / TikTok เข้าแอปได้ทันที"
+        >
+          <Download className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+          <span
+            className={
+              resolvedVariant === 'compact' ? 'hidden min-[420px]:inline' : ''
+            }
+          >
+            ติดตั้งแอป
+          </span>
+        </button>
+      )}
 
       <Modal
         isOpen={isGuideOpen}
@@ -205,6 +237,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               type="button"
               onClick={() => {
                 setIsGuideOpen(false);
+                onAfterDirectImport?.();
                 setIsDirectFootageModalOpen(true);
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-colors cursor-pointer"

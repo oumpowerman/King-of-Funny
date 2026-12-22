@@ -409,6 +409,8 @@ export interface CMSContextType {
       driveFileUrl?: string;
       originalUrl?: string;
       thumbnailUrl?: string;
+      rankTitle?: string;
+      punchlineNote?: string;
       mascotNotes?: string;
       tags?: string[];
       durationSec?: number;
@@ -433,6 +435,10 @@ export interface CMSContextType {
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ) => Promise<number>;
   batchCleanExistingFootageTitles: (
+    onChunkProgress?: (progress: BatchChunkProgress) => void
+  ) => Promise<number>;
+  batchClearSystemPunchlines: (
+    footageIds: string[],
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ) => Promise<number>;
   batchDeleteFootage: (

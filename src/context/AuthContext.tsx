@@ -48,6 +48,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isEditor: boolean;
   isLoading: boolean;
+  isLoggingOut: boolean;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
   loginWithEmail: (
@@ -111,6 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     null
   );
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(
     () => parseAppRouteFromLocation().modalSlug === 'auth'
   );
@@ -558,6 +560,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = useCallback(async () => {
     setIsActionLoading(true);
+    setIsLoggingOut(true);
     try {
       clearScheduledTimer();
       isPersistentRefreshEnabledRef.current = false;
@@ -576,6 +579,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     } finally {
       setIsActionLoading(false);
+      setIsLoggingOut(false);
     }
   }, [clearScheduledTimer]);
 
@@ -611,6 +615,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isAdmin,
         isEditor,
         isLoading,
+        isLoggingOut,
         isAuthModalOpen,
         setIsAuthModalOpen,
         loginWithEmail,

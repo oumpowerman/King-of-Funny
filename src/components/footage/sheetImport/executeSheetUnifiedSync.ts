@@ -58,6 +58,8 @@ export interface ExecuteSheetUnifiedSyncParams {
       tags?: string[];
       durationSec?: number;
       driveFileUrl?: string;
+      rankTitle?: string;
+      punchlineNote?: string;
       mascotNotes?: string;
     }>,
     idPrefix?: 'CLP' | 'FT',
@@ -297,6 +299,8 @@ export async function executeSheetUnifiedSync(
         {
           title: string;
           tagIds: Set<string>;
+          rankTitle: string;
+          punchlineNote: string;
           episodeNote: string;
           earliestPublishDate: string;
         }
@@ -319,6 +323,12 @@ export async function executeSheetUnifiedSync(
         const existingEntry = missingByNormTitle.get(normKey);
         if (existingEntry) {
           resolvedTagIds.forEach((id) => existingEntry.tagIds.add(id));
+          if (!existingEntry.rankTitle && row.rankTitle) {
+            existingEntry.rankTitle = row.rankTitle;
+          }
+          if (!existingEntry.punchlineNote && row.punchlineNote) {
+            existingEntry.punchlineNote = row.punchlineNote;
+          }
           if (
             row.publishDate &&
             (!existingEntry.earliestPublishDate ||
@@ -330,6 +340,8 @@ export async function executeSheetUnifiedSync(
           missingByNormTitle.set(normKey, {
             title: row.title,
             tagIds: new Set(resolvedTagIds),
+            rankTitle: row.rankTitle || '',
+            punchlineNote: row.punchlineNote || '',
             episodeNote: builtNote,
             earliestPublishDate: row.publishDate || todayIso,
           });
@@ -344,6 +356,8 @@ export async function executeSheetUnifiedSync(
             tags: Array.from(val.tagIds),
             durationSec: 15,
             driveFileUrl: '',
+            rankTitle: val.rankTitle,
+            punchlineNote: val.punchlineNote,
             mascotNotes: val.episodeNote,
           })),
           'FT',

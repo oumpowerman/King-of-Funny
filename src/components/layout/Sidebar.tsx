@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
+import { FEATURE_FLAGS } from '../../constants/featureFlags';
 import { LATEST_RELEASE_NOTE } from '../../constants/releaseNotes';
 import { useAuth } from '../../context/AuthContext';
 import { useChannelBrand } from '../../hooks/useChannelBrand';
@@ -28,6 +29,7 @@ import {
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 import { CountUpNumber } from '../ui/CountUpNumber';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
+import { WorkspaceThemeSwitcher } from './WorkspaceThemeSwitcher';
 
 const SIDEBAR_SPRING = {
   type: 'spring' as const,
@@ -117,18 +119,36 @@ export const Sidebar: React.FC = () => {
     };
   }, [clearHoverTimer]);
 
-  const handleToggleImportMenu = useCallback(() => {
+  const isSourceSplitterEnabled = FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED;
+
+  const handlePrimaryImportClick = useCallback(() => {
     clearHoverTimer();
+    if (!isSourceSplitterEnabled) {
+      setIsDirectFootageModalOpen(true);
+      handleCollapseImmediate();
+      return;
+    }
     if (!isHovered) {
       setIsHovered(true);
       setIsImportMenuOpen(true);
       return;
     }
     setIsImportMenuOpen((prev) => !prev);
-  }, [clearHoverTimer, isHovered]);
+  }, [
+    clearHoverTimer,
+    handleCollapseImmediate,
+    isHovered,
+    isSourceSplitterEnabled,
+    setIsDirectFootageModalOpen,
+  ]);
 
   // Unified Cloud Sync + Deploy Version Presentation State
   const syncMeta = useMemo(() => computeSidebarSyncMeta(syncHealth), [syncHealth]);
+  const syncNeedsAttention =
+    syncHealth.isOutdatedVersion ||
+    syncHealth.status === 'offline_or_quota' ||
+    syncHealth.status === 'outbox_pending' ||
+    syncHealth.status === 'drift_detected';
 
   const navItems: {
     id: ActiveNavTab;
@@ -146,17 +166,21 @@ export const Sidebar: React.FC = () => {
     {
       id: 'FOOTAGE_LIBRARY',
       label: 'คลังฟุตเทจ',
-      sublabel: '1:1 & 1:N Vault',
+      sublabel: isSourceSplitterEnabled ? '1:1 & 1:N Vault' : 'คลังคลิป & แท็ก',
       count: computedFootage.length,
       icon: <Film className="w-4 h-4 shrink-0" />,
     },
-    {
-      id: 'SOURCE_SPLITTER',
-      label: 'หั่นคลิปยาว',
-      sublabel: '1:N Splitter',
-      count: sources.length,
-      icon: <Scissors className="w-4 h-4 shrink-0" />,
-    },
+    ...(isSourceSplitterEnabled
+      ? [
+          {
+            id: 'SOURCE_SPLITTER' as ActiveNavTab,
+            label: 'หั่นคลิปยาว',
+            sublabel: '1:N Splitter',
+            count: sources.length,
+            icon: <Scissors className="w-4 h-4 shrink-0" />,
+          },
+        ]
+      : []),
     {
       id: 'EPISODE_BUILDER',
       label: 'จัด 5 อันดับ',
@@ -194,7 +218,7 @@ export const Sidebar: React.FC = () => {
             transition={{ duration: 0.16, ease: TEXT_EASE }}
             onClick={handleCollapseImmediate}
             aria-hidden="true"
-            className="hidden md:block fixed inset-0 z-30 bg-indigo-950/10 backdrop-blur-[3px]"
+            className="hidden md:block fixed inset-0 z-30 bg-indigo-950/10 wood:bg-[#3A2818]/14 backdrop-blur-[3px]"
           />
         )}
       </AnimatePresence>
@@ -206,14 +230,14 @@ export const Sidebar: React.FC = () => {
         initial={false}
         animate={{ width: isHovered ? 280 : 74 }}
         transition={SIDEBAR_SPRING}
-        className={`hidden md:flex fixed top-0 left-0 h-dvh z-40 text-slate-700 flex-col justify-between shrink-0 select-none overflow-hidden ${
+        className={`hidden md:flex fixed top-0 left-0 h-dvh z-40 text-slate-700 wood:text-[#4A3B2E] flex-col justify-between shrink-0 select-none overflow-hidden ${
           isHovered
-            ? 'bg-white/92 backdrop-blur-2xl border-r border-white/95 shadow-[14px_0_40px_-10px_rgba(99,102,241,0.22)]'
-            : 'ios-glass-shell border-r border-white/80'
+            ? 'bg-white/92 backdrop-blur-2xl border-r border-white/95 shadow-[14px_0_40px_-10px_rgba(99,102,241,0.22)] wood:bg-[#FCF8F1]/97 wood:border-[#DFD2C0] wood:shadow-[14px_0_38px_-12px_rgba(84,56,30,0.20)]'
+            : 'ios-glass-shell border-r border-white/80 wood:border-[#DFD2C0]'
         }`}
       >
         {/* Top Brand Identity */}
-        <div className="h-16 flex items-center border-b border-indigo-100/70 px-3 shrink-0">
+        <div className="h-16 flex items-center border-b border-indigo-100/70 wood:border-[#E5D9C8] px-3 shrink-0">
           <div
             className={`w-full flex items-center ${
               isHovered ? 'gap-3 px-1' : 'justify-center'
@@ -225,7 +249,7 @@ export const Sidebar: React.FC = () => {
                 setActiveTab('DASHBOARD');
                 handleCollapseImmediate();
               }}
-              className="w-11 h-11 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-10 h-10 flex items-center justify-center shrink-0 cursor-pointer"
               title="กลับหน้าภาพรวม"
             >
               <img
@@ -252,10 +276,10 @@ export const Sidebar: React.FC = () => {
                   }}
                   className="min-w-0 flex-1 overflow-hidden whitespace-nowrap cursor-pointer"
                 >
-                  <div className="text-base font-bold text-slate-900 tracking-tight truncate">
+                  <div className="text-base font-bold text-slate-900 wood:text-[#2C221A] tracking-tight truncate">
                     {brand.channelName}
                   </div>
-                  <div className="text-xs text-indigo-500/85 font-medium truncate">
+                  <div className="text-xs text-indigo-500/85 wood:text-[#8C5A32] font-medium truncate">
                     {brand.channelSubtitle}
                   </div>
                 </motion.div>
@@ -264,20 +288,30 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Primary Focal Action: "+ นำเข้าฟุตเทจ" with Inline 1:N / 1:1 Picker */}
+        {/* Primary Focal Action: "+ นำเข้าฟุตเทจ" (Direct 1:1 when 1:N is archived) */}
         <div className="px-3 pt-3 pb-1.5 shrink-0 flex flex-col items-center">
           <motion.button
             type="button"
             whileHover={{ scale: isHovered ? 1.01 : 1.05 }}
             whileTap={{ scale: 0.97 }}
-            onClick={handleToggleImportMenu}
-            aria-expanded={isImportMenuOpen}
-            aria-label="นำเข้าฟุตเทจ (เลือก 1:1 หรือ 1:N)"
-            title="นำเข้าฟุตเทจ (คลิกเพื่อเลือกหั่นไลฟ์ 1:N หรือเพิ่มฟุตเดี่ยว 1:1)"
-            className={`h-11 rounded-2xl ios-primary-btn text-white font-bold flex items-center cursor-pointer overflow-hidden ${
+            onClick={handlePrimaryImportClick}
+            aria-expanded={isSourceSplitterEnabled ? isImportMenuOpen : undefined}
+            aria-label={
+              isSourceSplitterEnabled
+                ? 'นำเข้าฟุตเทจ (เลือก 1:1 หรือ 1:N)'
+                : 'นำเข้าฟุตเทจ (เพิ่มฟุตเดี่ยว 1:1)'
+            }
+            title={
+              isSourceSplitterEnabled
+                ? 'นำเข้าฟุตเทจ (คลิกเพื่อเลือกหั่นไลฟ์ 1:N หรือเพิ่มฟุตเดี่ยว 1:1)'
+                : 'นำเข้าฟุตเทจ (เปิดฟอร์มเพิ่มฟุตเดี่ยว 1:1)'
+            }
+            className={`ios-primary-btn text-white font-bold flex items-center cursor-pointer overflow-hidden ${
               isHovered
-                ? 'w-full justify-between gap-2 px-3.5'
-                : 'w-12 justify-center px-0'
+                ? `w-full h-11 rounded-2xl ${
+                    isSourceSplitterEnabled ? 'justify-between' : 'justify-center'
+                  } gap-2 px-3.5`
+                : 'w-10 h-10 rounded-xl justify-center px-0'
             }`}
           >
             <span className="inline-flex items-center gap-2.5 min-w-0 whitespace-nowrap">
@@ -298,7 +332,7 @@ export const Sidebar: React.FC = () => {
               </AnimatePresence>
             </span>
 
-            {isHovered && (
+            {isHovered && isSourceSplitterEnabled && (
               <motion.span
                 animate={{ rotate: isImportMenuOpen ? 180 : 0 }}
                 transition={{ duration: 0.18, ease: TEXT_EASE }}
@@ -311,7 +345,7 @@ export const Sidebar: React.FC = () => {
 
           {/* Inline 1:N & 1:1 Import Sub-Options inside Expanded Sidebar */}
           <AnimatePresence initial={false}>
-            {isHovered && isImportMenuOpen && (
+            {isSourceSplitterEnabled && isHovered && isImportMenuOpen && (
               <motion.div
                 key="sidebar-import-options"
                 initial={{ height: 0, opacity: 0 }}
@@ -320,28 +354,28 @@ export const Sidebar: React.FC = () => {
                 transition={{ duration: 0.18, ease: TEXT_EASE }}
                 className="w-full overflow-hidden"
               >
-                <div className="mt-2 p-1.5 rounded-2xl bg-indigo-50/70 border border-indigo-100/90 space-y-1">
+                <div className="mt-2 p-1.5 rounded-2xl bg-indigo-50/70 border border-indigo-100/90 wood:bg-[#F3EADD] wood:border-[#E2D4C0] space-y-1">
                   <button
                     type="button"
                     onClick={() => {
                       openSourceSplitterFor(null);
                       handleCollapseImmediate();
                     }}
-                    className="w-full text-left px-2.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-white/90 hover:border-indigo-200/90 transition-colors flex items-center gap-2.5 cursor-pointer group"
+                    className="w-full text-left px-2.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-white/90 hover:border-indigo-200/90 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#E5D9C8] wood:hover:border-[#C8B294] transition-colors flex items-center gap-2.5 cursor-pointer group"
                   >
-                    <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-100 to-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:from-sky-500 group-hover:to-indigo-600 group-hover:text-white transition-colors">
+                    <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-100 to-indigo-100 text-indigo-600 wood:from-[#EFE4D3] wood:to-[#E4D4BE] wood:text-[#8C5A32] flex items-center justify-center shrink-0 group-hover:from-sky-500 group-hover:to-indigo-600 wood:group-hover:from-[#528761] wood:group-hover:to-[#3F6F4B] group-hover:text-white transition-colors">
                       <Scissors className="w-3.5 h-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-bold text-slate-900 wood:text-[#2C221A] truncate">
                           หั่นจากไลฟ์ / คลิปยาว
                         </span>
-                        <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">
+                        <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 wood:text-[#7A4E29] wood:bg-[#F3E7D6] px-1.5 py-0.5 rounded shrink-0">
                           1:N
                         </span>
                       </span>
-                      <span className="block text-[11px] text-slate-500 truncate mt-0.5">
+                      <span className="block text-[11px] text-slate-500 wood:text-[#6B5B4D] truncate mt-0.5">
                         แตกคลิปยาวเป็นหลายชิ้น
                       </span>
                     </span>
@@ -353,21 +387,21 @@ export const Sidebar: React.FC = () => {
                       setIsDirectFootageModalOpen(true);
                       handleCollapseImmediate();
                     }}
-                    className="w-full text-left px-2.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-white/90 hover:border-purple-200/90 transition-colors flex items-center gap-2.5 cursor-pointer group"
+                    className="w-full text-left px-2.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-white/90 hover:border-purple-200/90 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#E5D9C8] wood:hover:border-[#C8B294] transition-colors flex items-center gap-2.5 cursor-pointer group"
                   >
-                    <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-100 to-pink-100 text-purple-600 flex items-center justify-center shrink-0 group-hover:from-indigo-500 group-hover:to-pink-500 group-hover:text-white transition-colors">
+                    <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-100 to-pink-100 text-purple-600 wood:from-[#E5EFE7] wood:to-[#D5E6D9] wood:text-[#3B6845] flex items-center justify-center shrink-0 group-hover:from-indigo-500 group-hover:to-pink-500 wood:group-hover:from-[#8C5A32] wood:group-hover:to-[#704524] group-hover:text-white transition-colors">
                       <Zap className="w-3.5 h-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-bold text-slate-900 wood:text-[#2C221A] truncate">
                           เพิ่มฟุตเดี่ยว / Social
                         </span>
-                        <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded shrink-0">
+                        <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 wood:text-[#355E3E] wood:bg-[#E7F0E9] px-1.5 py-0.5 rounded shrink-0">
                           1:1
                         </span>
                       </span>
-                      <span className="block text-[11px] text-slate-500 truncate mt-0.5">
+                      <span className="block text-[11px] text-slate-500 wood:text-[#6B5B4D] truncate mt-0.5">
                         วางลิงก์คลิปหรือ Drive ด่วน
                       </span>
                     </span>
@@ -379,8 +413,12 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Primary Navigation Links */}
-        <div className="flex-1 px-3 py-2 space-y-4 overflow-y-auto no-scrollbar">
-          <nav className="space-y-1.5 flex flex-col items-center">
+        <div className="flex-1 px-3 py-2.5 space-y-4 overflow-y-auto no-scrollbar">
+          <nav
+            className={`flex flex-col items-center ${
+              isHovered ? 'space-y-1.5' : 'space-y-2'
+            }`}
+          >
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
@@ -395,24 +433,26 @@ export const Sidebar: React.FC = () => {
                   key={item.id}
                   whileHover={{ x: isHovered ? 2 : 0, scale: !isHovered ? 1.04 : 1 }}
                   whileTap={{ scale: 0.98 }}
-                  className={`relative rounded-2xl overflow-hidden flex ${
+                  className={`relative flex ${
                     isHovered
                       ? showExpandedTriageRow
-                        ? 'w-full min-h-12 flex-col items-stretch'
-                        : 'w-full h-12 items-center justify-between'
-                      : 'w-12 h-12 items-center justify-center'
+                        ? 'w-full min-h-12 rounded-2xl overflow-hidden flex-col items-stretch'
+                        : 'w-full h-12 rounded-2xl overflow-hidden items-center justify-between'
+                      : 'w-10 h-10 rounded-xl overflow-visible items-center justify-center'
                   } ${
-                    isActive
-                      ? 'text-indigo-950 font-semibold'
-                      : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
+                    isHovered
+                      ? isActive
+                        ? 'text-indigo-950 wood:text-[#2C221A] font-semibold'
+                        : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 wood:text-[#635243] wood:hover:bg-[#F3EADD] wood:hover:text-[#2C221A]'
+                      : ''
                   }`}
                 >
-                  {isActive && (
+                  {isActive && isHovered && (
                     <motion.div
                       layout
                       layoutId="sidebar-active-pill"
                       transition={SIDEBAR_SPRING}
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-r from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 shadow-xs rounded-2xl"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-r from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 shadow-xs rounded-2xl wood:from-[#F4EAD8] wood:via-[#EFE3CF] wood:to-[#E9DBC5] wood:border-[#D8C5AB]"
                     />
                   )}
 
@@ -447,10 +487,12 @@ export const Sidebar: React.FC = () => {
                         }`}
                       >
                         <span
-                          className={`relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                          className={`relative rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                            isHovered ? 'w-8 h-8' : 'w-10 h-10'
+                          } ${
                             isActive
                               ? 'text-white ios-primary-btn'
-                              : 'text-slate-500 bg-white/60 border border-white/80'
+                              : 'text-slate-500 bg-white/70 hover:bg-white border border-white/85 wood:text-[#786555] wood:bg-[#FFFDF9]/90 wood:hover:bg-[#FFFDF9] wood:border-[#E4D7C5]'
                           }`}
                           aria-hidden="true"
                         >
@@ -479,7 +521,9 @@ export const Sidebar: React.FC = () => {
                               </div>
                               <div
                                 className={`text-[11px] truncate leading-tight mt-0.5 ${
-                                  isActive ? 'text-indigo-700' : 'text-slate-500'
+                                  isActive
+                                    ? 'text-indigo-700 wood:text-[#85542D]'
+                                    : 'text-slate-500 wood:text-[#7A6859]'
                                 }`}
                               >
                                 {item.sublabel}
@@ -499,8 +543,8 @@ export const Sidebar: React.FC = () => {
                             transition={{ duration: 0.18, ease: TEXT_EASE }}
                             className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-lg shrink-0 ${
                               isActive
-                                ? 'bg-white/90 text-indigo-700 border border-indigo-200/70 font-bold shadow-2xs'
-                                : 'bg-white/75 text-slate-600 border border-white/80 font-semibold'
+                                ? 'bg-white/90 text-indigo-700 border border-indigo-200/70 font-bold shadow-2xs wood:bg-[#FFFDF9] wood:text-[#7A4E29] wood:border-[#D7C3A8]'
+                                : 'bg-white/75 text-slate-600 border border-white/80 font-semibold wood:bg-[#FFFDF9]/80 wood:text-[#6B5B4D] wood:border-[#E5D9C8]'
                             }`}
                           >
                             <CountUpNumber value={item.count} />
@@ -527,230 +571,66 @@ export const Sidebar: React.FC = () => {
           </nav>
         </div>
 
-        {/* Bottom Section: Compact Ready Footage Status + System Tools + Unified Sync & Version */}
-        <div className="p-2 border-t border-indigo-100/70 bg-white/45 space-y-1 flex flex-col items-center shrink-0">
-          {/* Ready Footage Counter (Compact Pill Row) */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsStatusRuleModalOpen(true);
-              handleCollapseImmediate();
-            }}
-            aria-label={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่) — คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ`}
-            title={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่ · คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ)`}
-            className={`rounded-xl bg-emerald-50/75 hover:bg-emerald-100/80 border border-emerald-200/80 text-emerald-900 transition-colors cursor-pointer overflow-hidden flex items-center ${
-              isHovered
-                ? 'w-full h-8 justify-between gap-2 px-2.5'
-                : 'w-11 flex-col justify-center gap-0.5 py-1 px-1'
-            }`}
-          >
-            <span
-              className={`inline-flex items-center min-w-0 whitespace-nowrap ${
-                isHovered ? 'gap-1.5' : 'justify-center'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              {isHovered && (
-                <span className="text-xs font-bold text-emerald-950 truncate">
-                  พร้อมใช้ + ใหม่
-                </span>
-              )}
-            </span>
-            <span
-              className={`font-mono tabular-nums font-extrabold shrink-0 ${
-                isHovered
-                  ? 'text-xs text-emerald-800'
-                  : 'text-[10px] leading-none text-emerald-900'
-              }`}
-            >
-              <CountUpNumber value={readyTotal} />
-              {isHovered && (
-                <span className="font-sans font-semibold text-[11px] text-emerald-700 ml-1">
-                  ฟุต
-                </span>
-              )}
-            </span>
-          </button>
-
-          {/* Unified 3-Tier Tag Studio & Cooldown Rules Manager */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsThreeTierManagerOpen(true);
-              handleCollapseImmediate();
-            }}
-            title="สตูดิโอกลุ่มแท็ก 3 ชั้น & ตั้งค่าเกณฑ์สีพักฟุต (ครบจบในหน้าต่างเดียว)"
-            className={`h-8 flex items-center text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-indigo-900 rounded-xl transition-colors overflow-hidden cursor-pointer ${
-              isHovered
-                ? 'w-full justify-between gap-2 px-2.5'
-                : 'w-10 justify-center px-0'
-            }`}
-          >
-            <span
-              className={`inline-flex items-center whitespace-nowrap min-w-0 ${
-                isHovered ? 'gap-2.5' : 'justify-center'
-              }`}
-            >
-              <span className="w-5 flex items-center justify-center shrink-0">
-                <FolderTree className="w-4 h-4 text-indigo-500 shrink-0" />
-              </span>
-              <AnimatePresence initial={false}>
-                {isHovered && (
-                  <motion.span
-                    key="label-3tier"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -6 }}
-                    transition={{ duration: 0.18, ease: TEXT_EASE }}
-                    className="truncate font-semibold"
-                  >
-                    สตูดิโอแท็ก &amp; กฎพักฟุต
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
-            <AnimatePresence initial={false}>
-              {isHovered && (
-                <motion.span
-                  key="badge-3tier"
-                  initial={{ opacity: 0, x: 4 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 4 }}
-                  transition={{ duration: 0.18, ease: TEXT_EASE }}
-                  className="font-mono tabular-nums text-[10px] text-indigo-600 font-semibold shrink-0"
+        {/* Bottom Section: Aligned Uniform 40px Rail (Collapsed) & 3-Row Footer (Expanded) */}
+        <div
+          className={`border-t border-indigo-100/70 bg-white/45 wood:border-[#E5D9C8] wood:bg-[#F5ECE0]/70 flex flex-col items-center shrink-0 ${
+            isHovered ? 'p-2.5 space-y-1.5' : 'py-2.5 px-3 space-y-2'
+          }`}
+        >
+          {isHovered ? (
+            <>
+              {/* Row 1: Compact 2-Column Pair (Ready Count + Tag Studio & Rules) */}
+              <div className="w-full grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsStatusRuleModalOpen(true);
+                    handleCollapseImmediate();
+                  }}
+                  aria-label={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต — คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ`}
+                  title={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต (รวมคลิปพักครบกำหนดและคลิปใหม่ · คลิกตั้งค่าเกณฑ์สี)`}
+                  className="h-8 px-2 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/85 border border-emerald-200/80 text-emerald-950 transition-colors cursor-pointer flex items-center justify-between gap-1 min-w-0"
                 >
-                  <CountUpNumber value={tags.length} suffix=" หมวด" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="text-[11px] font-bold truncate">พร้อมใช้</span>
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] font-extrabold text-emerald-800 shrink-0">
+                    <CountUpNumber value={readyTotal} />
+                  </span>
+                </button>
 
-          {/* What's New / Release Notes */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsWhatsNewModalOpen(true);
-              handleCollapseImmediate();
-            }}
-            aria-label={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version})`}
-            title={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version}) · ดูรายการอัปเดตล่าสุด`}
-            className={`h-8 flex items-center text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-indigo-900 rounded-xl transition-colors overflow-hidden cursor-pointer ${
-              isHovered
-                ? 'w-full justify-between gap-2 px-2.5'
-                : 'w-10 justify-center px-0'
-            }`}
-          >
-            <span
-              className={`inline-flex items-center whitespace-nowrap min-w-0 ${
-                isHovered ? 'gap-2.5' : 'justify-center'
-              }`}
-            >
-              <span className="relative w-5 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
-                {hasUnreadReleaseNotes && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-indigo-500 ring-2 ring-white"
-                  />
-                )}
-              </span>
-              {isHovered && <span className="truncate font-semibold">มีอะไรใหม่</span>}
-            </span>
-            {isHovered && (
-              <span
-                className={`font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${
-                  hasUnreadReleaseNotes
-                    ? 'bg-sky-50/95 text-indigo-700 border-indigo-200/80'
-                    : 'bg-white/80 text-slate-500 border-indigo-100/70'
-                }`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsThreeTierManagerOpen(true);
+                    handleCollapseImmediate();
+                  }}
+                  aria-label={`สตูดิโอแท็กและกฎพักฟุต (${tags.length} หมวด)`}
+                  title={`สตูดิโอกลุ่มแท็ก 3 ชั้น & กฎพักฟุต (${tags.length} หมวด)`}
+                  className="h-8 px-2 rounded-xl bg-white/80 hover:bg-white border border-indigo-100/80 text-slate-700 hover:text-indigo-950 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#DFD2C0] wood:text-[#4A3B2E] wood:hover:text-[#2C221A] transition-colors cursor-pointer flex items-center justify-between gap-1 min-w-0"
+                >
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <FolderTree className="w-3.5 h-3.5 text-indigo-500 wood:text-[#8C5A32] shrink-0" />
+                    <span className="text-[11px] font-bold truncate">แท็ก &amp; กฎ</span>
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] font-bold text-indigo-600 wood:text-[#8C5A32] shrink-0">
+                    <CountUpNumber value={tags.length} />
+                  </span>
+                </button>
+              </div>
+
+              {/* Row 2: Unified Cloud Sync Status + Automatic Deploy Version Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSyncCenterModalOpen(true);
+                  handleCollapseImmediate();
+                }}
+                aria-label={syncMeta.tooltip}
+                title={syncMeta.tooltip}
+                className={`w-full rounded-xl border transition-colors overflow-hidden cursor-pointer flex items-center justify-between gap-2 px-3 py-2 text-left ${syncMeta.toneClass}`}
               >
-                {hasUnreadReleaseNotes ? 'ใหม่' : LATEST_RELEASE_NOTE.version}
-              </span>
-            )}
-          </button>
-
-          {/* Verified User Account & Role */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsAuthModalOpen(true);
-              handleCollapseImmediate();
-            }}
-            title={`${studioMember?.displayName || 'บัญชีผู้ใช้งาน'} (${role === 'ADMIN' ? 'Admin' : 'Editor'}) · จัดการบัญชีและ Google Drive`}
-            className={`h-8 flex items-center text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-indigo-900 rounded-xl transition-colors overflow-hidden cursor-pointer ${
-              isHovered
-                ? 'w-full justify-between gap-2 px-2.5'
-                : 'w-10 justify-center px-0'
-            }`}
-          >
-            <span
-              className={`inline-flex items-center whitespace-nowrap min-w-0 ${
-                isHovered ? 'gap-2.5' : 'justify-center'
-              }`}
-            >
-              <span className="w-5 flex items-center justify-center shrink-0">
-                {studioMember ? (
-                  <StudioMemberAvatar
-                    name={studioMember.displayName}
-                    avatarUrl={studioMember.avatarUrl}
-                    size="xs"
-                  />
-                ) : role === 'ADMIN' ? (
-                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
-                ) : (
-                  <Lock className="w-4 h-4 text-sky-600 shrink-0" />
-                )}
-              </span>
-              <AnimatePresence initial={false}>
-                {isHovered && (
-                  <motion.span
-                    key="label-role"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -6 }}
-                    transition={{ duration: 0.18, ease: TEXT_EASE }}
-                    className="truncate font-semibold"
-                  >
-                    {studioMember?.displayName || 'บัญชีผู้ใช้งาน'}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
-            <AnimatePresence initial={false}>
-              {isHovered && (
-                <motion.span
-                  key="badge-role"
-                  initial={{ opacity: 0, x: 4 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 4 }}
-                  transition={{ duration: 0.18, ease: TEXT_EASE }}
-                  className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-purple-50/90 text-purple-700 border border-purple-200/70 font-bold shrink-0"
-                >
-                  {role === 'ADMIN' ? 'Admin' : 'Editor'}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
-
-          {/* Unified Cloud Sync Status + Automatic Deploy Version Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsSyncCenterModalOpen(true);
-              handleCollapseImmediate();
-            }}
-            aria-label={syncMeta.tooltip}
-            title={syncMeta.tooltip}
-            className={`rounded-xl border transition-colors overflow-hidden cursor-pointer flex items-center ${
-              syncMeta.toneClass
-            } ${
-              isHovered
-                ? 'w-full justify-between gap-2 px-3 py-2 text-left'
-                : 'w-12 flex-col justify-center gap-0.5 py-1.5 px-1'
-            }`}
-          >
-            {isHovered ? (
-              <>
                 <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
                   {syncMeta.icon}
                   <span className="min-w-0 flex-1">
@@ -767,16 +647,129 @@ export const Sidebar: React.FC = () => {
                 >
                   {syncMeta.badgeTag}
                 </span>
-              </>
-            ) : (
-              <>
+              </button>
+
+              {/* Row 3 (Bottom Anchor): Account Profile + Inline Theme Toggle & What's New */}
+              <div className="w-full flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAuthModalOpen(true);
+                    handleCollapseImmediate();
+                  }}
+                  title={`${studioMember?.displayName || 'บัญชีผู้ใช้งาน'} (${role === 'ADMIN' ? 'Admin' : 'Editor'}) · จัดการบัญชีและ Google Drive`}
+                  className="flex-1 min-w-0 h-8 px-2 rounded-xl flex items-center justify-between gap-1.5 text-xs font-medium text-slate-700 hover:bg-white/85 hover:text-indigo-950 wood:text-[#4A3B2E] wood:hover:bg-[#FFFDF9] wood:hover:text-[#2C221A] transition-colors cursor-pointer overflow-hidden"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <span className="w-5 flex items-center justify-center shrink-0">
+                      {studioMember ? (
+                        <StudioMemberAvatar
+                          name={studioMember.displayName}
+                          avatarUrl={studioMember.avatarUrl}
+                          size="xs"
+                        />
+                      ) : role === 'ADMIN' ? (
+                        <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <Lock className="w-4 h-4 text-sky-600 wood:text-[#3F6F4B] shrink-0" />
+                      )}
+                    </span>
+                    <span className="truncate font-semibold">
+                      {studioMember?.displayName || 'บัญชีผู้ใช้งาน'}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[10px] text-indigo-600/90 wood:text-[#8C5A32] font-bold shrink-0">
+                    {role === 'ADMIN' ? 'Admin' : 'Editor'}
+                  </span>
+                </button>
+
+                <WorkspaceThemeSwitcher variant="icon" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWhatsNewModalOpen(true);
+                    handleCollapseImmediate();
+                  }}
+                  aria-label={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version})`}
+                  title={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version}) · ดูรายการอัปเดตล่าสุด`}
+                  className="relative w-8 h-8 rounded-xl flex items-center justify-center border cursor-pointer transition-colors shrink-0 bg-white/75 hover:bg-white border-indigo-100/80 text-indigo-600 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#DFD2C0] wood:text-[#8C5A32]"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  {hasUnreadReleaseNotes && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-500 wood:bg-[#3F6F4B] ring-2 ring-white wood:ring-[#FFFDF9]"
+                    />
+                  )}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Collapsed Uniform 40x40px Squares (Matches Expanded Vertical Order) */}
+              {/* 1. Ready Footage Status */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStatusRuleModalOpen(true);
+                  handleCollapseImmediate();
+                }}
+                aria-label={`พร้อมใช้ + ใหม่ ${readyTotal} ฟุต — คลิกเพื่อดูหรือตั้งค่าเกณฑ์สีสถานะ`}
+                title={`พร้อมใช้ + ใหม่ ${readyTotal.toLocaleString()} ฟุต (คลิกตั้งค่าเกณฑ์สี)`}
+                className="w-10 h-10 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/85 border border-emerald-200/80 text-emerald-700 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              </button>
+
+              {/* 2. Cloud Sync Status */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSyncCenterModalOpen(true);
+                  handleCollapseImmediate();
+                }}
+                aria-label={syncMeta.tooltip}
+                title={syncMeta.tooltip}
+                className={`relative w-10 h-10 rounded-xl border transition-colors cursor-pointer flex items-center justify-center shrink-0 ${syncMeta.toneClass}`}
+              >
                 {syncMeta.icon}
-                <span className="font-mono tabular-nums text-[9px] font-bold leading-none tracking-tight">
-                  {syncMeta.shortBadge}
-                </span>
-              </>
-            )}
-          </button>
+                {syncNeedsAttention && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white"
+                  />
+                )}
+              </button>
+
+              {/* 3. Workspace Theme Toggle (40x40px) */}
+              <WorkspaceThemeSwitcher variant="sidebar" expanded={false} />
+
+              {/* 4. User Profile Avatar (Bottom Anchor 40x40px) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAuthModalOpen(true);
+                  handleCollapseImmediate();
+                }}
+                aria-label={`${studioMember?.displayName || 'บัญชีผู้ใช้งาน'} (${role === 'ADMIN' ? 'Admin' : 'Editor'})`}
+                title={`${studioMember?.displayName || 'บัญชีผู้ใช้งาน'} (${role === 'ADMIN' ? 'Admin' : 'Editor'}) · จัดการบัญชีและ Google Drive`}
+                className="w-10 h-10 rounded-xl flex items-center justify-center border bg-white/75 hover:bg-white border-indigo-100/80 text-slate-600 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#DFD2C0] wood:text-[#5C4B3D] transition-colors cursor-pointer shrink-0"
+              >
+                {studioMember ? (
+                  <StudioMemberAvatar
+                    name={studioMember.displayName}
+                    avatarUrl={studioMember.avatarUrl}
+                    size="sm"
+                  />
+                ) : role === 'ADMIN' ? (
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-sky-600 wood:text-[#3F6F4B] shrink-0" />
+                )}
+              </button>
+            </>
+          )}
         </div>
       </motion.aside>
     </>

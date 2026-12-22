@@ -1,5 +1,6 @@
 import type { ActiveNavTab } from '../context/cms/cms.types';
 import type { LegalRouteKind } from '../constants/legalDocuments';
+import { FEATURE_FLAGS } from '../constants/featureFlags';
 import { isShareTargetSearch } from './episodeShareUrl';
 
 export type AppGlobalModalSlug =
@@ -192,15 +193,24 @@ export function parseAppRouteFromLocation(
   const episodeId = rawEp || null;
   const clipId = params.get('clip')?.trim() || null;
   const previewId = params.get('preview')?.trim() || null;
-  const sourceId = params.get('source')?.trim() || null;
+  const rawSourceId = params.get('source')?.trim() || null;
+  const sourceId = FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED ? rawSourceId : null;
   const rawModal = params.get('modal')?.trim().toLowerCase() || '';
   const modalSlug: AppModalSlug | null = isAppModalSlug(rawModal)
     ? rawModal
     : null;
 
   const matchedTab = PATH_TO_TAB[normalizedPath];
-  let activeTab: ActiveNavTab = matchedTab || 'DASHBOARD';
-  let needsCanonicalReplace = !matchedTab || normalizedPath === '/';
+  const isArchivedSourceRoute =
+    !FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && matchedTab === 'SOURCE_SPLITTER';
+  let activeTab: ActiveNavTab = isArchivedSourceRoute
+    ? 'DASHBOARD'
+    : matchedTab || 'DASHBOARD';
+  let needsCanonicalReplace =
+    !matchedTab ||
+    normalizedPath === '/' ||
+    isArchivedSourceRoute ||
+    (!FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED && Boolean(rawSourceId));
 
   // Preserve compatibility with legacy `/?ep=EP-xxxx` links and view-specific modal links
   if (normalizedPath === '/' || !matchedTab) {

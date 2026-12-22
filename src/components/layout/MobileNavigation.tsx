@@ -1,28 +1,24 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  AlertTriangle,
   Archive,
+  CheckCircle2,
+  ChevronRight,
   Film,
+  FolderTree,
   History,
   LayoutDashboard,
   ListOrdered,
-  Palette,
-  RotateCcw,
   Scissors,
-  Settings2,
   ShieldCheck,
   Sparkles,
-  Tv,
   X,
-  Zap,
-  FolderTree,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
+import { FEATURE_FLAGS } from '../../constants/featureFlags';
 import { LATEST_RELEASE_NOTE } from '../../constants/releaseNotes';
 import { useAuth } from '../../context/AuthContext';
 import {
-  APP_BUILD_LABEL,
   APP_VERSION,
   hardReloadAndPurgeBrowserCaches,
 } from '../../constants/appVersion';
@@ -32,8 +28,11 @@ import {
   VaultTriageCornerDot,
   VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
+import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 import { CountUpNumber } from '../ui/CountUpNumber';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
+import { WorkspaceThemeSwitcher } from './WorkspaceThemeSwitcher';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface MobileNavigationProps {
   isOpen: boolean;
@@ -55,11 +54,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
     sources,
     episodes,
     tags,
-    settings,
     syncHealth,
-    setIsDirectFootageModalOpen,
-    openSourceSplitterFor,
-    setIsTagManagerOpen,
     setIsThreeTierManagerOpen,
     setIsStatusRuleModalOpen,
     setIsSyncCenterModalOpen,
@@ -67,27 +62,50 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
     hasUnreadReleaseNotes,
   } = useCMS();
 
+  const { role, studioMember, setIsAuthModalOpen } = useAuth();
+
   const missingDriveCount = missingDriveFootages.length;
   const untaggedCount = untaggedFootages.length;
   const totalTriageAlerts =
     missingDriveCount + untaggedCount + missingPunchlineCount;
-  const triageSummary = buildVaultTriageSummary({
-    missingDriveCount,
-    untaggedCount,
-    missingPunchlineCount,
-  });
+  const triageSummary = useMemo(
+    () =>
+      buildVaultTriageSummary({
+        missingDriveCount,
+        untaggedCount,
+        missingPunchlineCount,
+      }),
+    [missingDriveCount, untaggedCount, missingPunchlineCount]
+  );
 
-  const { role, studioMember, setIsAuthModalOpen } = useAuth();
+  const readyTotal = useMemo(
+    () =>
+      computedFootage.filter(
+        (f) =>
+          f.cooldownStatus === 'NEW_UNTOUCHED' ||
+          f.cooldownStatus === 'READY_FRESH'
+      ).length,
+    [computedFootage]
+  );
 
-  const readyTotal = computedFootage.filter(
-    (f) => f.cooldownStatus === 'NEW_UNTOUCHED' || f.cooldownStatus === 'READY_FRESH'
-  ).length;
+  const syncMeta = useMemo(
+    () => computeSidebarSyncMeta(syncHealth),
+    [syncHealth]
+  );
 
-  const navItems: {
+  const isSourceSplitterEnabled = FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED;
+
+  const activityNavItem = {
+    id: 'FOOTAGE_ACTIVITY' as ActiveNavTab,
+    label: 'ประวัติหาฟุต',
+    shortLabel: 'ประวัติ',
+    icon: <History className="w-5 h-5" />,
+  };
+
+  const bottomNavItems: {
     id: ActiveNavTab;
     label: string;
     shortLabel: string;
-    sublabel: string;
     count?: number;
     icon: React.ReactNode;
   }[] = [
@@ -95,61 +113,56 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
       id: 'DASHBOARD',
       label: 'ภาพรวมช่อง',
       shortLabel: 'ภาพรวม',
-      sublabel: 'Matrix & สต็อกฟุต',
       icon: <LayoutDashboard className="w-5 h-5" />,
     },
     {
       id: 'FOOTAGE_LIBRARY',
       label: 'คลังฟุตเทจ',
       shortLabel: 'ฟุตเทจ',
-      sublabel: '1:1 & 1:N Vault',
       count: computedFootage.length,
       icon: <Film className="w-5 h-5" />,
     },
-    {
-      id: 'SOURCE_SPLITTER',
-      label: 'หั่นคลิปยาว',
-      shortLabel: 'หั่นคลิป',
-      sublabel: '1:N Splitter',
-      count: sources.length,
-      icon: <Scissors className="w-5 h-5" />,
-    },
+    ...(isSourceSplitterEnabled
+      ? [
+          {
+            id: 'SOURCE_SPLITTER' as ActiveNavTab,
+            label: 'หั่นคลิปยาว',
+            shortLabel: 'หั่นคลิป',
+            count: sources.length,
+            icon: <Scissors className="w-5 h-5" />,
+          },
+        ]
+      : []),
     {
       id: 'EPISODE_BUILDER',
       label: 'จัด 5 อันดับ',
       shortLabel: 'จัดอันดับ',
-      sublabel: 'Smart Mix 5→1',
       icon: <ListOrdered className="w-5 h-5" />,
     },
     {
       id: 'MASTER_ARCHIVE',
       label: 'คลังคลิปหลัก',
       shortLabel: 'คลังหลัก',
-      sublabel: 'สัดส่วนหมวด & ความคุ้มค่า',
       count: episodes.length,
       icon: <Archive className="w-5 h-5" />,
     },
+    ...(!isSourceSplitterEnabled ? [activityNavItem] : []),
   ];
 
-  const drawerNavItems: typeof navItems = [
-    ...navItems,
-    {
-      id: 'FOOTAGE_ACTIVITY',
-      label: 'ประวัติหาฟุต',
-      shortLabel: 'ประวัติ',
-      sublabel: 'Transaction & ยอดรายคน',
-      icon: <History className="w-5 h-5" />,
-    },
-  ];
-
-  const handleSelectTab = (tabId: ActiveNavTab) => {
-    setActiveTab(tabId);
+  const handleOpenSyncOrUpdate = () => {
     onClose();
+    if (syncHealth.isOutdatedVersion) {
+      void hardReloadAndPurgeBrowserCaches(
+        syncHealth.cloudRequiredVersion || APP_VERSION
+      );
+      return;
+    }
+    setIsSyncCenterModalOpen(true);
   };
 
   return (
     <>
-      {/* 1. Slide-Out Hamburger Drawer (Mobile Only: md:hidden) */}
+      {/* 1. Slide-Out Tools & Settings Drawer (Zero duplication with Top/Bottom Bars) */}
       <AnimatePresence>
         {isOpen && (
           <div className="fixed inset-0 z-50 md:hidden flex">
@@ -160,22 +173,24 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={onClose}
-              className="fixed inset-0 bg-indigo-950/30 backdrop-blur-xs"
+              className="fixed inset-0 bg-indigo-950/30 wood:bg-[#3A2818]/30 backdrop-blur-xs"
             />
 
-            {/* Slide-Out Drawer Panel */}
+            {/* Focused Tools & Settings Drawer */}
             <motion.aside
+              aria-label="แผงเครื่องมือและการตั้งค่า"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="relative z-10 w-[86vw] max-w-[330px] h-full ios-glass-modal text-slate-800 border-r border-white/85 flex flex-col justify-between overflow-y-auto"
+              className="relative z-10 w-[86vw] max-w-[330px] h-full ios-glass-modal text-slate-800 wood:text-[#2C221A] border-r border-white/85 wood:border-[#DFD2C0] flex flex-col justify-between overflow-y-auto"
             >
-              <div className="p-4 space-y-5">
-                {/* Drawer Header: Brand + Ready Status + Close Button */}
-                <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-indigo-100/70">
+              {/* Top & Middle Section: Brand + Status/Rules + Theme + Sync */}
+              <div className="p-4 space-y-4">
+                {/* Drawer Header: Brand Identity + Close Button */}
+                <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-indigo-100/70 wood:border-[#E5D9C8]">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 flex items-center justify-center shrink-0">
                       <img
                         src={logoSrc}
                         alt={`โลโก้${brand.channelName}`}
@@ -186,15 +201,11 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-extrabold text-slate-900 tracking-tight truncate">
+                      <div className="text-sm font-extrabold text-slate-900 wood:text-[#2C221A] tracking-tight truncate">
                         {brand.channelName}
                       </div>
-                      <div className="text-[11px] text-emerald-700 font-semibold font-mono tabular-nums truncate">
-                        <CountUpNumber
-                          value={readyTotal}
-                          prefix="พร้อมใช้ + ใหม่ "
-                          suffix=" ฟุตเทจ"
-                        />
+                      <div className="text-xs text-indigo-500/90 wood:text-[#8C5A32] font-medium truncate">
+                        {brand.channelSubtitle}
                       </div>
                     </div>
                   </div>
@@ -202,300 +213,179 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    aria-label="ปิดเมนูมือถือ"
-                    className="min-w-[44px] min-h-[44px] rounded-2xl bg-white/80 hover:bg-white text-slate-600 border border-indigo-100/80 shadow-2xs flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    aria-label="ปิดแผงเครื่องมือ"
+                    className="min-w-[44px] min-h-[44px] rounded-2xl bg-white/80 hover:bg-white text-slate-600 border border-indigo-100/80 wood:bg-[#F5ECE0] wood:hover:bg-[#FFFDF9] wood:text-[#5C4B3D] wood:border-[#DFD2C0] shadow-2xs flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                {/* Section 1: Quick Footage Import Actions */}
+                {/* Row 1: 2-Column Status & Rules Grid (Matches Desktop Sidebar Footer) */}
                 <div className="space-y-2">
-                  <div className="px-1 text-xs font-bold text-indigo-400">
-                    นำเข้าฟุตเทจเข้าคลัง
+                  <div className="px-1 text-xs font-bold text-indigo-400 wood:text-[#8C5A32]">
+                    สต็อกและกฎระบบ
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         onClose();
-                        openSourceSplitterFor(null);
+                        setIsStatusRuleModalOpen(true);
                       }}
-                      className="flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-gradient-to-br from-sky-50/90 to-indigo-100/75 hover:from-sky-100/90 hover:to-indigo-100 border border-white/90 shadow-2xs text-left transition-colors cursor-pointer"
+                      title="พร้อมใช้ + ใหม่ — แตะเพื่อตั้งค่าเกณฑ์สีและกฎพักฟุต"
+                      className="min-h-[54px] flex flex-col items-start justify-center gap-0.5 px-3 py-2 rounded-2xl bg-emerald-50/85 hover:bg-emerald-100/80 border border-emerald-200/80 text-emerald-950 wood:bg-[#EEF4EF] wood:hover:bg-[#E4EFE6] wood:border-[#CEDECF] wood:text-[#27462F] transition-colors cursor-pointer text-left"
                     >
-                      <div className="w-8 h-8 rounded-xl ios-primary-btn text-white flex items-center justify-center">
-                        <Scissors className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-indigo-950">
-                          หั่นคลิปยาว 1:N
-                        </div>
-                        <div className="text-[10px] text-indigo-700/80 leading-tight mt-0.5">
-                          แตกคลิปไลฟ์เป็นฟุตย่อย
-                        </div>
-                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 wood:text-[#3F6F4B]">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>พร้อมใช้ + ใหม่</span>
+                      </span>
+                      <span className="text-sm font-mono tabular-nums font-extrabold">
+                        <CountUpNumber value={readyTotal} suffix=" ฟุต" />
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => {
                         onClose();
-                        setIsDirectFootageModalOpen(true);
+                        setIsThreeTierManagerOpen(true);
                       }}
-                      className="flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-gradient-to-br from-purple-50/90 to-pink-100/75 hover:from-purple-100/90 hover:to-pink-100 border border-white/90 shadow-2xs text-left transition-colors cursor-pointer"
+                      title="สตูดิโอแท็ก 3 ชั้นและกฎพักฟุต"
+                      className="min-h-[54px] flex flex-col items-start justify-center gap-0.5 px-3 py-2 rounded-2xl bg-indigo-50/75 hover:bg-indigo-100/80 border border-indigo-200/70 text-indigo-950 wood:bg-[#F5ECE0] wood:hover:bg-[#EFE3D2] wood:border-[#DFD2C0] wood:text-[#2C221A] transition-colors cursor-pointer text-left"
                     >
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-xs flex items-center justify-center">
-                        <Zap className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-purple-950">
-                          เพิ่มฟุตเดี่ยว 1:1
-                        </div>
-                        <div className="text-[10px] text-purple-800/80 leading-tight mt-0.5">
-                          บันทึกฟุตพร้อมใช้ทันที
-                        </div>
-                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 wood:text-[#8C5A32]">
+                        <FolderTree className="w-3.5 h-3.5 shrink-0" />
+                        <span>แท็ก &amp; กฎ</span>
+                      </span>
+                      <span className="text-sm font-mono tabular-nums font-extrabold">
+                        <CountUpNumber value={tags.length} suffix=" หมวด" />
+                      </span>
                     </button>
                   </div>
+
+                  {/* Optional Vault Triage Alert Shortcut (shown only when items need attention) */}
+                  {totalTriageAlerts > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('FOOTAGE_LIBRARY');
+                        onClose();
+                      }}
+                      aria-label={`ตรวจรายการค้างในคลังฟุตเทจ (${triageSummary})`}
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/75 hover:bg-white border border-indigo-100/80 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#E4D7C5] transition-colors cursor-pointer text-left"
+                    >
+                      <VaultTriageNotiStrip
+                        missingDriveCount={missingDriveCount}
+                        untaggedCount={untaggedCount}
+                        missingPunchlineCount={missingPunchlineCount}
+                      />
+                      <ChevronRight className="w-4 h-4 text-slate-400 wood:text-[#8C5A32] shrink-0" />
+                    </button>
+                  )}
                 </div>
 
-                {/* Section 2: Main Navigation Pages */}
-                <div className="space-y-1.5">
-                  <div className="px-1 text-xs font-bold text-indigo-400">
-                    เมนูหน้าหลัก (6 ส่วนงาน)
+                {/* Row 2: Workspace Theme Switcher */}
+                <div className="space-y-2">
+                  <div className="px-1 text-xs font-bold text-indigo-400 wood:text-[#8C5A32]">
+                    ธีมหน้าจอ
                   </div>
-                  <nav className="space-y-1">
-                    {drawerNavItems.map((item) => {
-                      const isActive = activeTab === item.id;
-                      const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
-                      const hasTriageAlerts =
-                        isFootageTab && totalTriageAlerts > 0;
+                  <WorkspaceThemeSwitcher variant="mobile-drawer" />
+                </div>
 
-                      return (
-                        <div
-                          key={item.id}
-                          className={`w-full min-h-[48px] rounded-2xl transition-colors ${
-                            isActive
-                              ? 'bg-gradient-to-r from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 text-indigo-950 font-bold shadow-xs'
-                              : 'text-slate-700 hover:bg-white/75 border border-transparent'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSelectTab(item.id)}
-                            aria-label={
-                              hasTriageAlerts
-                                ? `${item.label} (${triageSummary})`
-                                : item.label
-                            }
-                            className="w-full min-h-[48px] flex flex-col items-stretch px-3.5 py-2.5 text-left cursor-pointer focus-visible:outline-none"
-                          >
-                            <div className="w-full flex items-center justify-between gap-2">
-                              <div className="flex-1 min-w-0 flex items-center gap-3">
-                                <span
-                                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                    isActive
-                                      ? 'ios-primary-btn text-white'
-                                      : 'bg-white/80 border border-indigo-100/60 text-slate-600'
-                                  }`}
-                                  aria-hidden="true"
-                                >
-                                  {item.icon}
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold truncate">
-                                    {item.label}
-                                  </div>
-                                  <div
-                                    className={`text-[11px] truncate ${
-                                      isActive ? 'text-indigo-700' : 'text-slate-400'
-                                    }`}
-                                  >
-                                    {item.sublabel}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {item.count !== undefined && (
-                                <span
-                                  className={`text-xs font-mono tabular-nums px-2 py-0.5 rounded-lg shrink-0 ${
-                                    isActive
-                                      ? 'bg-white/90 text-indigo-700 border border-indigo-200/70 font-bold'
-                                      : 'bg-white/70 text-slate-600'
-                                  }`}
-                                >
-                                  <CountUpNumber value={item.count} />
-                                </span>
-                              )}
-                            </div>
-
-                            <AnimatePresence initial={false}>
-                              {hasTriageAlerts && (
-                                <VaultTriageNotiStrip
-                                  key="mobile-drawer-triage-strip"
-                                  missingDriveCount={missingDriveCount}
-                                  untaggedCount={untaggedCount}
-                                  missingPunchlineCount={missingPunchlineCount}
-                                  className="mt-2 pl-11"
-                                />
-                              )}
-                            </AnimatePresence>
-                          </button>
+                {/* Row 3: Unified Cloud Sync & Deploy Version Card (Single Source of Truth) */}
+                <div className="space-y-2">
+                  <div className="px-1 text-xs font-bold text-indigo-400 wood:text-[#8C5A32]">
+                    ศูนย์ซิงก์และเวอร์ชันระบบ
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenSyncOrUpdate}
+                    title={syncMeta.tooltip}
+                    className={`w-full min-h-[54px] flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border transition-colors cursor-pointer text-left ${syncMeta.toneClass}`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      {syncMeta.icon}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold truncate">
+                          {syncMeta.label}
                         </div>
-                      );
-                    })}
-                  </nav>
+                        <div className="text-[11px] font-mono tabular-nums opacity-80 truncate">
+                          {syncMeta.versionLabel}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs font-bold shrink-0 ${syncMeta.badgeClass}`}
+                    >
+                      {syncMeta.badgeTag}
+                    </span>
+                  </button>
                 </div>
+              </div>
 
-                {/* Section 3: System Settings & Cloud Tools (Hidden from Mobile Top Bar) */}
-                <div className="space-y-2 pt-2 border-t border-indigo-100/70">
-                  <div className="px-1 text-xs font-bold text-indigo-400">
-                    ตั้งค่าระบบและเครื่องมือจัดการ
-                  </div>
-
-                  {/* Color Threshold Rules */}
+              {/* Bottom Footer: Account + What's New + Quiet PWA Install Link */}
+              <div className="p-4 pt-3 border-t border-indigo-100/70 wood:border-[#E5D9C8] space-y-2">
+                {/* Account & Release Notes Row */}
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
-                      setIsStatusRuleModalOpen(true);
+                      setIsAuthModalOpen(true);
                     }}
-                    className="w-full min-h-[46px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-sky-50/75 hover:bg-sky-100/80 border border-sky-200/70 text-sky-950 text-xs font-bold transition-colors cursor-pointer"
+                    className={`flex-1 min-w-0 min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                      role === 'ADMIN'
+                        ? 'bg-purple-50/85 text-purple-950 border-purple-200/80 hover:bg-purple-100/80 wood:bg-[#F5ECE0] wood:text-[#2C221A] wood:border-[#DFD2C0] wood:hover:bg-[#EFE3D2]'
+                        : 'bg-sky-50/85 text-sky-950 border-sky-200/80 hover:bg-sky-100/80 wood:bg-[#F5ECE0] wood:text-[#2C221A] wood:border-[#DFD2C0] wood:hover:bg-[#EFE3D2]'
+                    }`}
                   >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Palette className="w-4 h-4 text-sky-600 shrink-0" />
-                      <span className="truncate">ตั้งค่าเกณฑ์สี ฟ้า·เขียว·เหลือง·แดง</span>
-                    </span>
-                    <span className="font-mono tabular-nums text-[11px] text-sky-700 shrink-0">
-                      ≥{settings.greenReadyDays ?? 21}ว.
-                    </span>
-                  </button>
-
-                  {/* Unified 3-Tier Tag Studio & Cooldown Rules */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      setIsThreeTierManagerOpen(true);
-                    }}
-                    className="w-full min-h-[46px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50/75 hover:bg-indigo-100/80 border border-indigo-200/70 text-indigo-950 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <FolderTree className="w-4 h-4 text-indigo-600 shrink-0" />
-                      <span className="truncate">สตูดิโอแท็ก 3 ชั้น &amp; ตั้งค่ากฎพักฟุต</span>
-                    </span>
-                    <span className="font-mono tabular-nums text-[11px] text-indigo-700 shrink-0">
-                      <CountUpNumber value={tags.length} suffix=" หมวด" />
-                    </span>
-                  </button>
-
-                  {/* User Role Switcher Row */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        setIsAuthModalOpen(true);
-                      }}
-                      className={`w-full min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                        role === 'ADMIN'
-                          ? 'bg-purple-50/85 text-purple-950 border-purple-200/80 hover:bg-purple-100/80'
-                          : 'bg-sky-50/85 text-sky-950 border-sky-200/80 hover:bg-sky-100/80'
-                      }`}
-                    >
-                      {studioMember ? (
-                        <StudioMemberAvatar
-                          name={studioMember.displayName}
-                          avatarUrl={studioMember.avatarUrl}
-                          size="xs"
-                        />
-                      ) : (
-                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {studioMember?.displayName || 'บัญชีผู้ใช้งาน'} ·{' '}
-                        {role === 'ADMIN' ? 'Admin' : 'Editor'}
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Automatic Deploy Version & Cloud Sync Status Row */}
-                  <div className="pt-1 space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        setIsWhatsNewModalOpen(true);
-                      }}
-                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-50/85 via-indigo-50/80 to-pink-50/80 hover:from-sky-100/85 hover:to-pink-100/80 border border-indigo-100/90 text-slate-800 text-xs transition-colors cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2 truncate font-semibold">
-                        <span className="relative inline-flex items-center justify-center shrink-0">
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          {hasUnreadReleaseNotes && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500 ring-2 ring-white"
-                            />
-                          )}
-                        </span>
-                        <span>มีอะไรใหม่</span>
-                      </span>
-                      <span
-                        className={`font-mono tabular-nums text-[10px] px-2 py-0.5 rounded-md border font-bold shrink-0 ${
-                          hasUnreadReleaseNotes
-                            ? 'bg-white/95 text-indigo-700 border-indigo-200/80'
-                            : 'bg-white/80 text-slate-600 border-indigo-100/70'
-                        }`}
-                      >
-                        {hasUnreadReleaseNotes ? 'ใหม่' : LATEST_RELEASE_NOTE.version}
-                      </span>
-                    </button>
-                    {syncHealth.isOutdatedVersion ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          void hardReloadAndPurgeBrowserCaches(
-                            syncHealth.cloudRequiredVersion || APP_VERSION
-                          );
-                        }}
-                        className="w-full min-h-[48px] flex flex-col items-start justify-center gap-0.5 px-3.5 py-2.5 rounded-2xl bg-amber-50/90 hover:bg-amber-100 border border-amber-300 text-amber-950 transition-colors cursor-pointer text-left"
-                      >
-                        <div className="w-full flex items-center justify-between gap-2 text-xs font-bold text-amber-900">
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>มีเวอร์ชันใหม่ · แตะเพื่ออัปเดต</span>
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold shrink-0">
-                            อัปเดตทันที
-                          </span>
-                        </div>
-                        <div className="text-[11px] font-mono tabular-nums text-amber-800 truncate w-full">
-                          เครื่องนี้: {syncHealth.appVersionLabel || APP_BUILD_LABEL} → ล่าสุด:{' '}
-                          {syncHealth.cloudRequiredVersionLabel || 'ใหม่กว่า'}
-                        </div>
-                      </button>
+                    {studioMember ? (
+                      <StudioMemberAvatar
+                        name={studioMember.displayName}
+                        avatarUrl={studioMember.avatarUrl}
+                        size="xs"
+                      />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          setIsSyncCenterModalOpen(true);
-                        }}
-                        className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/75 hover:bg-white border border-indigo-100/80 text-slate-700 text-xs transition-colors cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-2 truncate font-medium">
-                          <RotateCcw className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                          <span>เวอร์ชันระบบ</span>
-                        </span>
-                        <span className="font-mono tabular-nums font-bold text-slate-800 shrink-0">
-                          {syncHealth.appVersionLabel || APP_BUILD_LABEL}
-                        </span>
-                      </button>
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
                     )}
-                  </div>
+                    <span className="truncate">
+                      {studioMember?.displayName || 'บัญชีผู้ใช้งาน'} ·{' '}
+                      {role === 'ADMIN' ? 'Admin' : 'Editor'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setIsWhatsNewModalOpen(true);
+                    }}
+                    aria-label="มีอะไรใหม่"
+                    title={`มีอะไรใหม่ (${LATEST_RELEASE_NOTE.version})`}
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/80 hover:bg-white border border-indigo-100/90 wood:bg-[#FFFDF9] wood:hover:bg-white wood:border-[#DFD2C0] text-slate-700 wood:text-[#4A3B2E] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    <span className="relative inline-flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4 text-indigo-600 wood:text-[#8C5A32]" />
+                      {hasUnreadReleaseNotes && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500 wood:bg-[#528761] ring-2 ring-white"
+                        />
+                      )}
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px]">
+                      {hasUnreadReleaseNotes
+                        ? 'ใหม่'
+                        : LATEST_RELEASE_NOTE.version}
+                    </span>
+                  </button>
                 </div>
+
+                {/* Quiet Secondary PWA Install Row (Auto-hidden once installed) */}
+                <PWAInstallButton
+                  variant="drawer"
+                  onAfterDirectImport={onClose}
+                />
               </div>
             </motion.aside>
           </div>
@@ -505,10 +395,10 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
       {/* 2. Fixed Bottom Navigation Bar for 5 Core Tabs (Mobile Only: md:hidden) */}
       <nav
         aria-label="แถบเมนูหลักด้านล่างสำหรับมือถือ"
-        className="fixed bottom-0 inset-x-0 z-30 md:hidden ios-glass-shell border-t border-white/85 px-1.5 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+        className="fixed bottom-0 inset-x-0 z-30 md:hidden ios-glass-shell border-t border-white/85 wood:border-[#DFD2C0] px-1.5 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
-          {navItems.map((item) => {
+          {bottomNavItems.map((item) => {
             const isActive = activeTab === item.id;
             const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
             const hasTriageAlerts = isFootageTab && totalTriageAlerts > 0;
@@ -525,22 +415,24 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                 }
                 className={`relative min-h-[50px] flex flex-col items-center justify-center rounded-2xl py-1 px-1 transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-indigo-800 font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-indigo-800 wood:text-[#2C221A] font-bold'
+                    : 'text-slate-500 hover:text-slate-900 wood:text-[#786555] wood:hover:text-[#2C221A]'
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="mobile-bottom-nav-pill"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                    className="absolute inset-0 bg-gradient-to-br from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 shadow-xs rounded-2xl"
+                    className="absolute inset-0 bg-gradient-to-br from-sky-100/90 via-indigo-100/85 to-pink-100/80 border border-white/95 shadow-xs rounded-2xl wood:from-[#F4EAD8] wood:via-[#EFE3CF] wood:to-[#E8D9C3] wood:border-[#D8C5AB]"
                   />
                 )}
 
                 <div className="relative z-10 flex items-center justify-center">
                   <span
                     className={`relative flex items-center justify-center ${
-                      isActive ? 'text-indigo-600' : 'text-slate-500'
+                      isActive
+                        ? 'text-indigo-600 wood:text-[#8C5A32]'
+                        : 'text-slate-500 wood:text-[#786555]'
                     }`}
                     aria-hidden="true"
                   >
@@ -558,7 +450,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                       className={`ml-0.5 text-[9px] font-mono tabular-nums px-1 rounded-md ${
                         isActive
                           ? 'ios-primary-btn text-white font-bold'
-                          : 'bg-white/80 text-slate-600 border border-indigo-100/60'
+                          : 'bg-white/80 text-slate-600 border border-indigo-100/60 wood:bg-[#FFFDF9] wood:text-[#6B5B4D] wood:border-[#E4D7C5]'
                       }`}
                     >
                       <CountUpNumber value={item.count} />

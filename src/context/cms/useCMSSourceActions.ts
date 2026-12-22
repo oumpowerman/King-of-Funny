@@ -16,6 +16,7 @@ import { SplitClipDraft } from './cms.types';
 import { FootageActorSnapshot } from '../../types/transaction.types';
 import { recordFootageTransactions } from '../../services/footageTransactionService';
 import { buildCreatorFields } from './footageTransactionHelpers';
+import { isAutoImportPlaceholderNote } from '../../components/footage/vault/vaultPunchlineFilter';
 
 interface UseCMSSourceActionsParams {
   footageRef: React.MutableRefObject<Footage[]>;
@@ -94,6 +95,9 @@ export function useCMSSourceActions({
         tags: mergedTags,
         driveFileUrl: clip.driveFileUrl?.trim() || '',
         standardFileName: generateStandardFileName(nextFtId, clip.title),
+        punchlineNote: isAutoImportPlaceholderNote(clip.mascotNotes)
+          ? ''
+          : clip.mascotNotes.trim(),
         mascotNotes: clip.mascotNotes.trim(),
         createdAt: getReferenceTodayDate(),
         ...buildCreatorFields(currentActor),
@@ -179,6 +183,9 @@ export function useCMSSourceActions({
         tags: mergedTags,
         driveFileUrl: clip.driveFileUrl?.trim() || '',
         standardFileName: generateStandardFileName(nextFtId, clip.title),
+        punchlineNote: isAutoImportPlaceholderNote(clip.mascotNotes)
+          ? ''
+          : clip.mascotNotes.trim(),
         mascotNotes: clip.mascotNotes.trim(),
         createdAt: getReferenceTodayDate(),
         ...buildCreatorFields(currentActor),
@@ -359,6 +366,9 @@ export function useCMSSourceActions({
           tags: mergedTags,
           driveFileUrl: clip.driveFileUrl?.trim() || '',
           standardFileName: generateStandardFileName(nextFtId, clip.title),
+          punchlineNote: isAutoImportPlaceholderNote(clip.mascotNotes)
+            ? ''
+            : clip.mascotNotes.trim(),
           mascotNotes: clip.mascotNotes.trim(),
           createdAt: getReferenceTodayDate(),
           ...buildCreatorFields(currentActor),

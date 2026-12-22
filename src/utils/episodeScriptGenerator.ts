@@ -9,6 +9,7 @@ import {
   getActiveScriptTemplate,
   sanitizeScriptTemplateInput,
 } from './channelBrandUtils';
+import { isAutoImportPlaceholderNote } from '../components/footage/vault/vaultPunchlineFilter';
 
 /**
  * Extracts default rankTitle (ชื่อฟุต) and punchlineNote (คำสร้อย) from a Footage item.
@@ -43,15 +44,12 @@ export function extractDefaultRankFields(
     ) {
       rankTitle = rankMatch[1].trim();
     }
-    if (punchMatch && punchMatch[1].trim() && punchMatch[1].trim() !== '-') {
+    if (punchMatch && !isAutoImportPlaceholderNote(punchMatch[1])) {
       punchlineNote = punchMatch[1].trim();
     } else if (
       !rankMatch &&
       !punchMatch &&
-      !rawNotes.startsWith('ซิงค์จากตาราง') &&
-      !rawNotes.startsWith('EP:') &&
-      !rawNotes.startsWith('ส่งลิงก์ผ่าน LINE OA') &&
-      !rawNotes.startsWith('บันทึกด่วนจาก')
+      !isAutoImportPlaceholderNote(rawNotes)
     ) {
       punchlineNote = rawNotes;
     }
@@ -59,7 +57,8 @@ export function extractDefaultRankFields(
 
   // Explicit footage.punchlineNote takes highest priority on the Footage item (even if intentionally cleared to '')
   if (typeof footage.punchlineNote === 'string') {
-    punchlineNote = footage.punchlineNote.trim();
+    const cleanExplicit = footage.punchlineNote.trim();
+    punchlineNote = isAutoImportPlaceholderNote(cleanExplicit) ? '' : cleanExplicit;
   }
 
   return {
@@ -124,14 +123,8 @@ export function buildFootageCatchphraseUpdate(
     const rankMatch = raw.match(/ชื่ออันดับ\s*:\s*([^·|\n]+)/i);
     if (punchMatch) {
       const val = punchMatch[1].trim();
-      nextPunchline = val === '-' ? '' : val;
-    } else if (
-      !rankMatch &&
-      !raw.startsWith('ซิงค์จากตาราง') &&
-      !raw.startsWith('EP:') &&
-      !raw.startsWith('ส่งลิงก์ผ่าน LINE OA') &&
-      !raw.startsWith('บันทึกด่วนจาก')
-    ) {
+      nextPunchline = isAutoImportPlaceholderNote(val) ? '' : val;
+    } else if (!rankMatch && !isAutoImportPlaceholderNote(raw)) {
       nextPunchline = raw;
     }
   }

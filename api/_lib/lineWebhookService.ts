@@ -834,6 +834,7 @@ async function createFootageViaSupabase(
     tags: ['TAG-STAGING'],
     driveFileUrl: '',
     standardFileName,
+    punchlineNote: '',
     mascotNotes: payload.mascotNotes,
     createdVia: 'LINE_OA',
     createdAt,

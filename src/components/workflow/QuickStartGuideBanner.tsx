@@ -16,6 +16,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
+import { FEATURE_FLAGS } from '../../constants/featureFlags';
 
 export const QuickStartGuideBanner: React.FC = () => {
   const {
@@ -25,6 +26,7 @@ export const QuickStartGuideBanner: React.FC = () => {
   } = useCMS();
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const isSourceSplitterEnabled = FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED;
 
   return (
     <section
@@ -82,31 +84,49 @@ export const QuickStartGuideBanner: React.FC = () => {
                       <span className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-800 text-[10px] flex items-center justify-center font-bold">1</span>
                       <span>เติมวัตถุดิบ (FT-XXXX)</span>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      <strong>คลิปสั้น:</strong> กด <em>&ldquo;+ ฟุตเดี่ยว 1:1&rdquo;</em>
-                      <br />
-                      <strong>ไลฟ์สด/คลิปยาว:</strong> กด <em>&ldquo;หั่นไลฟ์ 1:N&rdquo;</em>
-                    </p>
+                    {isSourceSplitterEnabled ? (
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        <strong>คลิปสั้น:</strong> กด <em>&ldquo;+ ฟุตเดี่ยว 1:1&rdquo;</em>
+                        <br />
+                        <strong>ไลฟ์สด/คลิปยาว:</strong> กด <em>&ldquo;หั่นไลฟ์ 1:N&rdquo;</em>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        กดปุ่ม <strong>&ldquo;+ นำเข้าฟุตเทจ&rdquo;</strong> เพื่อบันทึกคลิปใหม่พร้อมติดหมวดหมู่และลิงก์ Drive เข้าคลังทันที
+                      </p>
+                    )}
                   </div>
                   <div className="flex gap-1.5 pt-2 border-t border-slate-100">
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.95 }}
                       onClick={() => setIsDirectFootageModalOpen(true)}
-                      className="flex-1 py-1.5 text-xs font-bold bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-lg hover:bg-indigo-100 cursor-pointer inline-flex items-center justify-center gap-1"
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg cursor-pointer inline-flex items-center justify-center gap-1 ${
+                        isSourceSplitterEnabled
+                          ? 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
+                          : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                      }`}
                     >
-                      <Video className="w-3 h-3 text-indigo-600" />
-                      <span>1:1 เดี่ยว</span>
+                      <Video
+                        className={`w-3 h-3 ${
+                          isSourceSplitterEnabled ? 'text-indigo-600' : 'text-white'
+                        }`}
+                      />
+                      <span>
+                        {isSourceSplitterEnabled ? '1:1 เดี่ยว' : 'เพิ่มฟุตเดี่ยว 1:1'}
+                      </span>
                     </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => openSourceSplitterFor(null)}
-                      className="flex-1 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer inline-flex items-center justify-center gap-1"
-                    >
-                      <Scissors className="w-3 h-3" />
-                      <span>1:N หั่นไลฟ์</span>
-                    </motion.button>
+                    {isSourceSplitterEnabled && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => openSourceSplitterFor(null)}
+                        className="flex-1 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer inline-flex items-center justify-center gap-1"
+                      >
+                        <Scissors className="w-3 h-3" />
+                        <span>1:N หั่นไลฟ์</span>
+                      </motion.button>
+                    )}
                   </div>
                 </motion.div>
 

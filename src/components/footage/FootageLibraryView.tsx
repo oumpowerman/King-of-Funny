@@ -174,6 +174,9 @@ export const FootageLibraryView: React.FC = () => {
         onCreatorFilterChange={vault.setCreatorFilter}
         creatorOptions={vault.creatorOptions}
         punchlineFilter={vault.punchlineFilter}
+        dataQualityFilter={vault.dataQualityFilter}
+        onDataQualityFilterChange={vault.setDataQualityFilter}
+        dataQualitySummary={vault.dataQualitySummary}
         tagCountFilter={vault.tagCountFilter}
         onTagCountFilterChange={vault.setTagCountFilter}
         tagCountSummary={vault.tagCountSummary}

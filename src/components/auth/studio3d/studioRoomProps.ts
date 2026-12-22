@@ -18,10 +18,16 @@ import {
   LiveDeskClockHandle,
   MonitorScreenTextureHandle,
 } from './studioRoomTextures';
+import {
+  createStudioMonitorVideoController,
+  DEFAULT_STUDIO_MONITOR_VIDEO_SRC,
+  StudioMonitorVideoHandle,
+} from './studioMonitorVideo';
 
 export interface StudioPropsHandle {
   group: THREE.Group;
   monitorScreenHandle: MonitorScreenTextureHandle;
+  monitorVideoHandle: StudioMonitorVideoHandle;
   clockHandle: LiveDeskClockHandle;
   monitorCenterWorld: THREE.Vector3;
   monitorForwardNormal: THREE.Vector3;
@@ -55,6 +61,8 @@ export function buildStudioRoomProps(params: {
   channelSubtitle: string;
   logoSrc?: string;
   maxAnisotropy: number;
+  videoSrc?: string;
+  initialVideoPlay?: boolean;
 }): StudioPropsHandle {
   const group = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
@@ -218,6 +226,13 @@ export function buildStudioRoomProps(params: {
       metalness: 0.02,
     })
   );
+  const monitorVideoHandle = createStudioMonitorVideoController({
+    screenMat,
+    fallbackTexture: monitorScreenHandle.texture,
+    videoSrc: params.videoSrc ?? DEFAULT_STUDIO_MONITOR_VIDEO_SRC,
+    maxAnisotropy: params.maxAnisotropy,
+    initialShouldPlay: params.initialVideoPlay ?? true,
+  });
   const screenPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(screenW, screenH)), screenMat);
   screenPlane.position.set(0, screenCenterLocalY, 0.021);
   monitorGroup.add(screenPlane);
@@ -588,6 +603,7 @@ export function buildStudioRoomProps(params: {
   return {
     group,
     monitorScreenHandle,
+    monitorVideoHandle,
     clockHandle,
     monitorCenterWorld,
     monitorForwardNormal,
@@ -606,6 +622,7 @@ export function buildStudioRoomProps(params: {
     steamSprites,
     steamBaseY,
     dispose() {
+      monitorVideoHandle.dispose();
       monitorScreenHandle.dispose();
       clockHandle.dispose();
       disposables.forEach((d) => d.dispose());

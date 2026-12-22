@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../../context/CMSContext';
+import { FEATURE_FLAGS } from '../../../constants/featureFlags';
 import { ComputedFootage } from '../../../types/footage.types';
 import { RawSource } from '../../../types/source.types';
 import { VideoThumbnailPreview } from '../../footage/VideoThumbnailPreview';
@@ -64,6 +65,7 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
     computedFootageMap,
     setPreviewFootageId,
   } = useCMS();
+  const isSourceSplitterEnabled = FEATURE_FLAGS.SOURCE_SPLITTER_ENABLED;
 
   return (
     <motion.section
@@ -87,7 +89,11 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
           </span>
           <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
             <PlusCircle className="w-4 h-4 text-indigo-600" />
-            <span>นำเข้าฟุตเทจ & ต้นฉบับ</span>
+            <span>
+              {isSourceSplitterEnabled
+                ? 'นำเข้าฟุตเทจ & ต้นฉบับ'
+                : 'นำเข้าฟุตเทจ'}
+            </span>
           </h2>
         </div>
 
@@ -103,30 +109,36 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
         )}
       </div>
 
-      {/* 3 Compact Ingestion Action Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Option 1: Split 1:N */}
-        <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/75 flex items-center justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
-              <Scissors className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span className="truncate">หั่นจากไลฟ์ (1:N)</span>
+      {/* Compact Ingestion Action Cards */}
+      <div
+        className={`grid grid-cols-1 ${
+          isSourceSplitterEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'
+        } gap-3`}
+      >
+        {/* Option 1: Split 1:N (Hidden when archived via FEATURE_FLAGS) */}
+        {isSourceSplitterEnabled && (
+          <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/75 flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                <Scissors className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="truncate">หั่นจากไลฟ์ (1:N)</span>
+              </div>
+              <div className="text-[11px] font-mono text-slate-600 tabular-nums">
+                <CountUpNumber value={sources.length} suffix=" ต้นฉบับ" /> ·{' '}
+                <CountUpNumber value={metrics.splitCount} prefix="แตกแล้ว " suffix=" คลิป" />
+              </div>
             </div>
-            <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-              <CountUpNumber value={sources.length} suffix=" ต้นฉบับ" /> ·{' '}
-              <CountUpNumber value={metrics.splitCount} prefix="แตกแล้ว " suffix=" คลิป" />
-            </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => openSourceSplitterFor(null)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white ios-primary-btn rounded-xl transition-opacity hover:opacity-95 cursor-pointer shrink-0"
-          >
-            <Scissors className="w-3.5 h-3.5" />
-            <span>หั่นคลิป</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => openSourceSplitterFor(null)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white ios-primary-btn rounded-xl transition-opacity hover:opacity-95 cursor-pointer shrink-0"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span>หั่นคลิป</span>
+            </button>
+          </div>
+        )}
 
         {/* Option 2: Direct 1:1 */}
         <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/75 flex items-center justify-between gap-3">
@@ -212,100 +224,102 @@ export const DashboardStep1Ingestion: React.FC<DashboardStep1IngestionProps> = (
         </div>
       )}
 
-      {/* Active Sources Mini Preview */}
-      <div className="space-y-2.5 pt-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-            <Film className="w-4 h-4 text-indigo-600" />
-            <span>ต้นฉบับล่าสุด ({filteredSources.length})</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={sourceSearch}
-                onChange={(e) => setSourceSearch(e.target.value)}
-                placeholder="ค้นหาต้นฉบับ..."
-                className="pl-8 pr-6 py-1 text-xs bg-white/75 border border-indigo-100/90 rounded-xl text-slate-800 outline-none focus:bg-white focus:border-indigo-400 w-36 sm:w-44"
-              />
-              {sourceSearch && (
-                <button
-                  type="button"
-                  onClick={() => setSourceSearch('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
+      {/* Active Sources Mini Preview (Shown only when 1:N Source Splitter is enabled) */}
+      {isSourceSplitterEnabled && (
+        <div className="space-y-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Film className="w-4 h-4 text-indigo-600" />
+              <span>ต้นฉบับล่าสุด ({filteredSources.length})</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('SOURCE_SPLITTER')}
-              className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer whitespace-nowrap"
-            >
-              ดูทั้งหมด →
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={sourceSearch}
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                  placeholder="ค้นหาต้นฉบับ..."
+                  className="pl-8 pr-6 py-1 text-xs bg-white/75 border border-indigo-100/90 rounded-xl text-slate-800 outline-none focus:bg-white focus:border-indigo-400 w-36 sm:w-44"
+                />
+                {sourceSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSourceSearch('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('SOURCE_SPLITTER')}
+                className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                ดูทั้งหมด →
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {filteredSources.slice(0, 6).map((src) => {
+              const firstChildFootage = src.splitFootageIds
+                .map((fid) => computedFootageMap[fid])
+                .find(Boolean);
+              const sourcePreviewTarget = {
+                id: src.id,
+                title: src.title,
+                originalUrl: src.originalUrl || '',
+                driveFileUrl: firstChildFootage?.driveFileUrl || '',
+                thumbnailUrl: firstChildFootage?.thumbnailUrl || '',
+                timestampRange: src.totalDuration || null,
+                durationSec: undefined,
+              };
+
+              return (
+                <div
+                  key={src.id}
+                  className="p-2.5 ios-glass-card rounded-xl flex items-center justify-between gap-2.5 transition-all"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <VideoThumbnailPreview
+                      footage={sourcePreviewTarget}
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewFootageId(src.id);
+                      }}
+                    />
+
+                    <div className="min-w-0 space-y-0.5 flex-1">
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
+                        <span className="font-bold text-slate-900">{src.id}</span>
+                        <span>·</span>
+                        <span className="text-indigo-700 font-semibold">{src.platform}</span>
+                        <span>·</span>
+                        <span className="tabular-nums">{src.splitFootageIds.length} คลิป</span>
+                      </div>
+                      <div className="text-xs font-bold text-slate-900 truncate">{src.title}</div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openSourceSplitterFor(src)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-600 hover:text-white border border-indigo-200 rounded-lg shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Scissors className="w-3 h-3" />
+                    <span>หั่นคลิป</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {filteredSources.slice(0, 6).map((src) => {
-            const firstChildFootage = src.splitFootageIds
-              .map((fid) => computedFootageMap[fid])
-              .find(Boolean);
-            const sourcePreviewTarget = {
-              id: src.id,
-              title: src.title,
-              originalUrl: src.originalUrl || '',
-              driveFileUrl: firstChildFootage?.driveFileUrl || '',
-              thumbnailUrl: firstChildFootage?.thumbnailUrl || '',
-              timestampRange: src.totalDuration || null,
-              durationSec: undefined,
-            };
-
-            return (
-              <div
-                key={src.id}
-                className="p-2.5 ios-glass-card rounded-xl flex items-center justify-between gap-2.5 transition-all"
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <VideoThumbnailPreview
-                    footage={sourcePreviewTarget}
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPreviewFootageId(src.id);
-                    }}
-                  />
-
-                  <div className="min-w-0 space-y-0.5 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
-                      <span className="font-bold text-slate-900">{src.id}</span>
-                      <span>·</span>
-                      <span className="text-indigo-700 font-semibold">{src.platform}</span>
-                      <span>·</span>
-                      <span className="tabular-nums">{src.splitFootageIds.length} คลิป</span>
-                    </div>
-                    <div className="text-xs font-bold text-slate-900 truncate">{src.title}</div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openSourceSplitterFor(src)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-600 hover:text-white border border-indigo-200 rounded-lg shrink-0 transition-colors cursor-pointer"
-                >
-                  <Scissors className="w-3 h-3" />
-                  <span>หั่นคลิป</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </motion.section>
   );
 };
