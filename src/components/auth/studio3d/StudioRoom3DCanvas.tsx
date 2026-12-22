@@ -111,13 +111,6 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
     );
   }, [channelName, channelSubtitle, logoSrc]);
 
-  // Play the muted looping intro video only while viewing the 3D room (pause on login panel / dive-in / reduced motion)
-  useEffect(() => {
-    propsHandleRef.current?.monitorVideoHandle.setShouldPlay(
-      viewMode === 'ROOM' && !reducedMotion
-    );
-  }, [viewMode, reducedMotion]);
-
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -193,8 +186,7 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       channelSubtitle,
       logoSrc,
       maxAnisotropy,
-      initialVideoPlay:
-        mountInitialModeRef.current === 'ROOM' && !stateRef.current.reducedMotion,
+      initialVideoPlay: true,
     });
     propsHandleRef.current = props;
     scene.add(props.group);
