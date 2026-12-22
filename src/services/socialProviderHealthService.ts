@@ -17,6 +17,7 @@ export type SocialExtractErrorCode =
   | 'TIKWM_RATE_LIMITED'
   | 'COBALT_ERROR'
   | 'DRIVE_AUTH_EXPIRED'
+  | 'STREAM_BLOCKED_403'
   | 'PRIVATE_OR_UNAVAILABLE'
   | 'TIMEOUT_OR_NETWORK'
   | 'CONFIG_MISSING'
@@ -603,6 +604,8 @@ export function getFriendlyErrorLabel(code?: SocialExtractErrorCode): string {
       return 'Cobalt API ไม่สามารถดึงคลิปได้';
     case 'DRIVE_AUTH_EXPIRED':
       return 'สิทธิ์ Google Drive หมดอายุ';
+    case 'STREAM_BLOCKED_403':
+      return 'YouTube/CDN บล็อกการดึงไฟล์ (HTTP 403)';
     case 'PRIVATE_OR_UNAVAILABLE':
       return 'คลิปส่วนตัว ถูกลบ หรือเป็นโพสต์รูปภาพ';
     case 'TIMEOUT_OR_NETWORK':

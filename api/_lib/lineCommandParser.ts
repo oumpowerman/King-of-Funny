@@ -76,10 +76,16 @@ export function parseLineFootageCommand(rawText: string): ParsedLineFootageComma
       finalTitle = 'คลิปจาก TikTok (ส่งผ่าน LINE)';
     } else if (/youtube\.com|youtu\.be/i.test(normalizedUrl)) {
       finalTitle = 'คลิปจาก YouTube (ส่งผ่าน LINE)';
-    } else if (/facebook\.com|fb\.watch/i.test(normalizedUrl)) {
+    } else if (
+      /facebook\.com|fb\.watch|fb\.gg|fb\.com|fb\.me/i.test(normalizedUrl)
+    ) {
       finalTitle = 'คลิปจาก Facebook (ส่งผ่าน LINE)';
-    } else if (/instagram\.com/i.test(normalizedUrl)) {
+    } else if (/instagram\.com|instagr\.am/i.test(normalizedUrl)) {
       finalTitle = 'คลิปจาก Instagram (ส่งผ่าน LINE)';
+    } else if (/threads\.(?:net|com)/i.test(normalizedUrl)) {
+      finalTitle = 'คลิปจาก Threads (ส่งผ่าน LINE)';
+    } else if (/(?:^|\/\/|\.)(?:x|twitter)\.com/i.test(normalizedUrl)) {
+      finalTitle = 'คลิปจาก X (ส่งผ่าน LINE)';
     } else {
       finalTitle = 'คลิปจาก LINE รอตั้งชื่อ';
     }

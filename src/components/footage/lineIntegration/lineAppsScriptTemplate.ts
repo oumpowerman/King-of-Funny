@@ -133,8 +133,10 @@ function handleLineTextMessage(replyToken, rawText) {
   if (!cleanTitle) {
     if (/tiktok\\.com/i.test(originalUrl)) cleanTitle = 'คลิปจาก TikTok (ส่งผ่าน LINE)';
     else if (/youtube\\.com|youtu\\.be/i.test(originalUrl)) cleanTitle = 'คลิปจาก YouTube (ส่งผ่าน LINE)';
-    else if (/facebook\\.com|fb\\.watch/i.test(originalUrl)) cleanTitle = 'คลิปจาก Facebook (ส่งผ่าน LINE)';
-    else if (/instagram\\.com/i.test(originalUrl)) cleanTitle = 'คลิปจาก Instagram (ส่งผ่าน LINE)';
+    else if (/facebook\\.com|fb\\.watch|fb\\.com|fb\\.me|fb\\.gg/i.test(originalUrl)) cleanTitle = 'คลิปจาก Facebook (ส่งผ่าน LINE)';
+    else if (/instagram\\.com|instagr\\.am/i.test(originalUrl)) cleanTitle = 'คลิปจาก Instagram (ส่งผ่าน LINE)';
+    else if (/(?:\\/\\/|\\.)x\\.com|twitter\\.com/i.test(originalUrl)) cleanTitle = 'คลิปจาก X (ส่งผ่าน LINE)';
+    else if (/threads\\.(?:net|com)/i.test(originalUrl)) cleanTitle = 'คลิปจาก Threads (ส่งผ่าน LINE)';
     else cleanTitle = 'คลิปจาก LINE รอตั้งชื่อ';
   }
 

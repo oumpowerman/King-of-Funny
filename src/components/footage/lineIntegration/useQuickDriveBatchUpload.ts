@@ -260,7 +260,7 @@ export function useQuickDriveBatchUpload({
         currentPhase: 'ENSURING_FOLDER',
       }));
 
-      // Smart pause: if RapidAPI returned 429 or 401/403, auto-skip remaining YT/FB/IG items
+      // Smart pause: if RapidAPI returned 429 or 401/403, auto-skip remaining YT/FB/IG/X/Threads items
       // while continuing to process TikTok items via free TikWM (and direct MP4 links).
       if (
         rapidApiBlockedCode &&
@@ -341,7 +341,7 @@ export function useQuickDriveBatchUpload({
                 : 'RapidAPI Key ไม่ถูกต้องหรือไม่ได้สมัครแพ็กเกจ (401/403)',
               detail: hasCobaltFallback
                 ? 'หยุดเรียก RapidAPI อัตโนมัติและสลับไปใช้ TikWM / Cobalt สำรองสำหรับคิวที่เหลือ'
-                : 'หยุดยิง RapidAPI และข้ามคิว YT / FB / IG ที่เหลืออัตโนมัติ — แต่ยังดึงคลิป TikTok ต่อด้วย TikWM ฟรีจนจบคิว',
+                : 'หยุดยิง RapidAPI และข้ามคิว YT / FB / IG / X / Threads ที่เหลืออัตโนมัติ — แต่ยังดึงคลิป TikTok ต่อด้วย TikWM ฟรีจนจบคิว',
               rapidApiOnly: true,
             },
           }));

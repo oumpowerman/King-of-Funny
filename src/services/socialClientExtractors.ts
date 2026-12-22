@@ -115,11 +115,13 @@ export async function extractTikTokVideoBlob(tiktokUrl: string): Promise<Blob> {
     });
   }
 
-  const candidateUrls = [
-    payload.data.play,
-    payload.data.hdplay,
-    payload.data.wmplay,
-  ].filter((u): u is string => Boolean(u && u.trim()));
+  const candidateUrls = Array.from(
+    new Set(
+      [payload.data.hdplay, payload.data.play, payload.data.wmplay].filter(
+        (u): u is string => Boolean(u && u.trim())
+      )
+    )
+  );
 
   if (candidateUrls.length === 0) {
     const msg = 'ลิงก์ TikTok นี้เป็นโพสต์รูปภาพหรือคลิปส่วนตัว';

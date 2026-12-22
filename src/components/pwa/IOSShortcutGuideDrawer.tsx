@@ -116,7 +116,7 @@ export const IOSShortcutGuideDrawer: React.FC<IOSShortcutGuideDrawerProps> = ({
           >
             <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-indigo-200/60 text-xs text-slate-700">
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                ทำให้เวลาดูคลิปใน <strong>IG, TikTok, Facebook, YouTube</strong> บน iPhone แล้วกดปุ่ม{' '}
+                ทำให้เวลาดูคลิปใน <strong>IG, TikTok, Facebook, YouTube, X, Threads</strong> บน iPhone แล้วกดปุ่ม{' '}
                 <strong>แชร์ (Share)</strong> จะมีปุ่ม{' '}
                 <strong>&quot;{shortcutName}&quot;</strong>{' '}
                 ให้กดเด้งเข้าหน้าบันทึกฟุตเทจทันที:

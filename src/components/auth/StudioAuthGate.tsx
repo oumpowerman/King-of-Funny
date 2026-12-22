@@ -1,28 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  Copy,
-  Database,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  Lock,
-  Mail,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Lightbulb, LightbulbOff, Loader2, Monitor } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import {
-  saveCmsSupabaseDbConfig,
-  STUDIO_AUTH_ALLOWLIST_SQL,
-} from '../../firebase/cmsSupabaseConfig';
 import { LegalRouteKind } from '../../constants/legalDocuments';
 import { useChannelBrand } from '../../hooks/useChannelBrand';
 import { fetchPublicChannelBrand } from '../../services/publicChannelBrandService';
+import {
+  StudioCameraViewMode,
+  StudioHoverTarget,
+  StudioRoom3DCanvas,
+} from './studio3d/StudioRoom3DCanvas';
+import { StudioMonitorLoginPanel } from './StudioMonitorLoginPanel';
 
 interface StudioAuthGateProps {
   children: React.ReactNode;
@@ -38,564 +26,256 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
     authErrorMessage,
     isPasswordRecoveryMode,
     isAuthenticated,
-    isLoading,
-    loginWithEmail,
-    sendPasswordReset,
-    changeOwnPassword,
-    clearPasswordRecoveryMode,
-    recheckStudioSession,
   } = useAuth();
   const { brand, logoSrc } = useChannelBrand();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+
+  const [viewMode, setViewMode] = useState<StudioCameraViewMode>('ROOM');
+  const [showMonitorPanel, setShowMonitorPanel] = useState(false);
+  const [isLampOn, setIsLampOn] = useState(true);
+  const [hoveredTarget, setHoveredTarget] = useState<StudioHoverTarget>(null);
+  const [webglAvailable, setWebglAvailable] = useState(true);
 
   useEffect(() => {
     void fetchPublicChannelBrand();
   }, [authStatus]);
 
-  const [mode, setMode] = useState<'LOGIN' | 'FORGOT'>('LOGIN');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [infoNotice, setInfoNotice] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const requiresImmediatePanel =
+    !webglAvailable ||
+    isPasswordRecoveryMode ||
+    authStatus === 'UNCONFIGURED' ||
+    authStatus === 'TABLE_MISSING' ||
+    Boolean(authErrorMessage);
 
-  // Recovery password update form
-  const [recoveryPassword, setRecoveryPassword] = useState('');
-  const [recoveryConfirm, setRecoveryConfirm] = useState('');
+  // Automatically zoom into the monitor when an urgent auth/recovery/setup state is active
+  useEffect(() => {
+    if (requiresImmediatePanel) {
+      setViewMode('MONITOR');
+    }
+  }, [requiresImmediatePanel]);
 
-  // Dev-only unconfigured Supabase connect form
-  const [setupUrl, setSetupUrl] = useState('');
-  const [setupAnonKey, setSetupAnonKey] = useState('');
-  const [sqlCopied, setSqlCopied] = useState(false);
-  const [showSqlPreview, setShowSqlPreview] = useState(false);
+  // Pace Monitor OS panel reveal cleanly with the 3D camera zoom-in
+  useEffect(() => {
+    if (viewMode !== 'MONITOR') {
+      setShowMonitorPanel(false);
+      return;
+    }
+    if (prefersReducedMotion || !webglAvailable || requiresImmediatePanel) {
+      setShowMonitorPanel(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setShowMonitorPanel(true);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [viewMode, prefersReducedMotion, webglAvailable, requiresImmediatePanel]);
 
-  // Password recovery overlay takes precedence even if authenticated via recovery token
-  if (isPasswordRecoveryMode) {
-    const handleSaveRecoveryPassword = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setLocalError(null);
-      if (recoveryPassword.length < 8) {
-        setLocalError('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร');
-        return;
-      }
-      if (recoveryPassword !== recoveryConfirm) {
-        setLocalError('รหัสผ่านยืนยันไม่ตรงกัน');
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const res = await changeOwnPassword(recoveryPassword);
-        if (!res.ok) {
-          setLocalError(res.error || 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
-        } else {
-          setRecoveryPassword('');
-          setRecoveryConfirm('');
-        }
-      } finally {
-        setIsSubmitting(false);
+  // Esc key returns smoothly from Monitor OS back to the 3D studio room
+  useEffect(() => {
+    if (viewMode !== 'MONITOR' || requiresImmediatePanel) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setViewMode('ROOM');
       }
     };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewMode, requiresImmediatePanel]);
 
-    return (
-      <div className="min-h-dvh w-full bg-[#FAF8F5] text-stone-800 flex flex-col items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="w-full max-w-md bg-[#FFFDF9] border border-stone-200/90 rounded-2xl p-6 sm:p-7 space-y-5"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base font-bold text-stone-900 truncate">
-                ตั้งรหัสผ่านใหม่
-              </h1>
-              <p className="text-xs text-stone-500">
-                กำหนดรหัสผ่านอย่างน้อย 8 ตัวอักษรเพื่อเข้าใช้งานต่อ
-              </p>
-            </div>
-          </div>
+  const handleSelectMonitor = useCallback(() => {
+    setViewMode('MONITOR');
+  }, []);
 
-          <form onSubmit={(e) => void handleSaveRecoveryPassword(e)} className="space-y-3.5">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-stone-700">
-                รหัสผ่านใหม่
-              </label>
-              <input
-                type="password"
-                value={recoveryPassword}
-                onChange={(e) => setRecoveryPassword(e.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-500 focus:outline-none text-sm text-stone-900"
-              />
-            </div>
+  const handleReturnToRoom = useCallback(() => {
+    if (requiresImmediatePanel) return;
+    setViewMode('ROOM');
+  }, [requiresImmediatePanel]);
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-stone-700">
-                ยืนยันรหัสผ่านใหม่
-              </label>
-              <input
-                type="password"
-                value={recoveryConfirm}
-                onChange={(e) => setRecoveryConfirm(e.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-500 focus:outline-none text-sm text-stone-900"
-              />
-            </div>
+  const handleToggleLamp = useCallback(() => {
+    setIsLampOn((prev) => !prev);
+  }, []);
 
-            {localError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                <span>{localError}</span>
-              </div>
-            )}
+  const handleWebGlFallback = useCallback(() => {
+    setWebglAvailable(false);
+    setViewMode('MONITOR');
+    setShowMonitorPanel(true);
+  }, []);
 
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex-1 h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>บันทึกรหัสผ่านใหม่</span>
-              </button>
-              <button
-                type="button"
-                onClick={clearPasswordRecoveryMode}
-                className="h-11 px-4 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-700 text-xs font-semibold cursor-pointer"
-              >
-                ข้าม
-              </button>
-            </div>
-          </form>
-        </motion.div>
-      </div>
-    );
-  }
-
-  // Authenticated & Allowlisted -> Render CMS Workspace
-  if (isAuthenticated) {
+  // Authenticated & Allowlisted -> Render CMS Workspace (unless in Password Recovery flow)
+  if (isAuthenticated && !isPasswordRecoveryMode) {
     return <>{children}</>;
   }
 
   // Initial Session Verification
-  if (authStatus === 'LOADING') {
+  if (authStatus === 'LOADING' && !isPasswordRecoveryMode) {
     return (
-      <div className="min-h-dvh w-full bg-[#FAF8F5] text-stone-700 flex items-center justify-center p-4">
-        <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#FFFDF9] border border-stone-200/90 text-xs font-semibold text-stone-700">
-          <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" />
+      <div className="min-h-dvh w-full bg-[#111626] text-slate-200 flex items-center justify-center p-4">
+        <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#161d33] border border-white/10 text-xs font-semibold text-slate-200">
+          <Loader2 className="w-4 h-4 animate-spin text-amber-400 shrink-0" />
           <span>กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...</span>
         </div>
       </div>
     );
   }
 
-  // Unconfigured Supabase CMS (typically fresh Dev Preview before .env is set)
-  if (authStatus === 'UNCONFIGURED') {
-    const handleSaveDevConfig = (e: React.FormEvent) => {
-      e.preventDefault();
-      setLocalError(null);
-      const cleanUrl = setupUrl.trim().replace(/\/+$/, '');
-      const cleanKey = setupAnonKey.trim();
-      if (!/^https?:\/\/.+/i.test(cleanUrl) || cleanKey.length < 20) {
-        setLocalError('กรุณากรอก Supabase Project URL และ Anon Key ให้ถูกต้อง');
-        return;
-      }
-      saveCmsSupabaseDbConfig(
-        { url: cleanUrl, anonKey: cleanKey, enabled: true },
-        false
-      );
-      void recheckStudioSession();
-    };
-
-    return (
-      <div className="min-h-dvh w-full bg-[#FAF8F5] text-stone-800 flex flex-col items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="w-full max-w-md bg-[#FFFDF9] border border-stone-200/90 rounded-2xl p-6 sm:p-7 space-y-5"
-        >
-          <div className="flex items-center gap-3 pb-3 border-b border-stone-200/80">
-            <img
-              src={logoSrc}
-              alt={brand.channelName}
-              className="w-10 h-10 object-contain rounded-xl shrink-0"
-              onError={(e) => {
-                e.currentTarget.src = '/logo.png';
-              }}
-            />
-            <div className="min-w-0">
-              <h1 className="text-base font-bold text-stone-900 truncate">
-                เชื่อมต่อฐานข้อมูลสตูดิโอ
-              </h1>
-              <p className="text-xs text-stone-500 truncate">
-                ตั้งค่า Supabase CMS เพื่อเปิดระบบ Login ทีมงาน
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900 flex items-start gap-2 leading-relaxed">
-            <Database className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <span>
-              ยังไม่พบค่า <span className="font-mono font-semibold">VITE_CMS_SUPABASE_URL</span>{' '}
-              และ <span className="font-mono font-semibold">VITE_CMS_SUPABASE_ANON_KEY</span>{' '}
-              กรุณาตั้งค่าใน Vercel ENV หรือกรอกด้านล่างสำหรับโหมดทดสอบ
-            </span>
-          </div>
-
-          <form onSubmit={handleSaveDevConfig} className="space-y-3.5">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-stone-700">
-                Supabase Project URL
-              </label>
-              <input
-                type="url"
-                value={setupUrl}
-                onChange={(e) => setSetupUrl(e.target.value)}
-                placeholder="https://xxxx.supabase.co"
-                required
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-500 focus:outline-none text-xs font-mono text-stone-900"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-stone-700">
-                Supabase Anon Public Key
-              </label>
-              <input
-                type="password"
-                value={setupAnonKey}
-                onChange={(e) => setSetupAnonKey(e.target.value)}
-                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                required
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-500 focus:outline-none text-xs font-mono text-stone-900"
-              />
-            </div>
-
-            {localError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                {localError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold cursor-pointer"
-            >
-              เชื่อมต่อฐานข้อมูล
-            </button>
-          </form>
-        </motion.div>
-      </div>
-    );
-  }
-
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLocalError(null);
-    setInfoNotice(null);
-    setIsSubmitting(true);
-    try {
-      const res = await loginWithEmail(email, password);
-      if (!res.ok && res.error) {
-        setLocalError(res.error);
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleForgotSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLocalError(null);
-    setInfoNotice(null);
-    setIsSubmitting(true);
-    try {
-      const res = await sendPasswordReset(email);
-      if (res.ok) {
-        setInfoNotice(
-          'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณแล้ว (หากอีเมลนี้อยู่ในระบบ)'
-        );
-      } else {
-        setLocalError(res.error || 'ไม่สามารถส่งอีเมลรีเซ็ตรหัสผ่านได้');
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleCopySql = async () => {
-    try {
-      await navigator.clipboard.writeText(STUDIO_AUTH_ALLOWLIST_SQL);
-      setSqlCopied(true);
-      window.setTimeout(() => setSqlCopied(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
-  const activeError = localError || authErrorMessage;
-  const isTableMissing = authStatus === 'TABLE_MISSING';
-
   return (
-    <div className="min-h-dvh w-full bg-[#FAF8F5] text-stone-800 flex flex-col items-center justify-center p-4 sm:p-6">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[420px] space-y-4"
-      >
-        <div className="bg-[#FFFDF9] border border-stone-200/90 rounded-2xl p-6 sm:p-7 space-y-5">
-          {/* Studio Brand Header */}
-          <div className="flex items-center gap-3 pb-4 border-b border-stone-200/75">
-            <div className="w-11 h-11 rounded-xl bg-stone-100/90 border border-stone-200/80 flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
+    <div className="relative min-h-dvh w-full overflow-hidden bg-[#111626] text-slate-100">
+      {/* 1. Full-Viewport 3D Studio Room Canvas (or Styled Nocturnal Studio Fallback) */}
+      {webglAvailable ? (
+        <StudioRoom3DCanvas
+          viewMode={viewMode}
+          isLampOn={isLampOn}
+          channelName={brand.channelName}
+          channelSubtitle={brand.channelSubtitle}
+          logoSrc={logoSrc}
+          reducedMotion={prefersReducedMotion}
+          onSelectMonitor={handleSelectMonitor}
+          onToggleLamp={handleToggleLamp}
+          onHoverChange={setHoveredTarget}
+          onWebGlFallback={handleWebGlFallback}
+        />
+      ) : (
+        <div
+          className="fixed inset-0 bg-gradient-to-br from-[#0f1424] via-[#181f38] to-[#231922]"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 2. Subtle Scrim When Zoomed into Monitor OS (ensures >= 4.5:1 readability) */}
+      <AnimatePresence>
+        {showMonitorPanel && (
+          <motion.div
+            key="monitor-focus-scrim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={handleReturnToRoom}
+            className="fixed inset-0 z-10 bg-[#080c17]/68"
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* 3. Minimal Top-Left Brand Mark (Room Idle Mode Only — Unobstructed Center) */}
+      <AnimatePresence>
+        {viewMode === 'ROOM' && webglAvailable && (
+          <motion.header
+            key="room-top-brand"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="fixed top-[max(1rem,env(safe-area-inset-top))] left-4 right-4 sm:top-6 sm:left-6 sm:right-auto z-20 pointer-events-none flex items-center gap-2.5 min-w-0"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#0e1424]/90 border border-white/12 p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
               <img
                 src={logoSrc}
                 alt={brand.channelName}
-                className="w-full h-full object-contain rounded-lg"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain rounded-md"
                 onError={(e) => {
                   e.currentTarget.src = '/logo.png';
                 }}
               />
             </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-base font-bold text-stone-900 tracking-tight truncate">
-                {brand.channelName} CMS
-              </h1>
-              <div className="flex items-center gap-1.5 text-xs text-stone-500 mt-0.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span className="truncate">เฉพาะสมาชิกทีมงานที่ได้รับอนุมัติ</span>
-              </div>
-            </div>
-          </div>
+            <span className="text-sm font-bold text-white tracking-tight truncate drop-shadow min-w-0">
+              {brand.channelName}
+            </span>
+          </motion.header>
+        )}
+      </AnimatePresence>
 
-          {mode === 'LOGIN' ? (
-            <form onSubmit={(e) => void handleLoginSubmit(e)} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="studio-login-email"
-                  className="block text-xs font-semibold text-stone-700"
-                >
-                  อีเมลทีมงาน
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="studio-login-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    autoComplete="email"
-                    placeholder="name@studio.com"
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-600 focus:outline-none text-sm text-stone-900 placeholder:text-stone-400"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="studio-login-password"
-                    className="block text-xs font-semibold text-stone-700"
-                  >
-                    รหัสผ่าน
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('FORGOT');
-                      setLocalError(null);
-                      setInfoNotice(null);
-                    }}
-                    className="text-xs font-medium text-emerald-800 hover:text-emerald-950 hover:underline cursor-pointer"
-                  >
-                    ลืมรหัสผ่าน?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="studio-login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoComplete="current-password"
-                    className="w-full h-11 pl-10 pr-11 rounded-xl bg-white border border-stone-200 focus:border-emerald-600 focus:outline-none text-sm text-stone-900"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                    title={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {activeError && (
-                <div className="p-3 rounded-xl bg-rose-50/90 border border-rose-200/90 text-xs text-rose-900 flex items-start gap-2 leading-relaxed">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{activeError}</span>
-                </div>
-              )}
-
-              {isTableMissing && (
-                <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-amber-950">
-                      ตั้งค่าตาราง Allowlist บน Supabase SQL Editor
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopySql()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-300/80 text-amber-900 text-[11px] font-bold cursor-pointer"
-                    >
-                      {sqlCopied ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-700" />
-                          <span>คัดลอกแล้ว</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>คัดลอก SQL</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowSqlPreview((prev) => !prev)}
-                      className="text-[11px] font-semibold text-amber-900 hover:underline cursor-pointer"
-                    >
-                      {showSqlPreview ? 'ซ่อนสคริปต์ SQL' : 'ดูสคริปต์ SQL'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void recheckStudioSession()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>ตรวจสอบอีกครั้ง</span>
-                    </button>
-                  </div>
-                  {showSqlPreview && (
-                    <pre className="p-2.5 rounded-xl bg-stone-100/90 border border-stone-200 text-[10px] font-mono text-stone-800 overflow-x-auto max-h-44 whitespace-pre">
-                      {STUDIO_AUTH_ALLOWLIST_SQL}
-                    </pre>
-                  )}
-                </div>
-              )}
+      {/* 4. Compact Bottom Control Dock (Room Idle Mode — 1-Tap Mobile & Lamp Toggle) */}
+      <AnimatePresence>
+        {viewMode === 'ROOM' && webglAvailable && (
+          <motion.div
+            key="room-bottom-dock"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 14 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed bottom-0 inset-x-0 z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6 pointer-events-none"
+          >
+            <div className="pointer-events-auto inline-flex items-center gap-2 p-1.5 rounded-2xl bg-[#0e1424]/92 border border-white/14 shadow-xl shadow-black/50">
+              <button
+                type="button"
+                onClick={handleToggleLamp}
+                aria-label={isLampOn ? 'ปิดไฟโคมโต๊ะ' : 'เปิดไฟโคมโต๊ะ'}
+                title={isLampOn ? 'ปิดไฟโคมโต๊ะ' : 'เปิดไฟโคมโต๊ะ'}
+                className={`h-10 w-10 rounded-xl flex items-center justify-center border cursor-pointer shrink-0 ${
+                  isLampOn
+                    ? 'bg-amber-500/18 border-amber-400/40 text-amber-300 hover:bg-amber-500/28'
+                    : 'bg-white/6 border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                {isLampOn ? (
+                  <Lightbulb className="w-4 h-4" />
+                ) : (
+                  <LightbulbOff className="w-4 h-4" />
+                )}
+              </button>
 
               <button
-                type="submit"
-                disabled={isSubmitting || isLoading}
-                className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                type="button"
+                onClick={handleSelectMonitor}
+                className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
-                {(isSubmitting || isLoading) && (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                )}
-                <span>เข้าสู่ระบบสตูดิโอ</span>
+                <Monitor className="w-4 h-4 shrink-0" />
+                <span>
+                  {hoveredTarget === 'MONITOR'
+                    ? 'คลิกที่จอคอมได้เลย'
+                    : hoveredTarget === 'LAMP'
+                    ? 'คลิกเพื่อเปิด/ปิดโคมไฟ'
+                    : 'เข้าสู่ระบบ'}
+                </span>
               </button>
-            </form>
-          ) : (
-            <form onSubmit={(e) => void handleForgotSubmit(e)} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="studio-reset-email"
-                  className="block text-xs font-semibold text-stone-700"
-                >
-                  อีเมลที่ลงทะเบียนไว้ในระบบ
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="studio-reset-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    autoComplete="email"
-                    placeholder="name@studio.com"
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border border-stone-200 focus:border-emerald-600 focus:outline-none text-sm text-stone-900 placeholder:text-stone-400"
-                  />
-                </div>
-              </div>
+            </div>
 
-              {localError && (
-                <div className="p-3 rounded-xl bg-rose-50/90 border border-rose-200/90 text-xs text-rose-900 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{localError}</span>
-                </div>
-              )}
+            <div className="pointer-events-auto flex items-center justify-center gap-2 text-xs text-slate-300/75">
+              <button
+                type="button"
+                onClick={() => onNavigateLegal('privacy')}
+                className="hover:text-white hover:underline cursor-pointer"
+              >
+                นโยบายความเป็นส่วนตัว
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => onNavigateLegal('terms')}
+                className="hover:text-white hover:underline cursor-pointer"
+              >
+                ข้อกำหนดการใช้งาน
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-              {infoNotice && (
-                <div className="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200/90 text-xs text-emerald-900 leading-relaxed">
-                  {infoNotice}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>ส่งลิงก์ตั้งรหัสผ่านใหม่</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('LOGIN');
-                    setLocalError(null);
-                    setInfoNotice(null);
-                  }}
-                  className="w-full h-10 rounded-xl bg-stone-100/80 hover:bg-stone-200/70 text-stone-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>กลับไปหน้าเข้าสู่ระบบ</span>
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Public Legal Footer */}
-        <div className="flex items-center justify-center gap-2 text-[11px] text-stone-500">
-          <button
-            type="button"
-            onClick={() => onNavigateLegal('privacy')}
-            className="hover:text-stone-800 hover:underline cursor-pointer"
+      {/* 5. Zoomed-In Studio Monitor OS Login Panel */}
+      <AnimatePresence>
+        {showMonitorPanel && (
+          <motion.div
+            key="monitor-os-layer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-20 overflow-y-auto flex flex-col items-center justify-center p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pointer-events-none"
           >
-            นโยบายความเป็นส่วนตัว
-          </button>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={() => onNavigateLegal('terms')}
-            className="hover:text-stone-800 hover:underline cursor-pointer"
-          >
-            ข้อกำหนดการใช้งาน
-          </button>
-        </div>
-      </motion.div>
+            <div className="w-full max-w-[440px] my-auto pointer-events-auto">
+              <StudioMonitorLoginPanel
+                brand={brand}
+                logoSrc={logoSrc}
+                canReturnToRoom={webglAvailable && !requiresImmediatePanel}
+                onReturnToRoom={handleReturnToRoom}
+                onNavigateLegal={onNavigateLegal}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

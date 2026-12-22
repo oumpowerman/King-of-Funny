@@ -46,7 +46,7 @@ const PROVIDER_META: Record<
   { name: string; scope: string }
 > = {
   TIKWM: { name: 'TikWM', scope: 'TikTok (ฟรี)' },
-  RAPIDAPI: { name: 'RapidAPI', scope: 'YT / FB / IG' },
+  RAPIDAPI: { name: 'RapidAPI', scope: 'YT / FB / IG / X / Threads · TT สำรอง' },
   COBALT: { name: 'Cobalt', scope: 'สำรอง (Self-Host)' },
 };
 
@@ -461,7 +461,7 @@ export const ProviderHealthMonitorPanel: React.FC<
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
             <span>
-              ยังไม่มีตัวเลขโควตา RapidAPI — ระบบจะอ่านค่าจาก Header อัตโนมัติเมื่อดูดคลิป YT / FB / IG จริง (ไม่เสียโควตาทดสอบ)
+              ยังไม่มีตัวเลขโควตา RapidAPI — ระบบจะอ่านค่าจาก Header อัตโนมัติเมื่อดูดคลิป YT / FB / IG / X / Threads จริง (ไม่เสียโควตาทดสอบ)
             </span>
             <span className="font-mono text-[10px] text-slate-500 shrink-0">
               {serverStatus.rapidApiConfigured

@@ -9,11 +9,14 @@ export const ALLOWED_SOCIAL_HOSTS = [
   'facebook.com',
   'fb.watch',
   'fb.gg',
+  'fb.com',
+  'fb.me',
   'instagram.com',
   'instagr.am',
   'x.com',
   'twitter.com',
   'threads.net',
+  'threads.com',
 ];
 
 export const MAX_VIDEO_BYTES = 120 * 1024 * 1024; // 120 MB safety ceiling
@@ -28,6 +31,7 @@ export type ServerExtractErrorCode =
   | 'TIKWM_RATE_LIMITED'
   | 'COBALT_ERROR'
   | 'DRIVE_AUTH_EXPIRED'
+  | 'STREAM_BLOCKED_403'
   | 'PRIVATE_OR_UNAVAILABLE'
   | 'TIMEOUT_OR_NETWORK'
   | 'CONFIG_MISSING'
@@ -145,7 +149,7 @@ export async function assertSafePublicUrl(
     );
     if (!matched) {
       throw new Error(
-        'รองรับเฉพาะลิงก์จาก YouTube, TikTok, Facebook, Instagram หรือ X เท่านั้น'
+        'รองรับเฉพาะลิงก์จาก YouTube, TikTok, Facebook, Instagram, X หรือ Threads เท่านั้น'
       );
     }
   }

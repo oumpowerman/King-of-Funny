@@ -7,351 +7,42 @@ import {
   type ServerRapidApiQuota,
   type SocialToDriveRequestBody,
   assertSafePublicUrl,
-  classifyRapidApiError,
-  extractRapidApiQuotaFromHeaders,
   probeFreeProviderUrl,
   readJsonBody,
   sendJson,
 } from './_lib/socialProxyHelpers.js';
 import {
-  fetchSafeVideoBuffer,
   uploadBufferToGoogleDrive,
   verifyGoogleAccessToken,
 } from './_lib/socialDriveTransport.js';
+import {
+  expandFacebookShareUrlSafely,
+  extractYouTubeVideoId,
+  isYouTubeUrl,
+  normalizeSocialUrlForExtraction,
+} from './_lib/youtubeStreamRanking.js';
+import {
+  type DownloadedVideoPayload,
+  type ProviderResolutionResult,
+  resolveStreamViaCobalt,
+  resolveStreamViaRapidApi,
+  resolveStreamViaRapidApiYoutubeHost,
+  resolveStreamViaTikWm,
+  tryDownloadCandidates,
+} from './_lib/socialStreamResolvers.js';
 import { verifyStudioRequestAuth } from './_lib/studioAuthGuard.js';
-
-interface ProviderResolutionResult {
-  urls: string[];
-  attempt: ServerProviderAttempt;
-  rapidApiQuota?: ServerRapidApiQuota | null;
-}
-
-async function resolveStreamViaTikWm(
-  socialUrl: string
-): Promise<ProviderResolutionResult> {
-  const startedAt = Date.now();
-  const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(
-    socialUrl
-  )}&hd=1`;
-
-  try {
-    const res = await fetch(apiUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    });
-    const latencyMs = Date.now() - startedAt;
-
-    if (!res.ok) {
-      const errorCode: ServerExtractErrorCode =
-        res.status === 429
-          ? 'TIKWM_RATE_LIMITED'
-          : res.status >= 500
-          ? 'TIMEOUT_OR_NETWORK'
-          : 'UNKNOWN_ERROR';
-      return {
-        urls: [],
-        attempt: {
-          provider: 'TIKWM',
-          ok: false,
-          httpStatus: res.status,
-          errorCode,
-          errorMessage:
-            res.status === 429
-              ? 'TikWM ติดจำกัดความถี่ชั่วคราว (HTTP 429)'
-              : `TikWM ตอบกลับ HTTP ${res.status}`,
-          latencyMs,
-        },
-      };
-    }
-
-    const payload = (await res.json()) as {
-      code?: number;
-      msg?: string;
-      data?: {
-        play?: string;
-        hdplay?: string;
-        wmplay?: string;
-      };
-    };
-
-    if (payload.code !== 0 || !payload.data) {
-      const msg = payload.msg || 'ไม่พบวิดีโอจากลิงก์ TikTok นี้';
-      const isRateLimited = /limit|too many|1 request/i.test(msg);
-      return {
-        urls: [],
-        attempt: {
-          provider: 'TIKWM',
-          ok: false,
-          httpStatus: res.status,
-          errorCode: isRateLimited
-            ? 'TIKWM_RATE_LIMITED'
-            : 'PRIVATE_OR_UNAVAILABLE',
-          errorMessage: msg,
-          latencyMs,
-        },
-      };
-    }
-
-    const urls = [payload.data.play, payload.data.hdplay, payload.data.wmplay]
-      .filter((u): u is string => Boolean(u && u.trim()))
-      .map((u) => (u.startsWith('http') ? u : `https://www.tikwm.com${u}`));
-
-    if (urls.length === 0) {
-      return {
-        urls: [],
-        attempt: {
-          provider: 'TIKWM',
-          ok: false,
-          httpStatus: res.status,
-          errorCode: 'PRIVATE_OR_UNAVAILABLE',
-          errorMessage: 'ลิงก์ TikTok นี้เป็นโพสต์รูปภาพหรือคลิปส่วนตัว',
-          latencyMs,
-        },
-      };
-    }
-
-    return {
-      urls,
-      attempt: {
-        provider: 'TIKWM',
-        ok: true,
-        httpStatus: res.status,
-        latencyMs,
-      },
-    };
-  } catch (err) {
-    return {
-      urls: [],
-      attempt: {
-        provider: 'TIKWM',
-        ok: false,
-        httpStatus: null,
-        errorCode: 'TIMEOUT_OR_NETWORK',
-        errorMessage:
-          err instanceof Error ? err.message : 'เชื่อมต่อ TikWM ไม่สำเร็จ',
-        latencyMs: Date.now() - startedAt,
-      },
-    };
-  }
-}
-
-async function resolveStreamViaRapidApi(
-  socialUrl: string,
-  rapidApiKey: string
-): Promise<ProviderResolutionResult> {
-  const startedAt = Date.now();
-  try {
-    const res = await fetch(
-      'https://social-download-all-in-one.p.rapidapi.com/v1/social/autolink',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-rapidapi-host': 'social-download-all-in-one.p.rapidapi.com',
-          'x-rapidapi-key': rapidApiKey,
-        },
-        body: JSON.stringify({ url: socialUrl }),
-      }
-    );
-    const latencyMs = Date.now() - startedAt;
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      const classified = classifyRapidApiError(res.status, errText);
-      const quota = extractRapidApiQuotaFromHeaders(
-        res.headers,
-        res.status,
-        classified.errorCode,
-        classified.message
-      );
-      return {
-        urls: [],
-        rapidApiQuota: quota,
-        attempt: {
-          provider: 'RAPIDAPI',
-          ok: false,
-          httpStatus: res.status,
-          errorCode: classified.errorCode,
-          errorMessage: classified.message,
-          latencyMs,
-        },
-      };
-    }
-
-    const quota = extractRapidApiQuotaFromHeaders(res.headers, res.status);
-
-    const data = (await res.json()) as {
-      medias?: Array<{
-        url?: string;
-        extension?: string;
-        type?: string;
-        quality?: string;
-        videoAvailable?: boolean;
-        audioAvailable?: boolean;
-      }>;
-      error?: boolean;
-      message?: string;
-    };
-
-    if (data.error || !Array.isArray(data.medias) || data.medias.length === 0) {
-      return {
-        urls: [],
-        rapidApiQuota: quota,
-        attempt: {
-          provider: 'RAPIDAPI',
-          ok: false,
-          httpStatus: res.status,
-          errorCode: 'PRIVATE_OR_UNAVAILABLE',
-          errorMessage:
-            data.message || 'RapidAPI ไม่พบสตรีมวิดีโอในลิงก์นี้',
-          latencyMs,
-        },
-      };
-    }
-
-    // Prefer MP4 with both video + audio (progressive stream), then any video mp4, then fallback
-    const ranked = [...data.medias]
-      .filter((m): m is typeof m & { url: string } => Boolean(m.url?.trim()))
-      .sort((a, b) => {
-        const score = (m: typeof a) => {
-          let s = 0;
-          if (m.extension?.toLowerCase() === 'mp4') s += 4;
-          if (m.type === 'video' || m.videoAvailable) s += 3;
-          if (m.audioAvailable) s += 3;
-          if (/720|hd|no_watermark/i.test(m.quality || '')) s += 2;
-          return s;
-        };
-        return score(b) - score(a);
-      });
-
-    if (ranked.length === 0) {
-      return {
-        urls: [],
-        rapidApiQuota: quota,
-        attempt: {
-          provider: 'RAPIDAPI',
-          ok: false,
-          httpStatus: res.status,
-          errorCode: 'PRIVATE_OR_UNAVAILABLE',
-          errorMessage: 'ไม่พบลิงก์สตรีม MP4 จาก RapidAPI',
-          latencyMs,
-        },
-      };
-    }
-
-    return {
-      urls: ranked.map((m) => m.url),
-      rapidApiQuota: quota,
-      attempt: {
-        provider: 'RAPIDAPI',
-        ok: true,
-        httpStatus: res.status,
-        latencyMs,
-      },
-    };
-  } catch (err) {
-    return {
-      urls: [],
-      rapidApiQuota: null,
-      attempt: {
-        provider: 'RAPIDAPI',
-        ok: false,
-        httpStatus: null,
-        errorCode: 'TIMEOUT_OR_NETWORK',
-        errorMessage:
-          err instanceof Error ? err.message : 'เชื่อมต่อ RapidAPI ไม่สำเร็จ',
-        latencyMs: Date.now() - startedAt,
-      },
-    };
-  }
-}
-
-async function resolveStreamViaCobalt(
-  socialUrl: string,
-  cobaltApiBaseUrl: string
-): Promise<ProviderResolutionResult> {
-  const startedAt = Date.now();
-  try {
-    const safeCobalt = await assertSafePublicUrl(cobaltApiBaseUrl);
-    const endpoint = safeCobalt.toString().replace(/\/+$/, '');
-    const targets = endpoint.endsWith('/api/json')
-      ? [endpoint, endpoint.replace(/\/api\/json$/, '')]
-      : [endpoint, `${endpoint}/api/json`];
-
-    let lastError = '';
-    let lastStatus: number | null = null;
-    for (const target of targets) {
-      try {
-        const res = await fetch(target, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            url: socialUrl,
-            videoQuality: '720',
-            filenameStyle: 'basic',
-          }),
-        });
-        lastStatus = res.status;
-        const data = (await res.json()) as {
-          url?: string;
-          error?: { code?: string } | string;
-          text?: string;
-        };
-        if (data?.url) {
-          return {
-            urls: [data.url],
-            attempt: {
-              provider: 'COBALT',
-              ok: true,
-              httpStatus: res.status,
-              latencyMs: Date.now() - startedAt,
-            },
-          };
-        }
-        lastError =
-          typeof data?.error === 'string'
-            ? data.error
-            : data?.error?.code || data?.text || `HTTP ${res.status}`;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-      }
-    }
-
-    return {
-      urls: [],
-      attempt: {
-        provider: 'COBALT',
-        ok: false,
-        httpStatus: lastStatus,
-        errorCode: 'COBALT_ERROR',
-        errorMessage: `Cobalt API ไม่สำเร็จ (${lastError || 'ไม่พบสตรีม'})`,
-        latencyMs: Date.now() - startedAt,
-      },
-    };
-  } catch (err) {
-    return {
-      urls: [],
-      attempt: {
-        provider: 'COBALT',
-        ok: false,
-        httpStatus: null,
-        errorCode: 'COBALT_ERROR',
-        errorMessage:
-          err instanceof Error ? err.message : 'Cobalt API URL ไม่ถูกต้อง',
-        latencyMs: Date.now() - startedAt,
-      },
-    };
-  }
-}
 
 export default async function handler(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
   const rapidApiKey = (process.env.RAPIDAPI_KEY || '').trim();
+  const rapidApiYoutubeHost = (process.env.RAPIDAPI_YOUTUBE_HOST || '').trim();
+  const rapidApiYoutubeEndpoint = (
+    process.env.RAPIDAPI_YOUTUBE_ENDPOINT || ''
+  ).trim();
+  const rapidApiYoutubeKey =
+    (process.env.RAPIDAPI_YOUTUBE_KEY || '').trim() || rapidApiKey;
   const defaultCobaltUrl = (process.env.COBALT_API_URL || '').trim();
 
   // Health / Configuration Status Check (never spends RapidAPI quota; exposes no secrets)
@@ -378,6 +69,9 @@ export default async function handler(
         ok: true,
         proxyReady: true,
         rapidApiConfigured: Boolean(rapidApiKey),
+        rapidApiYoutubeConfigured: Boolean(
+          rapidApiYoutubeHost && rapidApiYoutubeKey
+        ),
         cobaltConfigured: Boolean(defaultCobaltUrl),
       });
       return;
@@ -403,6 +97,9 @@ export default async function handler(
       ok: true,
       proxyReady: true,
       rapidApiConfigured: Boolean(rapidApiKey),
+      rapidApiYoutubeConfigured: Boolean(
+        rapidApiYoutubeHost && rapidApiYoutubeKey
+      ),
       cobaltConfigured: Boolean(effectiveCobaltUrl),
       probedAt: new Date().toISOString(),
       probes,
@@ -504,112 +201,191 @@ export default async function handler(
     return;
   }
 
+  const resolvedSocial = await expandFacebookShareUrlSafely(
+    parsedSocial,
+    (candidateUrl) =>
+      assertSafePublicUrl(candidateUrl, {
+        allowedHostSuffixes: ALLOWED_SOCIAL_HOSTS,
+      })
+  );
+  const normalizedSocialUrl = normalizeSocialUrlForExtraction(resolvedSocial);
   const isTikTok =
-    parsedSocial.hostname.toLowerCase() === 'tiktok.com' ||
-    parsedSocial.hostname.toLowerCase().endsWith('.tiktok.com');
+    resolvedSocial.hostname.toLowerCase() === 'tiktok.com' ||
+    resolvedSocial.hostname.toLowerCase().endsWith('.tiktok.com');
+  const isYouTube = isYouTubeUrl(resolvedSocial);
+  const youtubeVideoId = isYouTube
+    ? extractYouTubeVideoId(resolvedSocial)
+    : null;
 
-  // 4. Resolve candidate video stream URLs while tracking latency, attempts & RapidAPI quota headers
-  let candidateUrls: string[] = [];
+  // 4 & 5. Unified per-provider resolve + download pipeline (automatically falls back when streams 403)
+  let downloaded: DownloadedVideoPayload | null = null;
   let providerUsed: ServerProviderId | null = null;
   let rapidApiQuota: ServerRapidApiQuota | null = null;
   const providerAttempts: ServerProviderAttempt[] = [];
+  let hadAnyCandidates = false;
+  let hadBlocked403 = false;
+  let lastDownloadErr = '';
 
-  if (isTikTok) {
-    const tikResult = await resolveStreamViaTikWm(parsedSocial.toString());
-    providerAttempts.push(tikResult.attempt);
-    if (tikResult.urls.length > 0) {
-      candidateUrls = tikResult.urls;
-      providerUsed = 'TIKWM';
+  const executeStage = async (
+    result: ProviderResolutionResult,
+    maxDownloadTries = 8
+  ): Promise<DownloadedVideoPayload | null> => {
+    if (result.rapidApiQuota) {
+      rapidApiQuota = result.rapidApiQuota;
     }
+
+    if (result.urls.length === 0) {
+      providerAttempts.push(result.attempt);
+      return null;
+    }
+
+    hadAnyCandidates = true;
+    const dl = await tryDownloadCandidates(result.urls, maxDownloadTries);
+    if (dl.downloaded) {
+      providerUsed = result.attempt.provider;
+      providerAttempts.push(result.attempt);
+      return dl.downloaded;
+    }
+
+    if (dl.hadBlocked403) {
+      hadBlocked403 = true;
+    }
+    if (dl.lastError) {
+      lastDownloadErr = dl.lastError;
+    }
+
+    providerAttempts.push({
+      ...result.attempt,
+      ok: false,
+      httpStatus: dl.lastHttpStatus ?? result.attempt.httpStatus,
+      errorCode: dl.hadBlocked403
+        ? 'STREAM_BLOCKED_403'
+        : 'PRIVATE_OR_UNAVAILABLE',
+      errorMessage:
+        dl.lastError || 'ไม่สามารถดาวน์โหลดไฟล์จากสตรีมที่ผู้ให้บริการส่งมาได้',
+    });
+    return null;
+  };
+
+  // Stage 1: TikWM (TikTok only)
+  if (!downloaded && isTikTok) {
+    const tikResult = await resolveStreamViaTikWm(normalizedSocialUrl);
+    downloaded = await executeStage(tikResult, 4);
   }
 
-  if (candidateUrls.length === 0 && rapidApiKey && !skipRapidApi) {
+  // Stage 2: Primary RapidAPI ("Social Download All In One" using existing RAPIDAPI_KEY)
+  if (!downloaded && rapidApiKey && !skipRapidApi) {
     const rapidResult = await resolveStreamViaRapidApi(
-      parsedSocial.toString(),
+      normalizedSocialUrl,
       rapidApiKey
     );
-    providerAttempts.push(rapidResult.attempt);
-    if (rapidResult.rapidApiQuota) {
-      rapidApiQuota = rapidResult.rapidApiQuota;
-    }
-    if (rapidResult.urls.length > 0) {
-      candidateUrls = rapidResult.urls;
-      providerUsed = 'RAPIDAPI';
-    }
+    downloaded = await executeStage(rapidResult, 8);
   }
 
-  if (candidateUrls.length === 0 && cobaltApiUrl) {
-    const cobaltResult = await resolveStreamViaCobalt(
-      parsedSocial.toString(),
-      cobaltApiUrl
+  // Stage 3 (Optional): Dedicated YouTube RapidAPI Host via Vercel Env Vars (reuses RAPIDAPI_KEY)
+  if (
+    !downloaded &&
+    isYouTube &&
+    youtubeVideoId &&
+    rapidApiYoutubeHost &&
+    rapidApiYoutubeKey &&
+    !skipRapidApi
+  ) {
+    const ytHostResult = await resolveStreamViaRapidApiYoutubeHost({
+      socialUrl: normalizedSocialUrl,
+      videoId: youtubeVideoId,
+      rawHost: rapidApiYoutubeHost,
+      rawEndpoint: rapidApiYoutubeEndpoint,
+      apiKey: rapidApiYoutubeKey,
+    });
+    downloaded = await executeStage(ytHostResult, 8);
+  }
+
+  // Stage 4 (Optional): Cobalt fallback (only when configured; tries 720p then 360p if 403)
+  if (!downloaded && cobaltApiUrl) {
+    const cobaltHd = await resolveStreamViaCobalt(
+      normalizedSocialUrl,
+      cobaltApiUrl,
+      '720'
     );
-    providerAttempts.push(cobaltResult.attempt);
-    if (cobaltResult.urls.length > 0) {
-      candidateUrls = cobaltResult.urls;
-      providerUsed = 'COBALT';
+    downloaded = await executeStage(cobaltHd, 2);
+    if (!downloaded && isYouTube && hadBlocked403) {
+      const cobaltSd = await resolveStreamViaCobalt(
+        normalizedSocialUrl,
+        cobaltApiUrl,
+        '360'
+      );
+      downloaded = await executeStage(cobaltSd, 2);
     }
   }
 
-  if (candidateUrls.length === 0) {
+  if (!downloaded) {
     const blockingRapidAttempt = providerAttempts.find(
       (a) =>
         a.provider === 'RAPIDAPI' &&
         (a.errorCode === 'RAPIDAPI_QUOTA_EXCEEDED' ||
           a.errorCode === 'RAPIDAPI_AUTH_INVALID')
     );
-    const lastAttempt = providerAttempts[providerAttempts.length - 1];
 
-    const isMissingConfig = !isTikTok && !rapidApiKey && !cobaltApiUrl;
+    if (blockingRapidAttempt) {
+      const code = blockingRapidAttempt.errorCode || 'RAPIDAPI_AUTH_INVALID';
+      sendJson(res, code === 'RAPIDAPI_QUOTA_EXCEEDED' ? 429 : 403, {
+        ok: false,
+        errorCode: code,
+        error: blockingRapidAttempt.errorMessage,
+        rapidApiQuota,
+        providerAttempts,
+      });
+      return;
+    }
+
+    if (hadAnyCandidates && hadBlocked403) {
+      sendJson(res, 502, {
+        ok: false,
+        errorCode: 'STREAM_BLOCKED_403',
+        error: isYouTube
+          ? 'คลิปยังเปิดดูได้ปกติ แต่ต้นทางปฏิเสธ IP เซิร์ฟเวอร์'
+          : 'ต้นทางปฏิเสธการโหลดสตรีมจากเซิร์ฟเวอร์',
+        providerUsed,
+        rapidApiQuota,
+        providerAttempts,
+      });
+      return;
+    }
+
+    if (hadAnyCandidates) {
+      sendJson(res, 502, {
+        ok: false,
+        errorCode: 'TIMEOUT_OR_NETWORK',
+        error:
+          lastDownloadErr ||
+          'ไม่สามารถดาวน์โหลดไฟล์วิดีโอจากสตรีมต้นทางได้ในขณะนี้',
+        providerUsed,
+        rapidApiQuota,
+        providerAttempts,
+      });
+      return;
+    }
+
+    const lastAttempt = providerAttempts[providerAttempts.length - 1];
+    const isMissingConfig =
+      !isTikTok &&
+      !rapidApiKey &&
+      !(isYouTube && rapidApiYoutubeHost && rapidApiYoutubeKey) &&
+      !cobaltApiUrl;
     const errorCode: ServerExtractErrorCode = isMissingConfig
       ? 'CONFIG_MISSING'
-      : blockingRapidAttempt?.errorCode ||
-        lastAttempt?.errorCode ||
-        'UNKNOWN_ERROR';
+      : lastAttempt?.errorCode || 'UNKNOWN_ERROR';
 
     const errorMessage = isMissingConfig
-      ? 'ยังไม่ได้ตั้งค่า RAPIDAPI_KEY ใน Vercel Environment Variables (สำหรับดึง YouTube / Facebook / Instagram)'
-      : blockingRapidAttempt?.errorMessage ||
-        lastAttempt?.errorMessage ||
+      ? 'ยังไม่ได้ตั้งค่า RAPIDAPI_KEY ใน Vercel Environment Variables (สำหรับดึง YouTube / Facebook / Instagram / X / Threads)'
+      : lastAttempt?.errorMessage ||
         'ไม่สามารถดึงลิงก์วิดีโอจากแพลตฟอร์มนี้ได้';
 
-    const statusCode =
-      errorCode === 'RAPIDAPI_QUOTA_EXCEEDED'
-        ? 429
-        : errorCode === 'RAPIDAPI_AUTH_INVALID'
-        ? 403
-        : 422;
-
-    sendJson(res, statusCode, {
+    sendJson(res, 422, {
       ok: false,
       errorCode,
       error: errorMessage,
-      rapidApiQuota,
-      providerAttempts,
-    });
-    return;
-  }
-
-  // 5. Download the MP4 binary on the server (bypasses browser CORS & Vercel 4.5MB response limit)
-  let downloaded: { buffer: Buffer; contentType: string } | null = null;
-  let lastDownloadErr = '';
-
-  for (const streamUrl of candidateUrls.slice(0, 3)) {
-    try {
-      downloaded = await fetchSafeVideoBuffer(streamUrl);
-      break;
-    } catch (err) {
-      lastDownloadErr = err instanceof Error ? err.message : String(err);
-    }
-  }
-
-  if (!downloaded) {
-    sendJson(res, 502, {
-      ok: false,
-      errorCode: 'PRIVATE_OR_UNAVAILABLE',
-      error:
-        lastDownloadErr ||
-        'ไม่สามารถดาวน์โหลดไฟล์วิดีโอจากสตรีมต้นทางได้ (อาจเป็นคลิปส่วนตัวหรือถูกลบ)',
-      providerUsed,
       rapidApiQuota,
       providerAttempts,
     });

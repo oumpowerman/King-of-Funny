@@ -4,6 +4,199 @@ import {
   assertSafePublicUrl,
 } from './socialProxyHelpers.js';
 
+export class StreamDownloadError extends Error {
+  readonly httpStatus: number | null;
+  readonly isBlocked403: boolean;
+
+  constructor(message: string, httpStatus: number | null = null) {
+    super(message);
+    this.name = 'StreamDownloadError';
+    this.httpStatus = httpStatus;
+    this.isBlocked403 =
+      httpStatus === 403 || httpStatus === 401 || httpStatus === 410;
+  }
+}
+
+const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const ANDROID_YT_UA =
+  'com.google.android.youtube/19.44.38 (Linux; U; Android 14; en_US) gzip';
+const IOS_YT_UA =
+  'com.google.ios.youtube/19.44.4 (iPhone16,2; U; CPU iOS 18_1 like Mac OS X)';
+const MOBILE_WEB_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+function isGoogleVideoHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'googlevideo.com' || lower.endsWith('.googlevideo.com');
+}
+
+function isFacebookCdnHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'fbcdn.net' ||
+    lower.endsWith('.fbcdn.net') ||
+    lower === 'facebook.com' ||
+    lower.endsWith('.facebook.com') ||
+    lower === 'fbsbx.com' ||
+    lower.endsWith('.fbsbx.com')
+  );
+}
+
+function isInstagramCdnHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'cdninstagram.com' ||
+    lower.endsWith('.cdninstagram.com') ||
+    lower === 'instagram.com' ||
+    lower.endsWith('.instagram.com')
+  );
+}
+
+function isTwitterCdnHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'twimg.com' ||
+    lower.endsWith('.twimg.com') ||
+    lower === 'x.com' ||
+    lower.endsWith('.x.com') ||
+    lower === 'twitter.com' ||
+    lower.endsWith('.twitter.com')
+  );
+}
+
+/**
+ * Builds ordered header profiles tailored to the stream URL (matching YouTube `c=` client type
+ * on `googlevideo.com`, and matching real platform Referer/Origin on Meta/X CDNs).
+ */
+function buildStreamHeaderProfiles(parsedUrl: URL): Array<Record<string, string>> {
+  const baseAccept = 'video/mp4,video/*,*/*;q=0.8';
+
+  if (isGoogleVideoHost(parsedUrl.hostname)) {
+    const clientParam = (parsedUrl.searchParams.get('c') || '').toUpperCase();
+
+    if (clientParam.startsWith('ANDROID')) {
+      return [
+        {
+          Accept: '*/*',
+          'User-Agent': ANDROID_YT_UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        {
+          Accept: baseAccept,
+          'User-Agent': DESKTOP_CHROME_UA,
+        },
+      ];
+    }
+
+    if (clientParam.startsWith('IOS')) {
+      return [
+        {
+          Accept: '*/*',
+          'User-Agent': IOS_YT_UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        {
+          Accept: baseAccept,
+          'User-Agent': DESKTOP_CHROME_UA,
+        },
+      ];
+    }
+
+    if (clientParam === 'MWEB') {
+      return [
+        {
+          Accept: baseAccept,
+          'User-Agent': MOBILE_WEB_UA,
+          Origin: 'https://m.youtube.com',
+          Referer: 'https://m.youtube.com/',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        {
+          Accept: '*/*',
+          'User-Agent': MOBILE_WEB_UA,
+        },
+      ];
+    }
+
+    // Default YouTube WEB / TV / unspecified client: try YouTube Origin/Referer first, then clean UA
+    return [
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+        Origin: 'https://www.youtube.com',
+        Referer: 'https://www.youtube.com/',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      {
+        Accept: '*/*',
+        'User-Agent': DESKTOP_CHROME_UA,
+      },
+    ];
+  }
+
+  if (isFacebookCdnHost(parsedUrl.hostname)) {
+    return [
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+        Origin: 'https://www.facebook.com',
+        Referer: 'https://www.facebook.com/',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+      },
+    ];
+  }
+
+  if (isInstagramCdnHost(parsedUrl.hostname)) {
+    return [
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+        Origin: 'https://www.instagram.com',
+        Referer: 'https://www.instagram.com/',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+      },
+    ];
+  }
+
+  if (isTwitterCdnHost(parsedUrl.hostname)) {
+    return [
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+        Origin: 'https://x.com',
+        Referer: 'https://x.com/',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      {
+        Accept: baseAccept,
+        'User-Agent': DESKTOP_CHROME_UA,
+      },
+    ];
+  }
+
+  // Other social CDNs (TikTok, RapidAPI proxies, Threads external CDN)
+  return [
+    {
+      Accept: baseAccept,
+      'User-Agent': DESKTOP_CHROME_UA,
+    },
+    {
+      Accept: baseAccept,
+      'User-Agent': DESKTOP_CHROME_UA,
+      Referer: `${parsedUrl.origin}/`,
+    },
+  ];
+}
+
 /**
  * Verifies the caller's Google OAuth Bearer token against Google's tokeninfo endpoint
  * so only authenticated Drive users can invoke the server's RapidAPI quota.
@@ -31,7 +224,10 @@ export async function verifyGoogleAccessToken(
   }
 }
 
-export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
+async function fetchStreamWithHeaders(
+  streamUrl: string,
+  headers: Record<string, string>
+): Promise<{
   buffer: Buffer;
   contentType: string;
 }> {
@@ -48,11 +244,7 @@ export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
         method: 'GET',
         redirect: 'manual',
         signal: controller.signal,
-        headers: {
-          Accept: 'video/mp4,video/*,*/*;q=0.8',
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        },
+        headers,
       });
 
       if (
@@ -67,32 +259,38 @@ export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
       }
 
       if (!res.ok) {
-        throw new Error(`ดาวน์โหลดสตรีมวิดีโอไม่สำเร็จ (HTTP ${res.status})`);
+        throw new StreamDownloadError(
+          `ดาวน์โหลดสตรีมวิดีโอไม่สำเร็จ (HTTP ${res.status})`,
+          res.status
+        );
       }
 
       const contentLengthHeader = res.headers.get('content-length');
       if (contentLengthHeader) {
         const expectedBytes = Number(contentLengthHeader);
         if (!Number.isNaN(expectedBytes) && expectedBytes > MAX_VIDEO_BYTES) {
-          throw new Error(
+          throw new StreamDownloadError(
             `ไฟล์วิดีโอมีขนาดใหญ่เกิน ${Math.round(
               MAX_VIDEO_BYTES / (1024 * 1024)
-            )} MB`
+            )} MB`,
+            null
           );
         }
       }
 
       const arrayBuf = await res.arrayBuffer();
       if (arrayBuf.byteLength < 1024) {
-        throw new Error(
-          'ไฟล์วิดีโอที่ดึงได้มีขนาดเล็กผิดปกติหรือถูกบล็อกจากต้นทาง'
+        throw new StreamDownloadError(
+          'ไฟล์วิดีโอที่ดึงได้มีขนาดเล็กผิดปกติหรือถูกบล็อกจากต้นทาง',
+          null
         );
       }
       if (arrayBuf.byteLength > MAX_VIDEO_BYTES) {
-        throw new Error(
+        throw new StreamDownloadError(
           `ไฟล์วิดีโอมีขนาดใหญ่เกิน ${Math.round(
             MAX_VIDEO_BYTES / (1024 * 1024)
-          )} MB`
+          )} MB`,
+          null
         );
       }
 
@@ -101,7 +299,10 @@ export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
         rawType.includes('text/html') ||
         rawType.includes('application/json')
       ) {
-        throw new Error('ปลายทางส่งกลับมาเป็นหน้าเว็บแทนไฟล์วิดีโอ MP4');
+        throw new StreamDownloadError(
+          'ปลายทางส่งกลับมาเป็นหน้าเว็บแทนไฟล์วิดีโอ MP4',
+          null
+        );
       }
 
       return {
@@ -113,7 +314,35 @@ export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
     }
   }
 
-  throw new Error('ปลายทางมีการ Redirect เกินกำหนด');
+  throw new StreamDownloadError('ปลายทางมีการ Redirect เกินกำหนด', null);
+}
+
+export async function fetchSafeVideoBuffer(streamUrl: string): Promise<{
+  buffer: Buffer;
+  contentType: string;
+}> {
+  const initialSafeUrl = await assertSafePublicUrl(streamUrl);
+  const profiles = buildStreamHeaderProfiles(initialSafeUrl);
+
+  let lastErr: unknown = null;
+  for (let i = 0; i < profiles.length; i += 1) {
+    try {
+      return await fetchStreamWithHeaders(initialSafeUrl.toString(), profiles[i]);
+    } catch (err) {
+      lastErr = err;
+      const canRetryWithAltHeaders =
+        err instanceof StreamDownloadError &&
+        err.isBlocked403 &&
+        i + 1 < profiles.length;
+      if (!canRetryWithAltHeaders) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastErr instanceof Error
+    ? lastErr
+    : new StreamDownloadError('ดาวน์โหลดสตรีมวิดีโอไม่สำเร็จ', null);
 }
 
 export async function uploadBufferToGoogleDrive(params: {

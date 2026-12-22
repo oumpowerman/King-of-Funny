@@ -343,8 +343,8 @@ export const DriveSettingsAndHealthPanel: React.FC<
               }
             >
               {isAllSocialServerReady
-                ? 'Vercel RapidAPI พร้อม (YT/TT/FB/IG)'
-                : 'TikTok อัตโนมัติพร้อม · YT/FB/IG ใช้ผ่าน Vercel'}
+                ? 'Vercel RapidAPI พร้อม (YT/TT/FB/IG/X/Threads)'
+                : 'TikTok อัตโนมัติพร้อม · YT/FB/IG/X/Threads ใช้ผ่าน Vercel'}
             </span>
           </div>
 
@@ -370,7 +370,7 @@ export const DriveSettingsAndHealthPanel: React.FC<
               onClick={() => setShowServerSetupGuide((prev) => !prev)}
               className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
             >
-              {showServerSetupGuide ? 'ซ่อนวิธีตั้งค่า' : 'ตั้งค่า YT/FB/IG'}
+              {showServerSetupGuide ? 'ซ่อนวิธีตั้งค่า' : 'ตั้งค่า RapidAPI'}
             </button>
           </div>
         </div>

@@ -32,6 +32,8 @@ export type SocialPlatformType =
   | 'YOUTUBE'
   | 'FACEBOOK'
   | 'INSTAGRAM'
+  | 'X'
+  | 'THREADS'
   | 'DIRECT_VIDEO'
   | 'UNKNOWN';
 
@@ -263,6 +265,12 @@ export async function runZeroQuotaProviderHealthProbe(
   };
 }
 
+function matchesHostSuffix(hostname: string, suffixes: string[]): boolean {
+  return suffixes.some(
+    (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
+  );
+}
+
 /**
  * Detects the social platform from a URL.
  */
@@ -270,12 +278,32 @@ export function detectSocialPlatform(url?: string): SocialPlatformType {
   if (!url) return 'UNKNOWN';
   const u = url.trim().toLowerCase();
   if (/\.mp4(\?|$)/i.test(u)) return 'DIRECT_VIDEO';
-  if (u.includes('tiktok.com')) return 'TIKTOK';
-  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YOUTUBE';
-  if (u.includes('facebook.com') || u.includes('fb.watch') || u.includes('fb.gg')) {
+
+  let host = '';
+  try {
+    host = new URL(u).hostname.toLowerCase();
+  } catch {
+    return 'UNKNOWN';
+  }
+
+  if (matchesHostSuffix(host, ['tiktok.com'])) return 'TIKTOK';
+  if (matchesHostSuffix(host, ['youtube.com', 'youtu.be'])) return 'YOUTUBE';
+  if (
+    matchesHostSuffix(host, [
+      'facebook.com',
+      'fb.watch',
+      'fb.gg',
+      'fb.com',
+      'fb.me',
+    ])
+  ) {
     return 'FACEBOOK';
   }
-  if (u.includes('instagram.com') || u.includes('instagr.am')) return 'INSTAGRAM';
+  if (matchesHostSuffix(host, ['instagram.com', 'instagr.am'])) {
+    return 'INSTAGRAM';
+  }
+  if (matchesHostSuffix(host, ['threads.net', 'threads.com'])) return 'THREADS';
+  if (matchesHostSuffix(host, ['x.com', 'twitter.com'])) return 'X';
   return 'UNKNOWN';
 }
 
@@ -289,6 +317,10 @@ export function getSocialPlatformLabel(platform: SocialPlatformType): string {
       return 'Facebook';
     case 'INSTAGRAM':
       return 'Instagram';
+    case 'X':
+      return 'X';
+    case 'THREADS':
+      return 'Threads';
     case 'DIRECT_VIDEO':
       return 'ไฟล์ MP4 ตรง';
     default:
