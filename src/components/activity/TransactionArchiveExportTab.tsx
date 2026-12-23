@@ -298,10 +298,14 @@ export const TransactionArchiveExportTab: React.FC<
         )
       : 0;
 
+  const hasBatches = batches.length > 0;
+  const isUnlockedForPrune =
+    isBackedUpForCurrentScope && canPruneScope && !rollupTableMissing;
+
   return (
-    <div className="space-y-4">
+    <div className="flex-1 min-h-0 flex flex-col gap-3.5">
       {/* Step 1: Scope & Live Row Preview */}
-      <section className="rounded-2xl border border-stone-200/85 bg-white/90 p-4 space-y-3">
+      <section className="shrink-0 rounded-2xl border border-stone-200/85 bg-white/90 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold text-slate-800">
             1. เลือกช่วงเวลาที่ต้องการสำรองและจัดการ
@@ -329,7 +333,7 @@ export const TransactionArchiveExportTab: React.FC<
                 type="button"
                 disabled={isExporting || isPruning}
                 onClick={() => setPreset(item.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
                   active
                     ? 'ios-primary-btn text-white border-transparent'
                     : 'bg-stone-50/90 hover:bg-indigo-50/70 text-slate-700 border-stone-200/85'
@@ -398,7 +402,7 @@ export const TransactionArchiveExportTab: React.FC<
       </section>
 
       {/* Step 2: Export Backup (JSON & CSV) */}
-      <section className="rounded-2xl border border-indigo-100/90 bg-gradient-to-r from-sky-50/60 via-white/95 to-indigo-50/50 p-4 space-y-3">
+      <section className="shrink-0 rounded-2xl border border-indigo-100/90 bg-gradient-to-r from-sky-50/60 via-white/95 to-indigo-50/50 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold text-slate-800">
             2. ดาวน์โหลดไฟล์สำรอง (Backup)
@@ -419,7 +423,7 @@ export const TransactionArchiveExportTab: React.FC<
             type="button"
             disabled={isExporting || isPruning || statsLoading || matchingCount === 0}
             onClick={() => void handleExport('json')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold ios-primary-btn text-white disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ios-primary-btn text-white disabled:opacity-45 cursor-pointer"
           >
             <FileJson className="w-4 h-4 shrink-0" />
             <span>ดาวน์โหลด JSON (ครบทุกฟิลด์)</span>
@@ -429,7 +433,7 @@ export const TransactionArchiveExportTab: React.FC<
             type="button"
             disabled={isExporting || isPruning || statsLoading || matchingCount === 0}
             onClick={() => void handleExport('csv')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-emerald-50/70 text-emerald-800 border border-emerald-200/90 disabled:opacity-45 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 bg-white hover:bg-emerald-50/70 text-emerald-800 border border-emerald-200/90 disabled:opacity-45 transition-colors cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-600" />
             <span>ดาวน์โหลด CSV (เปิด Excel)</span>
@@ -439,7 +443,7 @@ export const TransactionArchiveExportTab: React.FC<
             <button
               type="button"
               onClick={handleCancelExport}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/85 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/85 cursor-pointer transition-colors"
             >
               <X className="w-3.5 h-3.5" />
               <span>ยกเลิก</span>
@@ -473,210 +477,252 @@ export const TransactionArchiveExportTab: React.FC<
         )}
       </section>
 
-      {/* Step 3: Atomic Rollup & Prune Gate */}
-      <section
-        className={`rounded-2xl border p-4 space-y-3 ${
-          isBackedUpForCurrentScope && canPruneScope && !rollupTableMissing
-            ? 'border-rose-200/90 bg-gradient-to-r from-rose-50/65 via-white/95 to-pink-50/55'
-            : 'border-stone-200/80 bg-stone-50/65'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-            {isBackedUpForCurrentScope && canPruneScope && !rollupTableMissing ? (
-              <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            ) : (
-              <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            )}
-            <span>3. เก็บยอดสรุปรายคน (Rollup) และล้าง Log เก่า</span>
-          </h3>
-        </div>
+      {/* Lower Region: Stretches to fill remaining modal height cleanly */}
+      <div className="flex-1 min-h-0 flex flex-col gap-3.5">
+        {/* Step 3: Atomic Rollup & Prune Gate */}
+        <section
+          className={`${
+            hasBatches ? 'shrink-0' : 'flex-1 min-h-[180px]'
+          } rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
+            isUnlockedForPrune
+              ? 'border-rose-200/90 bg-gradient-to-r from-rose-50/65 via-white/95 to-pink-50/55'
+              : rollupTableMissing
+                ? 'border-amber-200/90 bg-amber-50/55'
+                : 'border-stone-200/80 bg-stone-50/65'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 pb-2.5 border-b border-black/5">
+            <h3 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+              {isUnlockedForPrune ? (
+                <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              ) : rollupTableMissing ? (
+                <Database className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>3. เก็บยอดสรุปรายคน (Rollup) และล้าง Log เก่า</span>
+            </h3>
 
-        {rollupTableMissing ? (
-          <div className="rounded-xl border border-amber-200/90 bg-amber-50/80 p-3 space-y-2.5 text-xs text-amber-950">
-            <div className="flex items-start gap-2">
-              <Database className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                ยังไม่ได้ติดตั้งสคริปต์ SQL ตาราง Rollup ใน Supabase —
-                คัดลอกไปวางรันใน SQL Editor ก่อนเพื่อเปิดใช้งานการล้าง Log
-                แบบไม่เสียยอดรวมรายคน
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleCopyRollupSql()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-900 font-bold cursor-pointer transition-colors"
-              >
-                {copiedSql ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">คัดลอก SQL แล้ว</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-amber-700" />
-                    <span>คัดลอก SQL Rollup</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleRecheckRollup}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-slate-700 font-bold cursor-pointer transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5 text-indigo-500" />
-                <span>ตรวจสอบอีกครั้ง</span>
-              </button>
-            </div>
-          </div>
-        ) : !canPruneScope ? (
-          <p className="text-xs text-slate-500">
-            โหมด &ldquo;ทั้งหมด&rdquo; ใช้สำหรับดาวน์โหลดไฟล์สำรองเท่านั้น —
-            เลือกขอบเขตวันที่ในขั้นที่ 1 หากต้องการล้าง Log เก่า
-          </p>
-        ) : !isBackedUpForCurrentScope ? (
-          <p className="text-xs text-slate-500">
-            ดาวน์โหลดไฟล์สำรอง (JSON หรือ CSV) ในขั้นที่ 2
-            ให้สำเร็จก่อนเพื่อปลดล็อกปุ่มล้าง Log เก่า
-          </p>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs text-rose-900/90 leading-relaxed">
-              ระบบจะสรุปยอดผลงานสะสมของทีมทุกคนเข้าตาราง Rollup ก่อนแล้วจึงลบแถว
-              Log ที่เก่ากว่า{' '}
-              <strong className="font-mono tabular-nums">
-                {formatThaiDateTime(cutoffIso)}
-              </strong>{' '}
-              ({matchingCount.toLocaleString()} แถว) ภายในคำสั่งเดียว
-              ยอดสะสมในโหมด &ldquo;ทั้งหมด&rdquo; จะไม่หาย
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                type="text"
-                value={pruneNote}
-                onChange={(e) => setPruneNote(e.target.value)}
-                maxLength={240}
-                placeholder="หมายเหตุรอบนี้ (ไม่บังคับ เช่น Backup Q4)"
-                aria-label="หมายเหตุการล้าง Log เก่า"
-                className="px-3 py-2 rounded-xl text-xs bg-white border border-stone-200/90 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400"
-              />
-              <input
-                type="text"
-                value={confirmText}
-                onChange={(e) => setConfirmText(e.target.value)}
-                placeholder={`พิมพ์คำว่า "${CONFIRM_PHRASE}" เพื่อยืนยัน`}
-                aria-label="พิมพ์คำยืนยันก่อนล้าง Log เก่า"
-                className="px-3 py-2 rounded-xl text-xs bg-white border border-rose-200/90 text-slate-800 placeholder:text-rose-400 focus:outline-none focus:border-rose-400"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-500">
-                ไฟล์สำรอง:{' '}
-                <span className="font-mono">{lastBackupMeta?.fileName}</span>
+            {rollupTableMissing ? (
+              <span className="text-[11px] font-bold text-amber-800">
+                รอติดตั้ง SQL Rollup
               </span>
-              <button
-                type="button"
-                disabled={
-                  isPruning ||
-                  matchingCount === 0 ||
-                  confirmText.trim() !== CONFIRM_PHRASE
-                }
-                onClick={() => void handlePrune()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {isPruning
-                    ? 'กำลังเก็บยอด Rollup และล้าง Log...'
-                    : 'เก็บยอด Rollup และล้าง Log เก่า'}
-                </span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {pruneError && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50/90 border border-rose-200/85 text-rose-800 text-xs">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
-            <span>{pruneError}</span>
-          </div>
-        )}
-
-        {pruneResult && (
-          <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-50/95 border border-emerald-200/90 text-emerald-800 text-xs font-semibold">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>
-              ล้าง Log เก่าแล้ว{' '}
-              <strong className="font-mono tabular-nums">
-                {pruneResult.prunedCount.toLocaleString()}
-              </strong>{' '}
-              แถว และเก็บยอด Rollup สะสม{' '}
-              <strong className="font-mono tabular-nums">
-                {pruneResult.rollupActors.toLocaleString()}
-              </strong>{' '}
-              คนเรียบร้อย
-            </span>
-          </div>
-        )}
-      </section>
-
-      {/* Past Archive / Rollup Batch History */}
-      {batches.length > 0 && (
-        <section className="rounded-2xl border border-stone-200/80 bg-white/85 p-4 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
-            <Archive className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-            <span>ประวัติรอบการ Archive / Rollup ล่าสุด</span>
-            <span className="font-mono tabular-nums text-[11px] font-semibold text-slate-500">
-              ({batches.length})
-            </span>
+            ) : !isUnlockedForPrune ? (
+              <span className="text-[11px] font-semibold text-slate-500">
+                {canPruneScope ? 'ล็อกอยู่จนกว่าจะดาวน์โหลด Backup' : 'โหมดสำรองเท่านั้น'}
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold text-rose-700">
+                พร้อมล้าง Log อย่างปลอดภัย
+              </span>
+            )}
           </div>
 
-          <div className="divide-y divide-stone-100 text-xs">
-            {batches.map((b) => (
-              <div
-                key={b.batchId}
-                className="py-2 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-800 font-semibold">
-                    <span className="font-mono tabular-nums">
-                      ล้างข้อมูลก่อน {formatThaiDateTime(b.archivedBefore)}
-                    </span>
-                    <span aria-hidden="true" className="text-stone-300">
-                      ·
-                    </span>
-                    <span className="font-mono tabular-nums text-indigo-700">
-                      {b.prunedRowCount.toLocaleString()} แถว
-                    </span>
-                    <span aria-hidden="true" className="text-stone-300">
-                      ·
-                    </span>
-                    <span className="font-mono tabular-nums text-emerald-700">
-                      Rollup {b.actorCount} คน
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-                    <span>โดย {b.performedByName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">
-                      {formatThaiDateTime(b.createdAt)}
-                    </span>
-                    {b.note && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate max-w-[260px]">{b.note}</span>
-                      </>
-                    )}
-                  </div>
+          {rollupTableMissing ? (
+            <div className="flex-1 flex flex-col justify-between gap-3 text-xs text-amber-950">
+              <div className="flex-1 flex items-center">
+                <div className="flex items-start gap-2.5 max-w-2xl">
+                  <Database className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">
+                    ยังไม่ได้ติดตั้งสคริปต์ SQL ตาราง Rollup ใน Supabase —
+                    คัดลอกไปวางรันใน SQL Editor ก่อนเพื่อเปิดใช้งานการล้าง Log
+                    แบบไม่เสียยอดรวมรายคน
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-200/60 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyRollupSql()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-900 font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {copiedSql ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">คัดลอก SQL แล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-amber-700" />
+                      <span>คัดลอก SQL Rollup</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRecheckRollup}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-slate-700 font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>ตรวจสอบอีกครั้ง</span>
+                </button>
+              </div>
+            </div>
+          ) : !canPruneScope ? (
+            <div className="flex-1 flex flex-col justify-between gap-2 text-xs text-slate-500">
+              <div className="flex-1 flex items-center">
+                <p className="leading-relaxed">
+                  โหมด &ldquo;ทั้งหมด&rdquo; ใช้สำหรับดาวน์โหลดไฟล์สำรองเท่านั้น —
+                  เลือกขอบเขตวันที่ในขั้นที่ 1 หากต้องการล้าง Log เก่า
+                </p>
+              </div>
+              <div className="pt-2 border-t border-stone-200/70 text-[11px] text-slate-400">
+                ขอบเขตปัจจุบัน: สำรองข้อมูลทั้งหมดโดยไม่ลบแถวในฐานข้อมูล
+              </div>
+            </div>
+          ) : !isBackedUpForCurrentScope ? (
+            <div className="flex-1 flex flex-col justify-between gap-2 text-xs text-slate-500">
+              <div className="flex-1 flex items-center">
+                <p className="leading-relaxed">
+                  ดาวน์โหลดไฟล์สำรอง (JSON หรือ CSV) ในขั้นที่ 2
+                  ให้สำเร็จก่อนเพื่อปลดล็อกปุ่มล้าง Log เก่า
+                </p>
+              </div>
+              <div className="pt-2 border-t border-stone-200/70 text-[11px] text-slate-400 font-mono tabular-nums">
+                พร้อมสำรอง {matchingCount.toLocaleString()} แถวก่อน{' '}
+                {cutoffIso ? formatThaiDateTime(cutoffIso) : '-'}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col justify-between gap-3">
+              <div className="space-y-3">
+                <p className="text-xs text-rose-900/90 leading-relaxed">
+                  ระบบจะสรุปยอดผลงานสะสมของทีมทุกคนเข้าตาราง Rollup ก่อนแล้วจึงลบแถว
+                  Log ที่เก่ากว่า{' '}
+                  <strong className="font-mono tabular-nums">
+                    {formatThaiDateTime(cutoffIso)}
+                  </strong>{' '}
+                  ({matchingCount.toLocaleString()} แถว) ภายในคำสั่งเดียว
+                  ยอดสะสมในโหมด &ldquo;ทั้งหมด&rdquo; จะไม่หาย
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={pruneNote}
+                    onChange={(e) => setPruneNote(e.target.value)}
+                    maxLength={240}
+                    placeholder="หมายเหตุรอบนี้ (ไม่บังคับ เช่น Backup Q4)"
+                    aria-label="หมายเหตุการล้าง Log เก่า"
+                    className="px-3 py-2 rounded-xl text-xs bg-white border border-stone-200/90 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400"
+                  />
+                  <input
+                    type="text"
+                    value={confirmText}
+                    onChange={(e) => setConfirmText(e.target.value)}
+                    placeholder={`พิมพ์คำว่า "${CONFIRM_PHRASE}" เพื่อยืนยัน`}
+                    aria-label="พิมพ์คำยืนยันก่อนล้าง Log เก่า"
+                    className="px-3 py-2 rounded-xl text-xs bg-white border border-rose-200/90 text-slate-800 placeholder:text-rose-400 focus:outline-none focus:border-rose-400"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rose-200/60 shrink-0">
+                <span className="text-[11px] text-slate-500 truncate max-w-full sm:max-w-[55%]">
+                  ไฟล์สำรอง:{' '}
+                  <span className="font-mono">{lastBackupMeta?.fileName}</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    isPruning ||
+                    matchingCount === 0 ||
+                    confirmText.trim() !== CONFIRM_PHRASE
+                  }
+                  onClick={() => void handlePrune()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {isPruning
+                      ? 'กำลังเก็บยอด Rollup และล้าง Log...'
+                      : 'เก็บยอด Rollup และล้าง Log เก่า'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pruneError && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50/90 border border-rose-200/85 text-rose-800 text-xs shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+              <span>{pruneError}</span>
+            </div>
+          )}
+
+          {pruneResult && (
+            <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-50/95 border border-emerald-200/90 text-emerald-800 text-xs font-semibold shrink-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span>
+                ล้าง Log เก่าแล้ว{' '}
+                <strong className="font-mono tabular-nums">
+                  {pruneResult.prunedCount.toLocaleString()}
+                </strong>{' '}
+                แถว และเก็บยอด Rollup สะสม{' '}
+                <strong className="font-mono tabular-nums">
+                  {pruneResult.rollupActors.toLocaleString()}
+                </strong>{' '}
+                คนเรียบร้อย
+              </span>
+            </div>
+          )}
         </section>
-      )}
+
+        {/* Past Archive / Rollup Batch History (fills remaining height & scrolls internally) */}
+        {hasBatches && (
+          <section className="flex-1 min-h-[150px] rounded-2xl border border-stone-200/80 bg-white/85 p-4 flex flex-col gap-2.5 overflow-hidden">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800 shrink-0">
+              <Archive className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+              <span>ประวัติรอบการ Archive / Rollup ล่าสุด</span>
+              <span className="font-mono tabular-nums text-[11px] font-semibold text-slate-500">
+                ({batches.length})
+              </span>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-stone-100 text-xs pr-1">
+              {batches.map((b) => (
+                <div
+                  key={b.batchId}
+                  className="py-2 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-800 font-semibold">
+                      <span className="font-mono tabular-nums">
+                        ล้างข้อมูลก่อน {formatThaiDateTime(b.archivedBefore)}
+                      </span>
+                      <span aria-hidden="true" className="text-stone-300">
+                        ·
+                      </span>
+                      <span className="font-mono tabular-nums text-indigo-700">
+                        {b.prunedRowCount.toLocaleString()} แถว
+                      </span>
+                      <span aria-hidden="true" className="text-stone-300">
+                        ·
+                      </span>
+                      <span className="font-mono tabular-nums text-emerald-700">
+                        Rollup {b.actorCount} คน
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                      <span>โดย {b.performedByName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {formatThaiDateTime(b.createdAt)}
+                      </span>
+                      {b.note && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate max-w-[260px]">{b.note}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 };

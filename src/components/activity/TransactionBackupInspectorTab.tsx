@@ -132,7 +132,7 @@ export const TransactionBackupInspectorTab: React.FC<
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex-1 min-h-0 flex flex-col gap-3.5">
       <input
         ref={fileInputRef}
         type="file"
@@ -149,21 +149,24 @@ export const TransactionBackupInspectorTab: React.FC<
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`rounded-2xl border-2 border-dashed p-8 text-center space-y-3 transition-colors ${
+          className={`flex-1 min-h-[260px] rounded-2xl border-2 border-dashed p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-4 transition-colors ${
             isDragging
               ? 'border-indigo-400 bg-indigo-50/75'
               : 'border-stone-300/90 bg-stone-50/70 hover:border-indigo-300'
           }`}
         >
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-sky-100 via-indigo-100 to-pink-100 border border-white text-indigo-600 flex items-center justify-center shadow-2xs">
-            <Upload className="w-5 h-5" />
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-100 via-indigo-100 to-pink-100 border border-white text-indigo-600 flex items-center justify-center shadow-2xs shrink-0">
+            <Upload className="w-6 h-6" />
           </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-extrabold text-slate-800">
+          <div className="space-y-1.5 max-w-md">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-800">
               เปิดไฟล์ Backup (.json หรือ .csv) เพื่อตรวจสอบย้อนหลัง
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 leading-relaxed">
               อ่านและค้นหาบนเครื่องแบบ Read-Only ทันที — ไม่เขียนซ้ำกลับเข้าฐานข้อมูล Cloud
+            </p>
+            <p className="text-[11px] text-slate-400">
+              รองรับ .json · .csv · ลากไฟล์มาวางได้เต็มพื้นที่นี้
             </p>
           </div>
           <div>
@@ -171,7 +174,7 @@ export const TransactionBackupInspectorTab: React.FC<
               type="button"
               disabled={isParsing}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold ios-primary-btn text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ios-primary-btn text-white disabled:opacity-50 cursor-pointer"
             >
               <FolderOpen className="w-4 h-4 shrink-0" />
               <span>{isParsing ? 'กำลังอ่านไฟล์...' : 'เลือกไฟล์ Backup'}</span>
@@ -181,7 +184,7 @@ export const TransactionBackupInspectorTab: React.FC<
       ) : (
         <>
           {/* File Metadata Strip */}
-          <section className="rounded-2xl border border-indigo-100/90 bg-gradient-to-r from-sky-50/70 via-white/95 to-stone-50/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <section className="shrink-0 rounded-2xl border border-indigo-100/90 bg-gradient-to-r from-sky-50/70 via-white/95 to-stone-50/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <FileSearch className="w-4 h-4 text-indigo-600 shrink-0" />
@@ -223,7 +226,7 @@ export const TransactionBackupInspectorTab: React.FC<
                 type="button"
                 disabled={isParsing}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-100 text-xs font-bold text-indigo-800 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-100 text-xs font-bold whitespace-nowrap shrink-0 text-indigo-800 cursor-pointer transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 <span>เปลี่ยนไฟล์</span>
@@ -244,7 +247,7 @@ export const TransactionBackupInspectorTab: React.FC<
           {backup.summarySnapshot.length > 0 && (
             <section
               aria-label="สรุปยอดรายคนในไฟล์ Backup"
-              className="flex flex-wrap items-center gap-2"
+              className="shrink-0 flex flex-wrap items-center gap-2 max-h-24 overflow-y-auto scrollbar-thin pr-1"
             >
               {backup.summarySnapshot.map((actor) => {
                 const selected = actorFilter === actor.actorDisplayName;
@@ -291,9 +294,9 @@ export const TransactionBackupInspectorTab: React.FC<
             </section>
           )}
 
-          {/* Filter + Results Table */}
-          <section className="rounded-2xl border border-stone-200/85 bg-white/95 overflow-hidden flex flex-col">
-            <div className="p-3 border-b border-stone-100 bg-stone-50/70 flex flex-wrap items-center gap-2">
+          {/* Filter + Results Table (stretches to fill remaining modal height) */}
+          <section className="flex-1 min-h-[260px] rounded-2xl border border-stone-200/85 bg-white/95 overflow-hidden flex flex-col">
+            <div className="shrink-0 p-3 border-b border-stone-100 bg-stone-50/70 flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[190px]">
                 <Search className="w-3.5 h-3.5 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -348,7 +351,7 @@ export const TransactionBackupInspectorTab: React.FC<
                 <button
                   type="button"
                   onClick={handleClearFilters}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200/85 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200/85 cursor-pointer transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>ล้าง</span>
@@ -357,11 +360,11 @@ export const TransactionBackupInspectorTab: React.FC<
             </div>
 
             {pagedRows.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-500">
+              <div className="flex-1 flex items-center justify-center py-10 text-center text-xs text-slate-500">
                 ไม่พบรายการที่ตรงกับเงื่อนไขค้นหาในไฟล์นี้
               </div>
             ) : (
-              <div className="overflow-x-auto max-h-[380px] overflow-y-auto scrollbar-thin">
+              <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto scrollbar-thin">
                 <table className="w-full text-left border-collapse min-w-[680px]">
                   <thead className="sticky top-0 z-10 bg-stone-50/95 backdrop-blur-xs">
                     <tr className="border-b border-stone-200/80 text-[11px] font-bold text-slate-600">
@@ -448,7 +451,7 @@ export const TransactionBackupInspectorTab: React.FC<
             )}
 
             {filteredRows.length > 0 && (
-              <div className="p-3 border-t border-stone-100 bg-stone-50/50">
+              <div className="shrink-0 p-3 border-t border-stone-100 bg-stone-50/50">
                 <PaginationBar
                   currentPage={page}
                   totalItems={filteredRows.length}
@@ -469,7 +472,7 @@ export const TransactionBackupInspectorTab: React.FC<
       )}
 
       {parseError && (
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/90 border border-rose-200/85 text-rose-800 text-xs">
+        <div className="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/90 border border-rose-200/85 text-rose-800 text-xs">
           <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
           <span>{parseError}</span>
         </div>
