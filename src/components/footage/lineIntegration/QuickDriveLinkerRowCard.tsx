@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Check,
   CheckCircle2,
-  CloudUpload,
   Copy,
   ExternalLink,
   FolderCheck,
@@ -27,6 +26,7 @@ import {
   hasRealDriveLink,
 } from '../../../utils/fileNameGenerator';
 import { CloudSyncStatusBadge } from '../../ui/CloudSyncStatusBadge';
+import { PlatformIcon } from '../directModal/PlatformIcons';
 import { RowUploadStageTracker } from './RowUploadStageTracker';
 
 interface QuickDriveLinkerRowCardProps {
@@ -143,8 +143,13 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
               <span className="text-slate-300" aria-hidden="true">
                 ·
               </span>
-              <span className="font-semibold text-slate-700">
-                {socialPlatformLabel}
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                <PlatformIcon
+                  platform={socialPlatform}
+                  colored
+                  className="w-3.5 h-3.5 shrink-0"
+                />
+                <span>{socialPlatformLabel}</span>
               </span>
             </>
           )}
@@ -176,13 +181,19 @@ export const QuickDriveLinkerRowCard: React.FC<QuickDriveLinkerRowCardProps> = (
               type="button"
               disabled={isRowUploading}
               onClick={() => onAutoUploadItem(footage)}
-              className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:opacity-55 text-white text-[11px] font-bold transition-opacity cursor-pointer whitespace-nowrap shadow-2xs"
+              className="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 h-7 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:opacity-55 text-white text-[11px] font-bold transition-opacity cursor-pointer whitespace-nowrap shadow-2xs"
               title={`ดูดคลิปจาก ${socialPlatformLabel} ขึ้นโฟลเดอร์ ${target4TierFolderPath} บน Google Drive อัตโนมัติ`}
             >
               {isRowUploading ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
               ) : (
-                <CloudUpload className="w-3 h-3" />
+                <span className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-[5px] bg-white/95 shadow-2xs shrink-0">
+                  <PlatformIcon
+                    platform={socialPlatform}
+                    colored
+                    className="w-3 h-3"
+                  />
+                </span>
               )}
               <span>ดูด {socialPlatformLabel}</span>
             </button>

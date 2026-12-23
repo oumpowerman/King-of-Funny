@@ -11,6 +11,56 @@ export interface VaultTriageCounts {
   missingPunchlineCount: number;
 }
 
+export interface VaultTriageRowMetrics {
+  activeCount: 0 | 1 | 2 | 3;
+  totalCount: number;
+  rowHeightClass: 'h-12' | 'h-[76px]' | 'h-[100px]' | 'h-[124px]';
+  expandedIconSizeClass: 'w-8 h-8' | 'w-9 h-9' | 'w-10 h-10';
+}
+
+const VAULT_ROW_HEIGHT_BY_COUNT: Record<
+  0 | 1 | 2 | 3,
+  VaultTriageRowMetrics['rowHeightClass']
+> = {
+  0: 'h-12',
+  1: 'h-[76px]',
+  2: 'h-[100px]',
+  3: 'h-[124px]',
+};
+
+const VAULT_EXPANDED_ICON_BY_COUNT: Record<
+  0 | 1 | 2 | 3,
+  VaultTriageRowMetrics['expandedIconSizeClass']
+> = {
+  0: 'w-8 h-8',
+  1: 'w-9 h-9',
+  2: 'w-10 h-10',
+  3: 'w-10 h-10',
+};
+
+/**
+ * Deterministic sidebar slot height (0/1/2/3 active alert types -> 48/76/100/124px)
+ * so collapsed and expanded states share exact vertical geometry with zero layout shift.
+ */
+export function getVaultTriageRowMetrics({
+  missingDriveCount,
+  untaggedCount,
+  missingPunchlineCount,
+}: VaultTriageCounts): VaultTriageRowMetrics {
+  const rawCount =
+    (missingDriveCount > 0 ? 1 : 0) +
+    (untaggedCount > 0 ? 1 : 0) +
+    (missingPunchlineCount > 0 ? 1 : 0);
+  const activeCount = rawCount as 0 | 1 | 2 | 3;
+
+  return {
+    activeCount,
+    totalCount: missingDriveCount + untaggedCount + missingPunchlineCount,
+    rowHeightClass: VAULT_ROW_HEIGHT_BY_COUNT[activeCount],
+    expandedIconSizeClass: VAULT_EXPANDED_ICON_BY_COUNT[activeCount],
+  };
+}
+
 export function buildVaultTriageSummary({
   missingDriveCount,
   untaggedCount,
@@ -71,22 +121,31 @@ export const VaultTriageCornerDot: React.FC<VaultTriageCornerDotProps> = ({
 
 interface VaultTriageNotiStripProps extends VaultTriageCounts {
   className?: string;
+  singleLine?: boolean;
+  stacked?: boolean;
 }
 
 /**
  * Compact color-coded triage count chips for expanded Desktop Sidebar & Mobile Drawer.
- * Displays non-zero queues (Drive / หมวด / คำสร้อย) cleanly on a single sub-row.
+ * Supports horizontal flow (default, mobile-safe) or vertical 1-chip-per-row stack (h-5 each).
  */
 export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
   missingDriveCount,
   untaggedCount,
   missingPunchlineCount,
   className = '',
+  singleLine = false,
+  stacked = false,
 }) => {
   const hasAny =
     missingDriveCount > 0 || untaggedCount > 0 || missingPunchlineCount > 0;
 
   if (!hasAny) return null;
+
+  const chipHeightClass = stacked ? 'h-5 box-border' : 'py-0.5';
+  const containerLayoutClass = stacked
+    ? 'flex flex-col items-start gap-1'
+    : `flex items-center gap-1 ${singleLine ? 'flex-nowrap overflow-hidden' : 'flex-wrap'}`;
 
   return (
     <motion.div
@@ -94,11 +153,11 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -2 }}
       transition={{ duration: 0.16, ease: TEXT_EASE }}
-      className={`flex flex-wrap items-center gap-1 ${className}`}
+      className={`${containerLayoutClass} ${className}`}
     >
       {missingDriveCount > 0 && (
         <span
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50/95 text-rose-700 border border-rose-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          className={`inline-flex items-center gap-1 px-1.5 ${chipHeightClass} rounded-md bg-rose-50/95 text-rose-700 border border-rose-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap`}
           title={`รอใส่ลิงก์ Drive ${missingDriveCount.toLocaleString()} คลิป`}
         >
           <Link2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
@@ -108,7 +167,7 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
 
       {untaggedCount > 0 && (
         <span
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50/95 text-amber-800 border border-amber-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          className={`inline-flex items-center gap-1 px-1.5 ${chipHeightClass} rounded-md bg-amber-50/95 text-amber-800 border border-amber-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap`}
           title={`คลิปยังไม่มีหมวดหมู่ ${untaggedCount.toLocaleString()} คลิป`}
         >
           <Inbox className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
@@ -118,7 +177,7 @@ export const VaultTriageNotiStrip: React.FC<VaultTriageNotiStripProps> = ({
 
       {missingPunchlineCount > 0 && (
         <span
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50/95 text-indigo-700 border border-indigo-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap"
+          className={`inline-flex items-center gap-1 px-1.5 ${chipHeightClass} rounded-md bg-indigo-50/95 text-indigo-700 border border-indigo-200/90 text-[10px] font-mono tabular-nums font-bold leading-none whitespace-nowrap`}
           title={`คลิปยังไม่มีคำสร้อย ${missingPunchlineCount.toLocaleString()} คลิป`}
         >
           <MessageSquarePlus className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />

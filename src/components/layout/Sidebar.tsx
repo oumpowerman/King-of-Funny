@@ -23,6 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useChannelBrand } from '../../hooks/useChannelBrand';
 import {
   buildVaultTriageSummary,
+  getVaultTriageRowMetrics,
   VaultTriageCornerDot,
   VaultTriageNotiStrip,
 } from './MissingDriveNotiIndicator';
@@ -65,8 +66,16 @@ export const Sidebar: React.FC = () => {
 
   const missingDriveCount = missingDriveFootages.length;
   const untaggedCount = untaggedFootages.length;
-  const totalTriageAlerts =
-    missingDriveCount + untaggedCount + missingPunchlineCount;
+  const vaultTriageMetrics = useMemo(
+    () =>
+      getVaultTriageRowMetrics({
+        missingDriveCount,
+        untaggedCount,
+        missingPunchlineCount,
+      }),
+    [missingDriveCount, untaggedCount, missingPunchlineCount]
+  );
+  const totalTriageAlerts = vaultTriageMetrics.totalCount;
   const triageSummary = useMemo(
     () =>
       buildVaultTriageSummary({
@@ -306,12 +315,12 @@ export const Sidebar: React.FC = () => {
                 ? 'นำเข้าฟุตเทจ (คลิกเพื่อเลือกหั่นไลฟ์ 1:N หรือเพิ่มฟุตเดี่ยว 1:1)'
                 : 'นำเข้าฟุตเทจ (เปิดฟอร์มเพิ่มฟุตเดี่ยว 1:1)'
             }
-            className={`ios-primary-btn text-white font-bold flex items-center cursor-pointer overflow-hidden ${
+            className={`ios-primary-btn text-white font-bold flex items-center cursor-pointer overflow-hidden h-10 ${
               isHovered
-                ? `w-full h-11 rounded-2xl ${
+                ? `w-full rounded-2xl ${
                     isSourceSplitterEnabled ? 'justify-between' : 'justify-center'
                   } gap-2 px-3.5`
-                : 'w-10 h-10 rounded-xl justify-center px-0'
+                : 'w-10 rounded-xl justify-center px-0'
             }`}
           >
             <span className="inline-flex items-center gap-2.5 min-w-0 whitespace-nowrap">
@@ -414,16 +423,18 @@ export const Sidebar: React.FC = () => {
 
         {/* Primary Navigation Links */}
         <div className="flex-1 px-3 py-2.5 space-y-4 overflow-y-auto no-scrollbar">
-          <nav
-            className={`flex flex-col items-center ${
-              isHovered ? 'space-y-1.5' : 'space-y-2'
-            }`}
-          >
+          <nav className="flex flex-col items-center space-y-1.5">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               const isFootageTab = item.id === 'FOOTAGE_LIBRARY';
-              const hasTriageAlerts = isFootageTab && totalTriageAlerts > 0;
-              const showExpandedTriageRow = isHovered && hasTriageAlerts;
+              const hasTriageAlerts =
+                isFootageTab && vaultTriageMetrics.activeCount > 0;
+              const rowHeightClass = isFootageTab
+                ? vaultTriageMetrics.rowHeightClass
+                : 'h-12';
+              const expandedIconSizeClass = isFootageTab
+                ? vaultTriageMetrics.expandedIconSizeClass
+                : 'w-8 h-8';
               const collapsedTitle = hasTriageAlerts
                 ? `${item.label} · ${triageSummary}`
                 : item.label;
@@ -433,18 +444,14 @@ export const Sidebar: React.FC = () => {
                   key={item.id}
                   whileHover={{ x: isHovered ? 2 : 0, scale: !isHovered ? 1.04 : 1 }}
                   whileTap={{ scale: 0.98 }}
-                  className={`relative flex ${
+                  className={`relative flex items-center ${rowHeightClass} ${
                     isHovered
-                      ? showExpandedTriageRow
-                        ? 'w-full min-h-12 rounded-2xl overflow-hidden flex-col items-stretch'
-                        : 'w-full h-12 rounded-2xl overflow-hidden items-center justify-between'
-                      : 'w-10 h-10 rounded-xl overflow-visible items-center justify-center'
-                  } ${
-                    isHovered
-                      ? isActive
-                        ? 'text-indigo-950 wood:text-[#2C221A] font-semibold'
-                        : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 wood:text-[#635243] wood:hover:bg-[#F3EADD] wood:hover:text-[#2C221A]'
-                      : ''
+                      ? `w-full rounded-2xl overflow-hidden ${
+                          isActive
+                            ? 'text-indigo-950 wood:text-[#2C221A] font-semibold'
+                            : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 wood:text-[#635243] wood:hover:bg-[#F3EADD] wood:hover:text-[#2C221A]'
+                        }`
+                      : 'w-10 rounded-xl overflow-visible justify-center'
                   }`}
                 >
                   {isActive && isHovered && (
@@ -468,46 +475,40 @@ export const Sidebar: React.FC = () => {
                         ? `${item.label} (${triageSummary})`
                         : item.label
                     }
-                    className={`relative z-10 flex cursor-pointer focus-visible:outline-none ${
+                    className={`relative z-10 flex w-full h-full items-center cursor-pointer focus-visible:outline-none ${
                       isHovered
-                        ? showExpandedTriageRow
-                          ? 'w-full flex-col items-stretch px-2.5 py-2 text-left'
-                          : 'w-full h-full items-center justify-between gap-2 px-2.5 text-left'
-                        : 'w-full h-full items-center justify-center px-0'
+                        ? `gap-2.5 px-2.5 text-left ${hasTriageAlerts ? 'py-2' : ''}`
+                        : 'justify-center px-0'
                     }`}
                   >
-                    <div
-                      className={`flex items-center ${
-                        isHovered ? 'w-full justify-between gap-2 min-w-0' : 'justify-center'
+                    <span
+                      className={`relative rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        isHovered ? expandedIconSizeClass : 'w-10 h-10'
+                      } ${
+                        isActive
+                          ? 'text-white ios-primary-btn'
+                          : 'text-slate-500 bg-white/70 hover:bg-white border border-white/85 wood:text-[#786555] wood:bg-[#FFFDF9]/90 wood:hover:bg-[#FFFDF9] wood:border-[#E4D7C5]'
                       }`}
+                      aria-hidden="true"
                     >
-                      <div
-                        className={`flex items-center ${
-                          isHovered ? 'min-w-0 flex-1 gap-2.5' : 'justify-center'
-                        }`}
-                      >
-                        <span
-                          className={`relative rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                            isHovered ? 'w-8 h-8' : 'w-10 h-10'
-                          } ${
-                            isActive
-                              ? 'text-white ios-primary-btn'
-                              : 'text-slate-500 bg-white/70 hover:bg-white border border-white/85 wood:text-[#786555] wood:bg-[#FFFDF9]/90 wood:hover:bg-[#FFFDF9] wood:border-[#E4D7C5]'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {item.icon}
-                          {isFootageTab && (
-                            <VaultTriageCornerDot
-                              visible={hasTriageAlerts && !isHovered}
-                              totalCount={totalTriageAlerts}
-                              className="absolute -top-1.5 -right-1.5"
-                            />
-                          )}
-                        </span>
+                      {item.icon}
+                      {isFootageTab && (
+                        <VaultTriageCornerDot
+                          visible={hasTriageAlerts && !isHovered}
+                          totalCount={totalTriageAlerts}
+                          className="absolute -top-1.5 -right-1.5"
+                        />
+                      )}
+                    </span>
 
-                        <AnimatePresence initial={false}>
-                          {isHovered && (
+                    {isHovered && (
+                      <div className="min-w-0 flex-1 flex flex-col justify-center">
+                        <div
+                          className={`flex items-center justify-between gap-2 min-w-0 ${
+                            hasTriageAlerts ? 'h-[34px]' : ''
+                          }`}
+                        >
+                          <AnimatePresence initial={false}>
                             <motion.div
                               key="nav-label"
                               initial={{ opacity: 0, x: -8 }}
@@ -529,41 +530,42 @@ export const Sidebar: React.FC = () => {
                                 {item.sublabel}
                               </div>
                             </motion.div>
+                          </AnimatePresence>
+
+                          {item.count !== undefined && (
+                            <AnimatePresence initial={false}>
+                              <motion.span
+                                key="nav-count"
+                                initial={{ opacity: 0, scale: 0.8, x: 4 }}
+                                animate={{ opacity: 1, scale: 1, x: 0 }}
+                                exit={{ opacity: 0, scale: 0.8, x: 4 }}
+                                transition={{ duration: 0.18, ease: TEXT_EASE }}
+                                className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-lg shrink-0 ${
+                                  isActive
+                                    ? 'bg-white/90 text-indigo-700 border border-indigo-200/70 font-bold shadow-2xs wood:bg-[#FFFDF9] wood:text-[#7A4E29] wood:border-[#D7C3A8]'
+                                    : 'bg-white/75 text-slate-600 border border-white/80 font-semibold wood:bg-[#FFFDF9]/80 wood:text-[#6B5B4D] wood:border-[#E5D9C8]'
+                                }`}
+                              >
+                                <CountUpNumber value={item.count} />
+                              </motion.span>
+                            </AnimatePresence>
                           )}
-                        </AnimatePresence>
+                        </div>
+
+                        {hasTriageAlerts && (
+                          <AnimatePresence initial={false}>
+                            <VaultTriageNotiStrip
+                              key="sidebar-vault-triage-strip"
+                              missingDriveCount={missingDriveCount}
+                              untaggedCount={untaggedCount}
+                              missingPunchlineCount={missingPunchlineCount}
+                              stacked
+                              className="mt-1.5"
+                            />
+                          </AnimatePresence>
+                        )}
                       </div>
-
-                      {isHovered && item.count !== undefined && (
-                        <AnimatePresence initial={false}>
-                          <motion.span
-                            key="nav-count"
-                            initial={{ opacity: 0, scale: 0.8, x: 4 }}
-                            animate={{ opacity: 1, scale: 1, x: 0 }}
-                            exit={{ opacity: 0, scale: 0.8, x: 4 }}
-                            transition={{ duration: 0.18, ease: TEXT_EASE }}
-                            className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-lg shrink-0 ${
-                              isActive
-                                ? 'bg-white/90 text-indigo-700 border border-indigo-200/70 font-bold shadow-2xs wood:bg-[#FFFDF9] wood:text-[#7A4E29] wood:border-[#D7C3A8]'
-                                : 'bg-white/75 text-slate-600 border border-white/80 font-semibold wood:bg-[#FFFDF9]/80 wood:text-[#6B5B4D] wood:border-[#E5D9C8]'
-                            }`}
-                          >
-                            <CountUpNumber value={item.count} />
-                          </motion.span>
-                        </AnimatePresence>
-                      )}
-                    </div>
-
-                    <AnimatePresence initial={false}>
-                      {showExpandedTriageRow && (
-                        <VaultTriageNotiStrip
-                          key="sidebar-vault-triage-strip"
-                          missingDriveCount={missingDriveCount}
-                          untaggedCount={untaggedCount}
-                          missingPunchlineCount={missingPunchlineCount}
-                          className="pt-1.5 pl-0.5"
-                        />
-                      )}
-                    </AnimatePresence>
+                    )}
                   </button>
                 </motion.div>
               );
