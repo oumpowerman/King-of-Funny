@@ -15,6 +15,7 @@ import {
   assertAllowedRapidApiHost,
   collectDownloadableUrlsFromUnknownPayload,
   rankRapidApiMediaUrls,
+  summarizeRejectedMediaCandidates,
 } from './youtubeStreamRanking.js';
 
 export interface ProviderResolutionResult {
@@ -254,6 +255,7 @@ export async function resolveStreamViaRapidApi(
     const rankedUrls = rankRapidApiMediaUrls(data.medias, 8);
 
     if (rankedUrls.length === 0) {
+      const detail = summarizeRejectedMediaCandidates(data.medias);
       return {
         urls: [],
         rapidApiQuota: quota,
@@ -262,7 +264,7 @@ export async function resolveStreamViaRapidApi(
           ok: false,
           httpStatus: res.status,
           errorCode: 'PRIVATE_OR_UNAVAILABLE',
-          errorMessage: 'ไม่พบลิงก์สตรีมวิดีโอ MP4 จาก RapidAPI',
+          errorMessage: `ไม่พบลิงก์สตรีมวิดีโอ MP4 จาก RapidAPI [${detail}]`,
           latencyMs,
         },
       };

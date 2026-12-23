@@ -49,7 +49,8 @@ function isInstagramCdnHost(hostname: string): boolean {
     lower === 'cdninstagram.com' ||
     lower.endsWith('.cdninstagram.com') ||
     lower === 'instagram.com' ||
-    lower.endsWith('.instagram.com')
+    lower.endsWith('.instagram.com') ||
+    (lower.includes('instagram.') && lower.endsWith('.fbcdn.net'))
   );
 }
 
@@ -135,13 +136,13 @@ function buildStreamHeaderProfiles(parsedUrl: URL): Array<Record<string, string>
     ];
   }
 
-  if (isFacebookCdnHost(parsedUrl.hostname)) {
+  if (isInstagramCdnHost(parsedUrl.hostname)) {
     return [
       {
         Accept: baseAccept,
         'User-Agent': DESKTOP_CHROME_UA,
-        Origin: 'https://www.facebook.com',
-        Referer: 'https://www.facebook.com/',
+        Origin: 'https://www.instagram.com',
+        Referer: 'https://www.instagram.com/',
         'Accept-Language': 'en-US,en;q=0.9',
       },
       {
@@ -151,13 +152,13 @@ function buildStreamHeaderProfiles(parsedUrl: URL): Array<Record<string, string>
     ];
   }
 
-  if (isInstagramCdnHost(parsedUrl.hostname)) {
+  if (isFacebookCdnHost(parsedUrl.hostname)) {
     return [
       {
         Accept: baseAccept,
         'User-Agent': DESKTOP_CHROME_UA,
-        Origin: 'https://www.instagram.com',
-        Referer: 'https://www.instagram.com/',
+        Origin: 'https://www.facebook.com',
+        Referer: 'https://www.facebook.com/',
         'Accept-Language': 'en-US,en;q=0.9',
       },
       {

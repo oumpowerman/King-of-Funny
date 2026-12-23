@@ -1,5 +1,7 @@
 export interface RapidApiMediaCandidate {
   url?: string;
+  downloadUrl?: string;
+  link?: string;
   extension?: string;
   ext?: string;
   type?: string;
@@ -15,6 +17,7 @@ export interface RapidApiMediaCandidate {
 
 const AUDIO_EXTENSIONS = new Set(['mp3', 'm4a', 'opus', 'ogg', 'wav', 'aac', 'flac', 'weba']);
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif']);
+const VIDEO_EXTENSIONS = new Set(['mp4', 'mov', 'webm', 'mkv', 'm4v', 'avi', '3gp']);
 
 // Known YouTube muxed (video + audio) progressive itags
 const YT_PROGRESSIVE_ITAGS = new Set([18, 22, 37, 38, 43, 59, 78]);
@@ -317,9 +320,6 @@ function isDisallowedNonVideoCandidate(candidate: RapidApiMediaCandidate, url: s
   if (type === 'audio' || type === 'image' || type === 'photo') {
     return true;
   }
-  if (candidate.is_audio === true && candidate.videoAvailable !== true) {
-    return true;
-  }
   if (mime.startsWith('audio/') || mime.startsWith('image/')) {
     return true;
   }
@@ -332,11 +332,25 @@ function isDisallowedNonVideoCandidate(candidate: RapidApiMediaCandidate, url: s
   if (/^audio\b|audio only/i.test(quality)) {
     return true;
   }
+  // Note: Providers like "Social Download All In One" set `is_audio: true` on video entries
+  // to indicate the video INCLUDES an audio track. Only reject when it is not explicitly a video.
+  const isExplicitVideo =
+    candidate.videoAvailable === true ||
+    type === 'video' ||
+    mime.startsWith('video/') ||
+    VIDEO_EXTENSIONS.has(ext);
+  if (candidate.is_audio === true && !isExplicitVideo) {
+    return true;
+  }
   return false;
 }
 
 function parseQualityHeight(candidate: RapidApiMediaCandidate): number {
   const q = `${candidate.quality || ''} ${candidate.qualityLabel || ''}`;
+  const dimMatch = /(\d{3,4})\s*x\s*(\d{3,4})/i.exec(q);
+  if (dimMatch) {
+    return Math.min(Number(dimMatch[1]), Number(dimMatch[2]));
+  }
   const match = /(\d{3,4})p/i.exec(q);
   if (match) return Number(match[1]);
   if (/hd|720/i.test(q)) return 720;
@@ -358,7 +372,7 @@ function isLikelyProgressiveVideoWithAudio(
   url: string
 ): boolean {
   if (isDefinitelyVideoOnly(candidate, url)) return false;
-  if (candidate.audioAvailable === true) return true;
+  if (candidate.audioAvailable === true || candidate.is_audio === true) return true;
   const itag = parseItagNumber(candidate, url);
   if (itag !== null && YT_PROGRESSIVE_ITAGS.has(itag)) return true;
   const mime = (candidate.mimeType || '').toLowerCase();
@@ -366,6 +380,27 @@ function isLikelyProgressiveVideoWithAudio(
   // Non-YouTube social links (FB/IG/TikTok/X) usually return muxed video MP4 without explicit audioAvailable
   if (!isGoogleVideoUrl(url)) return true;
   return false;
+}
+
+/**
+ * Produces a concise, secret-free diagnostic summary when every RapidAPI media entry is filtered out.
+ */
+export function summarizeRejectedMediaCandidates(
+  medias: RapidApiMediaCandidate[]
+): string {
+  const summary = medias.slice(0, 4).map((m) => {
+    const type = (m.type || '-').trim().toLowerCase();
+    const ext = (m.extension || m.ext || '-').trim().toLowerCase();
+    const flags: string[] = [];
+    if (!(m.url || m.downloadUrl || m.link || '').trim()) flags.push('no-url');
+    if (m.videoAvailable === false) flags.push('no-vid');
+    if (m.is_audio === true) flags.push('is_audio');
+    if ((m.url || '').toLowerCase().includes('.m3u8') || ext === 'm3u8') {
+      flags.push('hls');
+    }
+    return `${type}/${ext}${flags.length ? `(${flags.join(',')})` : ''}`;
+  });
+  return `n=${medias.length}: ${summary.join(', ')}`;
 }
 
 /**
@@ -383,7 +418,7 @@ export function rankRapidApiMediaUrls(
   const seen = new Set<string>();
 
   for (const media of medias) {
-    const url = (media.url || '').trim();
+    const url = (media.url || media.downloadUrl || media.link || '').trim();
     if (!url || !/^https?:\/\//i.test(url)) continue;
     if (seen.has(url)) continue;
     if (isDisallowedNonVideoCandidate(media, url)) continue;
