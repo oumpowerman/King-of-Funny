@@ -53,7 +53,7 @@ export const CHRISTMAS_ACTOR_METADATA: Record<ChristmasActorId, ChristmasActorMe
     id: 'sleigh',
     label: 'รถเลื่อนซานต้า',
     tapCaption: 'ซานต้าขี่รถเลื่อนเหาะโปรยละอองดาวทั่วท้องฟ้า จับลากเปลี่ยนเส้นทางได้!',
-    defaultNormX: -0.24,
+    defaultNormX: -0.22,
     laneZ: -0.22,
     baseY: 0.184,
     roams: true,
@@ -62,43 +62,43 @@ export const CHRISTMAS_ACTOR_METADATA: Record<ChristmasActorId, ChristmasActorMe
   reindeer: {
     id: 'reindeer',
     label: 'กวางรูดอล์ฟตัวจิ๋ว',
-    tapCaption: 'รูดอล์ฟตัวน้อยกำลังกระโดดดุ๊กดิ๊กและดมหิมะเล่นอย่างสนุกสนาน',
-    defaultNormX: 0.42,
+    tapCaption: 'รูดอล์ฟตัวน้อยกำลังก้มดมหิมะและกระโดดเล่นอยู่ด้านข้าง',
+    defaultNormX: -0.56,
     laneZ: 0.11,
     baseY: 0,
-    roams: true,
+    roams: false,
   },
   elf: {
     id: 'elf',
-    label: 'เอลฟ์น้อย',
-    tapCaption: 'เอลฟ์กำลังกระโดดโลดเต้นหมุนตัวโชว์ทั่วหน้าแบนเนอร์!',
-    defaultNormX: -0.48,
+    label: 'เอลฟ์น้อยกรรมการ',
+    tapCaption: 'เอลฟ์น้อยกำลังเชียร์และคอยหลบบอลหิมะหลงทางอยู่กลางสนาม!',
+    defaultNormX: 0.18,
     laneZ: 0.17,
     baseY: 0,
-    roams: true,
+    roams: false,
   },
   kid_blue: {
     id: 'kid_blue',
     label: 'เด็กน้อยชุดฟ้า',
-    tapCaption: 'เด็กน้อยชุดฟ้ากำลังเล็งปาบอลหิมะใส่เพื่อนอยู่!',
-    defaultNormX: -0.26,
-    laneZ: 0.13,
+    tapCaption: 'เด็กน้อยชุดฟ้ากำลังก้มปั้นและตั้งท่าง้างแขนปาบอลหิมะ!',
+    defaultNormX: -0.28,
+    laneZ: 0.14,
     baseY: 0,
-    roams: true,
+    roams: false,
   },
   kid_green: {
     id: 'kid_green',
     label: 'เด็กน้อยชุดเขียว',
     tapCaption: 'เด็กน้อยชุดเขียวหลบเก่งสุดๆ แล้วปาบอลหิมะโต้กลับทันที!',
-    defaultNormX: 0.74,
-    laneZ: 0.15,
+    defaultNormX: 0.62,
+    laneZ: 0.14,
     baseY: 0,
-    roams: true,
+    roams: false,
   },
 };
 
 export const DEFAULT_BANNER_CAPTION =
-  'จับลากตัวละคร รถเลื่อนซานต้า หรือบ้านไปวางได้อิสระ · คลิกเพื่อให้กระโดดทักทาย';
+  'จับลากตัวละคร รถเลื่อนซานต้า หรือบ้านไปวางโซนใหม่ได้ · คลิกเพื่อให้กระโดดทักทาย';
 
 const LAYOUT_STORAGE_KEY = 'studio_christmas_banner_layout_v1';
 

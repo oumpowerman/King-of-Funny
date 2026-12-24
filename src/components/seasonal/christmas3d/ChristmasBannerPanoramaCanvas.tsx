@@ -19,9 +19,9 @@ import {
 import {
   createBannerDraggableActors,
   createDropSnowPuffPool,
-  createDynamicSnowballArc,
   type BannerDraggableActor,
 } from './christmasBannerActors';
+import { createSnowballMatchDirector } from './snowballMatchDirector';
 
 interface ChristmasBannerPanoramaCanvasProps {
   resetSignal: number;
@@ -201,31 +201,47 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
     const dropPuffs = createDropSnowPuffPool(track, pal);
     scene.add(dropPuffs.group);
 
-    const snowballArc = createDynamicSnowballArc(track, pal);
-    scene.add(snowballArc.mesh);
+    const snowballMesh = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.013, 12, 10)),
+      pal.snowMat
+    );
+    snowballMesh.castShadow = true;
+    snowballMesh.visible = false;
+    scene.add(snowballMesh);
 
-    // Build all 8 independently draggable 2.5D Pixar actors
+    // Build all 8 independently draggable 2.5D Pixar actors + upgraded human rigs
     const savedLayout: SavedBannerActorLayout = loadSavedBannerActorLayout();
-    const actors = createBannerDraggableActors(
+    const { actors, blueRig, greenRig, elfRig } = createBannerDraggableActors(
       track,
       pal,
       savedLayout,
-      usableHalfW,
-      snowballArc.state
+      usableHalfW
     );
     const hitProxies: THREE.Mesh[] = [];
     const actorById = new Map<ChristmasActorId, BannerDraggableActor>();
-    const trickTimers = new Map<ChristmasActorId, number>();
 
-    actors.forEach((a, idx) => {
+    actors.forEach((a) => {
       scene.add(a.root);
       hitProxies.push(a.hitProxy);
       actorById.set(a.id, a);
-      trickTimers.set(a.id, 3.0 + idx * 1.35);
     });
 
     const kidBlue = actorById.get('kid_blue')!;
     const kidGreen = actorById.get('kid_green')!;
+    const elfActor = actorById.get('elf')!;
+
+    const matchDirector = createSnowballMatchDirector({
+      snowballMesh,
+      blueActor: kidBlue,
+      blueRig,
+      greenActor: kidGreen,
+      greenRig,
+      elfActor,
+      elfRig,
+      onImpact: (ix, iy, iz) => {
+        dropPuffs.trigger(ix, iy, iz);
+      },
+    });
 
     // Full-depth 3D drifting snowflakes across far forest to foreground
     const snow = buildSnowParticlePoints(track, {
@@ -263,7 +279,11 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       const next: SavedBannerActorLayout = {};
       for (const a of actors) {
         next[a.id] = Number(
-          THREE.MathUtils.clamp(a.x / Math.max(0.2, usableHalfW), -0.95, 0.95).toFixed(3)
+          THREE.MathUtils.clamp(
+            a.anchorX / Math.max(0.2, usableHalfW),
+            -0.95,
+            0.95
+          ).toFixed(3)
         );
       }
       saveBannerActorLayout(next);
@@ -327,7 +347,7 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       }
       renderer.domElement.style.cursor = 'grabbing';
       const meta = CHRISTMAS_ACTOR_METADATA[picked.id];
-      captionCbRef.current(`กำลังหยิบ${meta.label} — ลากไปวางตรงไหนก็ได้บนแบนเนอร์`);
+      captionCbRef.current(`กำลังหยิบ${meta.label} — ลากไปวางโซนไหนก็ได้บนแบนเนอร์`);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -353,6 +373,7 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
           -usableHalfW,
           usableHalfW
         );
+        grabbedActor.anchorX = grabbedActor.x;
         if (grabbedActor.isFlying && hitPt) {
           grabbedActor.yOffset = THREE.MathUtils.clamp(
             hitPt.y + grabOffsetY - grabbedActor.baseY,
@@ -406,11 +427,17 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       }
 
       released.isGrabbed = false;
+      released.anchorX = released.x;
       released.hopEnergy = hasDragged ? 0.65 : 1.0;
-      if (released.roams && !released.isFlying) {
-        released.pauseDuration = 0.9;
-        released.pauseSec = 0.9;
+
+      if (released.id === 'kid_blue') {
+        matchDirector.notifyActorDropped('blue');
+      } else if (released.id === 'kid_green') {
+        matchDirector.notifyActorDropped('green');
+      } else if (released.id === 'elf') {
+        matchDirector.notifyActorDropped('elf');
       }
+
       dropPuffs.trigger(
         released.x,
         released.baseY + released.yOffset + 0.015,
@@ -420,11 +447,15 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       const meta = CHRISTMAS_ACTOR_METADATA[released.id];
       if (hasDragged) {
         persistAllPositions();
+        const isMatchActor =
+          released.id === 'kid_blue' ||
+          released.id === 'kid_green' ||
+          released.id === 'elf';
         captionCbRef.current(
           released.isFlying
             ? `ปล่อย${meta.label}ขึ้นฟ้าเรียบร้อย · กำลังเหาะโปรยดาวต่อ!`
-            : released.roams
-            ? `วาง${meta.label}เรียบร้อย · กำลังออกวิ่งเล่นต่อจากจุดใหม่`
+            : isMatchActor
+            ? `ย้ายโซน${meta.label}เรียบร้อย · เริ่มปาบอลหิมะเล่นจากจุดใหม่แล้ว!`
             : `ย้าย${meta.label}เรียบร้อย · บันทึกไว้เฉพาะเครื่องนี้แล้ว`
         );
       } else {
@@ -460,8 +491,14 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       renderer.setSize(nextW, nextH);
 
       for (const a of actors) {
-        const norm = prevUsable > 0 ? a.x / prevUsable : a.defaultNormX;
-        a.x = THREE.MathUtils.clamp(norm * usableHalfW, -usableHalfW, usableHalfW);
+        const normX = prevUsable > 0 ? a.x / prevUsable : a.defaultNormX;
+        const normAnchor = prevUsable > 0 ? a.anchorX / prevUsable : a.defaultNormX;
+        a.x = THREE.MathUtils.clamp(normX * usableHalfW, -usableHalfW, usableHalfW);
+        a.anchorX = THREE.MathUtils.clamp(
+          normAnchor * usableHalfW,
+          -usableHalfW,
+          usableHalfW
+        );
         a.root.position.x = a.x;
       }
 
@@ -530,7 +567,9 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
         lastSeenReset = resetSignalRef.current;
         clearSavedBannerActorLayout();
         for (const a of actors) {
-          a.targetResetX = a.defaultNormX * usableHalfW;
+          const defX = a.defaultNormX * usableHalfW;
+          a.targetResetX = defX;
+          a.anchorX = defX;
           a.yOffset = 0;
           a.hopEnergy = 0.55;
         }
@@ -541,7 +580,7 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
       if (!reducedRef.current) {
         elapsedSec += delta;
 
-        // Subtle 2.5D diorama parallax shifting foreground vs midground vs far pine forest
+        // Subtle 2.5D diorama parallax shifting foreground vs midground vs far forest
         const targetCamX = parallaxTargetX * 0.085;
         const targetCamY = CAM_BASE_Y + parallaxTargetY * 0.018;
         camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamX, 4.5, delta);
@@ -549,6 +588,9 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
         camera.lookAt(camera.position.x * 0.32, CAM_LOOK_Y, 0);
 
         backdrop.update(elapsedSec);
+
+        // Choreographed stop-scoop-windup-throw-dodge-cheer snowball match!
+        matchDirector.update(delta, elapsedSec);
 
         for (let i = 0; i < actors.length; i++) {
           const a = actors[i];
@@ -570,41 +612,19 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
                 a.x = a.targetResetX;
                 a.targetResetX = null;
               }
-            } else if (a.roams) {
-              if (a.pauseSec > 0) {
-                a.pauseSec = Math.max(0, a.pauseSec - delta);
-              } else {
-                isWalking = true;
-                const boostMult = a.isFlying ? 1 + a.hopEnergy * 0.85 : 1;
-                a.x += a.dir * a.speed * boostMult * delta;
-
-                const bound = a.isFlying ? usableHalfW + 0.14 : usableHalfW;
-                if (a.x >= bound) {
-                  a.x = bound;
-                  a.dir = -1;
-                  if (!a.isFlying) {
-                    a.pauseDuration = 0.95 + (i % 3) * 0.25;
-                    a.pauseSec = a.pauseDuration;
-                  }
-                } else if (a.x <= -bound) {
-                  a.x = -bound;
-                  a.dir = 1;
-                  if (!a.isFlying) {
-                    a.pauseDuration = 0.95 + (i % 3) * 0.25;
-                    a.pauseSec = a.pauseDuration;
-                  }
-                } else if (!a.isFlying && (a.id === 'elf' || a.id === 'reindeer')) {
-                  // Periodic playful mid-stage trick pause (Elf 360 twirl / Reindeer snow-sniff!)
-                  const nextT = (trickTimers.get(a.id) ?? 5) - delta;
-                  if (nextT <= 0) {
-                    a.pauseDuration = 1.15;
-                    a.pauseSec = 1.15;
-                    trickTimers.set(a.id, 5.2 + (i % 3) * 1.9);
-                  } else {
-                    trickTimers.set(a.id, nextT);
-                  }
-                }
+            } else if (a.roams && a.isFlying) {
+              isWalking = true;
+              const boostMult = 1 + a.hopEnergy * 0.85;
+              a.x += a.dir * a.speed * boostMult * delta;
+              const bound = usableHalfW + 0.14;
+              if (a.x >= bound) {
+                a.x = bound;
+                a.dir = -1;
+              } else if (a.x <= -bound) {
+                a.x = -bound;
+                a.dir = 1;
               }
+              a.anchorX = a.x;
             }
           }
 
@@ -625,7 +645,6 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
           a.visual.position.y = a.liftY + hopArc;
           a.visual.rotation.z = a.dragTiltZ;
 
-          // Directional facing
           if (a.isFlying) {
             const targetYaw = a.dir > 0 ? 0.12 : Math.PI - 0.12;
             a.visual.rotation.y = THREE.MathUtils.damp(
@@ -634,55 +653,35 @@ export const ChristmasBannerPanoramaCanvas: React.FC<
               6.5,
               delta
             );
-          } else if (a.roams) {
-            const targetYaw = a.isGrabbed
-              ? 0.08
-              : isWalking
-              ? a.dir > 0
-                ? Math.PI * 0.38
-                : -Math.PI * 0.38
-              : a.dir > 0
-              ? 0.2
-              : -0.2;
-            a.visual.rotation.y = THREE.MathUtils.damp(
-              a.visual.rotation.y,
-              targetYaw,
-              8.5,
-              delta
-            );
-          }
-
-          // Contact shadow response
-          if (!a.isFlying) {
+            a.shadowMesh.position.y = -(a.baseY + a.yOffset + flightWave) + 0.004;
+          } else {
+            if (
+              a.id === 'kid_blue' ||
+              a.id === 'kid_green' ||
+              a.id === 'elf' ||
+              a.id === 'reindeer'
+            ) {
+              a.visual.rotation.y = a.yaw;
+            }
             const airScale = Math.max(0.58, 1 - (a.liftY + hopArc) * 4.5);
             a.shadowMesh.scale.set(
               a.shadowW * airScale,
               1,
               a.shadowW * 0.55 * airScale
             );
-          } else {
-            a.shadowMesh.position.y = -(a.baseY + a.yOffset + flightWave) + 0.004;
           }
-
-          const isPaused = a.pauseSec > 0 && !a.isGrabbed;
-          const pausePhase = isPaused
-            ? 1 - a.pauseSec / Math.max(0.1, a.pauseDuration)
-            : 0;
 
           a.updateVisual({
             elapsedSec,
             isWalking,
-            isPaused,
+            isPaused: false,
             isGrabbed: a.isGrabbed,
             hopEnergy: a.hopEnergy,
-            pausePhase,
+            pausePhase: 0,
           });
         }
 
         dropPuffs.update(delta);
-        snowballArc.update(elapsedSec, kidBlue, kidGreen, (ix, iy, iz) => {
-          dropPuffs.trigger(ix, iy, iz);
-        });
         snow.animate(elapsedSec);
       }
 
