@@ -1,19 +1,32 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertOctagon,
   Check,
   ChevronDown,
   ChevronUp,
   CheckCircle2,
   Folder,
+  Loader2,
   Video,
   Mic,
   Plus,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { PublishSlot } from '../../../types/episode.types';
-import { BuilderSeriesCatalogItem, BuilderSeriesMode } from './builder.types';
+import { EpisodeIdentityDuplicateResult } from '../../../utils/episodeGuardEngine';
+import {
+  EpisodeServerConflictBanner,
+  EpisodeServerSaveFeedback,
+} from '../EpisodeServerConflictBanner';
+import {
+  BuilderSeriesCatalogItem,
+  BuilderSeriesMode,
+  RankNumber,
+} from './builder.types';
 import { BuilderSeriesSelectorBar } from './BuilderSeriesSelectorBar';
+import { SeriesLookbackSlotViolation } from './seriesLookbackEngine';
 
 interface BuilderStep4MetadataFormProps {
   isOpen: boolean;
@@ -35,6 +48,14 @@ interface BuilderStep4MetadataFormProps {
   effectiveEpisodeNo: number;
   isManualEpisodeNo: boolean;
   isDuplicateEpisodeNo: boolean;
+  identityDuplicate?: EpisodeIdentityDuplicateResult;
+  lookbackViolations?: SeriesLookbackSlotViolation[];
+  missingSelectedSlots?: Array<{ rank: RankNumber; footageId: string }>;
+  onClearMissingSelectedSlots?: () => void;
+  serverSaveFeedback?: EpisodeServerSaveFeedback | null;
+  onDismissServerSaveFeedback?: () => void;
+  onApplySuggestedNextEpisodeNo?: (nextEpNo: number) => void;
+  isSavingEpisode?: boolean;
   existingSeriesEpisodesCount: number;
   latestSeriesEpisodeNo: number;
   matchingExistingSeriesForNewName: BuilderSeriesCatalogItem | null;
@@ -91,6 +112,14 @@ export const BuilderStep4MetadataForm: React.FC<
   effectiveEpisodeNo,
   isManualEpisodeNo,
   isDuplicateEpisodeNo,
+  identityDuplicate,
+  lookbackViolations = [],
+  missingSelectedSlots = [],
+  onClearMissingSelectedSlots,
+  serverSaveFeedback = null,
+  onDismissServerSaveFeedback,
+  onApplySuggestedNextEpisodeNo,
+  isSavingEpisode = false,
   existingSeriesEpisodesCount,
   latestSeriesEpisodeNo,
   matchingExistingSeriesForNewName,
@@ -122,6 +151,15 @@ export const BuilderStep4MetadataForm: React.FC<
   onChangeOutroMascotScript,
   onSubmitEpisode,
 }) => {
+  const isHardBlocked = Boolean(identityDuplicate?.hasDuplicate);
+  const isTitleHardBlocked = Boolean(identityDuplicate?.isTitleDuplicate);
+  const hasMissingSlots = missingSelectedSlots.length > 0;
+  const canSubmit =
+    selectedCount === 5 &&
+    !isHardBlocked &&
+    !hasMissingSlots &&
+    !isSavingEpisode;
+
   return (
     <motion.form
       layout="position"
@@ -251,6 +289,8 @@ export const BuilderStep4MetadataForm: React.FC<
                 effectiveEpisodeNo={effectiveEpisodeNo}
                 isManualEpisodeNo={isManualEpisodeNo}
                 isDuplicateEpisodeNo={isDuplicateEpisodeNo}
+                identityDuplicate={identityDuplicate}
+                lookbackViolationsCount={lookbackViolations.length}
                 existingSeriesEpisodesCount={existingSeriesEpisodesCount}
                 latestSeriesEpisodeNo={latestSeriesEpisodeNo}
                 matchingExistingSeriesForNewName={matchingExistingSeriesForNewName}
@@ -291,7 +331,11 @@ export const BuilderStep4MetadataForm: React.FC<
                     value={title}
                     onChange={(e) => onChangeTitle(e.target.value)}
                     placeholder="เช่น 5 อันดับ คนไทยเป็นคนตลก EP.12"
-                    className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-white/90 border border-indigo-100/90 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-400 text-slate-900 placeholder:text-slate-400"
+                    className={`w-full px-3 py-2 text-xs sm:text-sm font-semibold border rounded-xl focus:outline-none text-slate-900 placeholder:text-slate-400 ${
+                      isTitleHardBlocked
+                        ? 'bg-rose-50/80 border-rose-300 text-rose-900 focus:border-rose-400'
+                        : 'bg-white/90 border-indigo-100/90 focus:bg-white focus:border-indigo-400'
+                    }`}
                   />
                 </div>
 
@@ -323,6 +367,54 @@ export const BuilderStep4MetadataForm: React.FC<
                   </select>
                 </div>
               </div>
+
+              {/* Hard-Block Title Duplicate Alert */}
+              {isTitleHardBlocked && identityDuplicate?.duplicateMessage && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/95 border border-rose-200/90 text-xs text-rose-900">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="font-semibold">
+                      {identityDuplicate.duplicateMessage}
+                    </span>
+                  </div>
+                  {onResetTitleToStandard &&
+                    standardizedTitlePreview &&
+                    title.trim() !== standardizedTitlePreview.trim() && (
+                      <button
+                        type="button"
+                        onClick={onResetTitleToStandard}
+                        className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        ใช้ชื่อมาตรฐาน
+                      </button>
+                    )}
+                </div>
+              )}
+
+              {/* Ghost / Deleted Footage Slot Alert */}
+              {hasMissingSlots && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/95 border border-rose-200/90 text-xs text-rose-900">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="font-semibold tabular-nums">
+                      พบฟุตเทจที่ถูกลบออกจากคลังแล้วใน{' '}
+                      {missingSelectedSlots
+                        .map((s) => `อันดับ #${s.rank} (${s.footageId})`)
+                        .join(', ')}
+                    </span>
+                  </div>
+                  {onClearMissingSelectedSlots && (
+                    <button
+                      type="button"
+                      onClick={onClearMissingSelectedSlots}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>ล้างช่องที่ถูกลบ</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Collapsible Optional Links & Mascot Scripts */}
               <AnimatePresence initial={false}>
@@ -446,12 +538,28 @@ export const BuilderStep4MetadataForm: React.FC<
                 )}
               </AnimatePresence>
 
+              {/* Server-Side Concurrency Conflict / Fail-Closed Error Recovery Banner */}
+              <EpisodeServerConflictBanner
+                feedback={serverSaveFeedback}
+                onApplySuggestedEpisodeNo={onApplySuggestedNextEpisodeNo}
+                onDismiss={onDismissServerSaveFeedback}
+              />
+
               {/* Submit Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-1">
                 <div className="text-xs font-semibold">
-                  {selectedCount < 5 ? (
+                  {hasMissingSlots ? (
+                    <span className="text-rose-600 font-mono tabular-nums">
+                      มี {missingSelectedSlots.length} อันดับที่ถูกลบออกจากคลัง
+                    </span>
+                  ) : selectedCount < 5 ? (
                     <span className="text-rose-600 font-mono tabular-nums">
                       ขาดอีก {5 - selectedCount} อันดับ
+                    </span>
+                  ) : isHardBlocked ? (
+                    <span className="text-rose-600 inline-flex items-center gap-1">
+                      <AlertOctagon className="w-3.5 h-3.5 text-rose-600" />
+                      <span>ชื่อคลิปหรือเลข EP ซ้ำ</span>
                     </span>
                   ) : (
                     <span className="text-emerald-700 inline-flex items-center gap-1">
@@ -463,13 +571,22 @@ export const BuilderStep4MetadataForm: React.FC<
 
                 <motion.button
                   type="submit"
-                  whileHover={{ scale: selectedCount === 5 ? 1.02 : 1 }}
-                  whileTap={{ scale: selectedCount === 5 ? 0.97 : 1 }}
-                  disabled={selectedCount < 5}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-bold text-white ios-primary-btn disabled:opacity-40 rounded-xl whitespace-nowrap cursor-pointer"
+                  whileHover={{ scale: canSubmit ? 1.02 : 1 }}
+                  whileTap={{ scale: canSubmit ? 0.97 : 1 }}
+                  disabled={!canSubmit}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-bold text-white ios-primary-btn disabled:opacity-40 disabled:cursor-not-allowed rounded-xl whitespace-nowrap cursor-pointer"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>บันทึกคลิป ({nextEpisodeId})</span>
+                  {isSavingEpisode ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>กำลังบันทึก...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>บันทึกคลิป ({nextEpisodeId})</span>
+                    </>
+                  )}
                 </motion.button>
               </div>
             </motion.div>

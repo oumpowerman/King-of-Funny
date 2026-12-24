@@ -19,6 +19,10 @@ import { FEATURE_FLAGS } from './constants/featureFlags';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WorkspaceThemeProvider } from './context/WorkspaceThemeContext';
+import { SeasonalThemeProvider } from './context/SeasonalThemeContext';
+import { SeasonalSlot } from './components/seasonal/SeasonalSlot';
+import { SeasonalParticlesOverlay } from './components/seasonal/SeasonalParticlesOverlay';
+import { SeasonalCelebrationOverlay } from './components/seasonal/SeasonalCelebrationOverlay';
 import { StudioAuthGate } from './components/auth/StudioAuthGate';
 import {
   EpisodeZipExportProvider,
@@ -294,7 +298,12 @@ const MainWorkspace: React.FC = () => {
   ]);
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900 wood:text-[#2C221A]">
+    <div className="relative h-dvh w-screen overflow-hidden flex ios-pastel-canvas text-slate-900 wood:text-[#2C221A]">
+      {/* Non-intrusive Seasonal Ambient Wash & 60fps Particle Layer (pointer-events: none) */}
+      <SeasonalSlot slot="workspace-ambient-canvas" />
+      <SeasonalParticlesOverlay />
+      <SeasonalCelebrationOverlay />
+
       {/* Auto-Expanding Hover Sidebar (Desktop/Laptop Only: hidden md:flex) */}
       <Sidebar />
 
@@ -305,7 +314,7 @@ const MainWorkspace: React.FC = () => {
       />
 
       {/* Main Viewport Container */}
-      <div className="flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
         {/* Automatic New Version Update Banner */}
         <PWAUpdateBanner />
 
@@ -436,25 +445,27 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <WorkspaceThemeProvider>
-        {legalRoute ? (
-          <Suspense fallback={<WorkspaceFallback />}>
-            <PublicLegalPage
-              kind={legalRoute}
-              onNavigateLegal={handleNavigateLegal}
-              onEnterApp={handleEnterApp}
-            />
-          </Suspense>
-        ) : (
-          <AuthProvider>
-            <StudioAuthGate onNavigateLegal={handleNavigateLegal}>
-              <CMSProvider>
-                <EpisodeZipExportProvider>
-                  <MainWorkspace />
-                </EpisodeZipExportProvider>
-              </CMSProvider>
-            </StudioAuthGate>
-          </AuthProvider>
-        )}
+        <SeasonalThemeProvider>
+          {legalRoute ? (
+            <Suspense fallback={<WorkspaceFallback />}>
+              <PublicLegalPage
+                kind={legalRoute}
+                onNavigateLegal={handleNavigateLegal}
+                onEnterApp={handleEnterApp}
+              />
+            </Suspense>
+          ) : (
+            <AuthProvider>
+              <StudioAuthGate onNavigateLegal={handleNavigateLegal}>
+                <CMSProvider>
+                  <EpisodeZipExportProvider>
+                    <MainWorkspace />
+                  </EpisodeZipExportProvider>
+                </CMSProvider>
+              </StudioAuthGate>
+            </AuthProvider>
+          )}
+        </SeasonalThemeProvider>
       </WorkspaceThemeProvider>
     </MotionConfig>
   );

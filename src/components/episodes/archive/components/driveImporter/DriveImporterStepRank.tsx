@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
-import { Wand2 } from 'lucide-react';
+import { AlertOctagon, Trash2, Wand2 } from 'lucide-react';
 import type { ComputedFootage } from '../../../../../types/footage.types';
 import type { CategoryTag } from '../../../../../types/tag.types';
+import type { EpisodeValidationReport } from '../../../../../utils/collisionDetector';
 import type {
   DriveCandidateClip,
   DriveRankSlotDraft,
 } from '../../../../../utils/driveEpisodeImporterHelpers';
+import { CollisionWarningBanner } from '../../../CollisionWarningBanner';
 import type { RankNumber } from '../../../builder/builder.types';
+import type {
+  SeriesLookbackBlockedInfo,
+  SeriesLookbackSlotViolation,
+} from '../../../builder/seriesLookbackEngine';
+import type { MissingDriveVaultSlot } from '../../hooks/useDriveImporterGuard';
 import type {
   DriveCandidateFilterMode,
   DrivePickerSourceTab,
@@ -78,6 +85,11 @@ interface DriveImporterStepRankProps {
     field: 'rankTitle' | 'punchlineNote',
     value: string
   ) => void;
+  validationReport?: EpisodeValidationReport;
+  lookbackViolations?: SeriesLookbackSlotViolation[];
+  seriesBlockedEpisodeMap?: Record<string, SeriesLookbackBlockedInfo>;
+  missingSelectedVaultSlots?: MissingDriveVaultSlot[];
+  onClearMissingVaultSlots?: () => void;
 }
 
 export const DriveImporterStepRank: React.FC<DriveImporterStepRankProps> = ({
@@ -117,6 +129,11 @@ export const DriveImporterStepRank: React.FC<DriveImporterStepRankProps> = ({
   onMoveRankStep,
   onAutoArrangeRanks,
   onUpdateRankSlotField,
+  validationReport,
+  lookbackViolations = [],
+  seriesBlockedEpisodeMap = {},
+  missingSelectedVaultSlots = [],
+  onClearMissingVaultSlots,
 }) => {
   const [activeDragPayload, setActiveDragPayload] =
     useState<DriveImporterDragPayload | null>(null);
@@ -178,6 +195,41 @@ export const DriveImporterStepRank: React.FC<DriveImporterStepRankProps> = ({
         )}
       </div>
 
+      {/* Real-time Collision & 5-EP Lookback Guard Banner */}
+      {validationReport && (
+        <CollisionWarningBanner
+          report={validationReport}
+          selectedCount={filledRanksCount}
+          lookbackViolations={lookbackViolations}
+          defaultComparisonExpanded={false}
+        />
+      )}
+
+      {/* Ghost / Deleted Vault Footage Alert */}
+      {missingSelectedVaultSlots.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/95 border border-rose-200/90 text-xs text-rose-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="font-semibold tabular-nums">
+              พบฟุตเทจที่ถูกลบออกจากคลังแล้วใน{' '}
+              {missingSelectedVaultSlots
+                .map((s) => `อันดับ #${s.rank} (${s.footageId})`)
+                .join(', ')}
+            </span>
+          </div>
+          {onClearMissingVaultSlots && (
+            <button
+              type="button"
+              onClick={onClearMissingVaultSlots}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>ล้างช่องที่ถูกลบ</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 2-Column Workspace: Left = Flexible 1-5 Rank Slots | Right = Dual Source Picker */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <DriveRankSlotsColumn
@@ -196,6 +248,7 @@ export const DriveImporterStepRank: React.FC<DriveImporterStepRankProps> = ({
           onSwapRankSlots={onSwapRankSlots}
           onMoveRankStep={onMoveRankStep}
           onUpdateRankSlotField={onUpdateRankSlotField}
+          seriesBlockedEpisodeMap={seriesBlockedEpisodeMap}
         />
 
         <DriveClipPickerColumn
@@ -228,6 +281,7 @@ export const DriveImporterStepRank: React.FC<DriveImporterStepRankProps> = ({
           vaultReadinessFilter={vaultReadinessFilter}
           onChangeVaultReadinessFilter={onChangeVaultReadinessFilter}
           onToggleVaultFootageSelection={onToggleVaultFootageSelection}
+          seriesBlockedEpisodeMap={seriesBlockedEpisodeMap}
         />
       </div>
     </div>

@@ -31,6 +31,12 @@ import {
 } from '../ui/AvatarCropConfirmModal';
 import { ChannelScriptLivePreviewCard } from './ChannelScriptLivePreviewCard';
 import { PublicBrandRpcBox } from './PublicBrandRpcBox';
+import { SeasonalThemeAdminSection } from './SeasonalThemeAdminSection';
+import {
+  resolveSeasonalSlotConfigFromSettings,
+  sanitizeSeasonalSlotConfigInput,
+} from '../../utils/seasonalThemeUtils';
+import { SeasonalSlotConfig } from '../../types/seasonalTheme.types';
 
 export const ChannelBrandSettingsTab: React.FC = () => {
   const { settings, updateSettings } = useCMS();
@@ -39,11 +45,17 @@ export const ChannelBrandSettingsTab: React.FC = () => {
   const savedBrand = useMemo(() => resolveBrandProfile(settings), [settings]);
   const savedTemplate = useMemo(() => resolveScriptTemplate(settings), [settings]);
   const savedDriveUrl = settings.driveRootFolderUrl || '';
+  const savedSeasonalConfig = useMemo(
+    () => resolveSeasonalSlotConfigFromSettings(settings),
+    [settings]
+  );
 
   const [brandDraft, setBrandDraft] = useState<ChannelBrandProfile>(savedBrand);
   const [templateDraft, setTemplateDraft] =
     useState<ChannelScriptTemplate>(savedTemplate);
   const [driveUrlDraft, setDriveUrlDraft] = useState<string>(savedDriveUrl);
+  const [seasonalConfigDraft, setSeasonalConfigDraft] =
+    useState<SeasonalSlotConfig>(savedSeasonalConfig);
 
   const [saveNotice, setSaveNotice] = useState<{ ok: boolean; text: string } | null>(
     null
@@ -60,6 +72,8 @@ export const ChannelBrandSettingsTab: React.FC = () => {
       brandDraft.channelLogoUrl !== savedBrand.channelLogoUrl ||
       brandDraft.defaultFileNameSlug !== savedBrand.defaultFileNameSlug ||
       driveUrlDraft.trim() !== savedDriveUrl.trim() ||
+      JSON.stringify(seasonalConfigDraft) !==
+        JSON.stringify(savedSeasonalConfig) ||
       templateDraft.dateEra !== savedTemplate.dateEra ||
       templateDraft.seriesPrefix !== savedTemplate.seriesPrefix ||
       templateDraft.episodePrefix !== savedTemplate.episodePrefix ||
@@ -79,6 +93,8 @@ export const ChannelBrandSettingsTab: React.FC = () => {
     savedBrand,
     driveUrlDraft,
     savedDriveUrl,
+    seasonalConfigDraft,
+    savedSeasonalConfig,
     templateDraft,
     savedTemplate,
   ]);
@@ -89,8 +105,9 @@ export const ChannelBrandSettingsTab: React.FC = () => {
       setBrandDraft(savedBrand);
       setTemplateDraft(savedTemplate);
       setDriveUrlDraft(savedDriveUrl);
+      setSeasonalConfigDraft(savedSeasonalConfig);
     }
-  }, [savedBrand, savedTemplate, savedDriveUrl, isDirty]);
+  }, [savedBrand, savedTemplate, savedDriveUrl, savedSeasonalConfig, isDirty]);
 
   if (!isAdmin) {
     return null;
@@ -149,6 +166,7 @@ export const ChannelBrandSettingsTab: React.FC = () => {
     setBrandDraft(savedBrand);
     setTemplateDraft(savedTemplate);
     setDriveUrlDraft(savedDriveUrl);
+    setSeasonalConfigDraft(savedSeasonalConfig);
     setSaveNotice(null);
   };
 
@@ -170,6 +188,11 @@ export const ChannelBrandSettingsTab: React.FC = () => {
       updatedBy: actorName,
     });
     const cleanDriveUrl = driveUrlDraft.trim();
+    const cleanSeasonalConfig = sanitizeSeasonalSlotConfigInput({
+      ...seasonalConfigDraft,
+      updatedAt: nowIso,
+      updatedBy: actorName,
+    });
 
     if (cleanDriveUrl && !/^https:\/\/.+/i.test(cleanDriveUrl)) {
       setSaveNotice({
@@ -184,14 +207,17 @@ export const ChannelBrandSettingsTab: React.FC = () => {
       driveRootFolderUrl: cleanDriveUrl,
       brandProfile: cleanBrand,
       scriptTemplate: cleanTemplate,
+      seasonalTheme: cleanSeasonalConfig.manualTheme,
+      seasonalConfig: cleanSeasonalConfig,
     });
 
     setBrandDraft(cleanBrand);
     setTemplateDraft(cleanTemplate);
     setDriveUrlDraft(cleanDriveUrl);
+    setSeasonalConfigDraft(cleanSeasonalConfig);
     setSaveNotice({
       ok: true,
-      text: 'บันทึกแบรนด์ช่องและเทมเพลตสคริปต์ขึ้น Supabase แล้ว',
+      text: 'บันทึกแบรนด์ช่อง เทมเพลต และระบบเทศกาลขึ้น Supabase แล้ว',
     });
   };
 
@@ -359,7 +385,15 @@ export const ChannelBrandSettingsTab: React.FC = () => {
         </div>
       </section>
 
-      {/* Section 2: Script & Episode Template */}
+      {/* Section 2: Seasonal Gimmick Slot Control (Admin Global Switch) */}
+      <SeasonalThemeAdminSection
+        value={seasonalConfigDraft}
+        onChange={setSeasonalConfigDraft}
+        logoSrc={effectiveLogoSrc}
+        channelName={brandDraft.channelName || 'โลโก้ช่อง'}
+      />
+
+      {/* Section 3: Script & Episode Template */}
       <section className="rounded-2xl bg-[#FFFDF9] border border-stone-200/90 p-3.5 sm:p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-stone-800">

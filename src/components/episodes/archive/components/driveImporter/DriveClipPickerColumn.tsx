@@ -6,6 +6,7 @@ import {
   Database,
   FolderSearch,
   GripVertical,
+  History,
   Plus,
   Search,
   X,
@@ -21,6 +22,7 @@ import {
 } from '../../../../../utils/driveEpisodeImporterHelpers';
 import { hasRealDriveLink } from '../../../../../utils/fileNameGenerator';
 import type { RankNumber } from '../../../builder/builder.types';
+import type { SeriesLookbackBlockedInfo } from '../../../builder/seriesLookbackEngine';
 import type {
   DriveCandidateFilterMode,
   DrivePickerSourceTab,
@@ -72,6 +74,7 @@ interface DriveClipPickerColumnProps {
   vaultReadinessFilter: VaultReadinessFilterMode;
   onChangeVaultReadinessFilter: (mode: VaultReadinessFilterMode) => void;
   onToggleVaultFootageSelection: (footage: ComputedFootage) => void;
+  seriesBlockedEpisodeMap?: Record<string, SeriesLookbackBlockedInfo>;
 }
 
 export const DriveClipPickerColumn: React.FC<DriveClipPickerColumnProps> = ({
@@ -104,6 +107,7 @@ export const DriveClipPickerColumn: React.FC<DriveClipPickerColumnProps> = ({
   vaultReadinessFilter,
   onChangeVaultReadinessFilter,
   onToggleVaultFootageSelection,
+  seriesBlockedEpisodeMap = {},
 }) => {
   const driveSearchRef = useRef<HTMLInputElement | null>(null);
   const vaultSearchRef = useRef<HTMLInputElement | null>(null);
@@ -389,6 +393,31 @@ export const DriveClipPickerColumn: React.FC<DriveClipPickerColumnProps> = ({
                           <span className="font-mono tabular-nums text-slate-500">
                             {formatDriveFileSize(cand.sizeBytes)}
                           </span>
+                          {(() => {
+                            const lbId =
+                              cand.matchedFootage?.id ||
+                              cand.titleMatchedFootage?.id;
+                            const lbInfo = lbId
+                              ? seriesBlockedEpisodeMap[lbId]
+                              : undefined;
+                            if (!lbInfo) return null;
+                            return (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-slate-300"
+                                >
+                                  ·
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 text-amber-800 font-bold">
+                                  <History className="w-3 h-3 text-amber-600 shrink-0" />
+                                  <span className="font-mono tabular-nums">
+                                    ซ้ำ EP.{lbInfo.episodeNo} (5 ล่าสุด)
+                                  </span>
+                                </span>
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -560,6 +589,8 @@ export const DriveClipPickerColumn: React.FC<DriveClipPickerColumnProps> = ({
                     className={`w-full text-left p-2.5 transition-colors cursor-grab active:cursor-grabbing select-none ${
                       isSelected
                         ? 'bg-indigo-50/75 hover:bg-indigo-50'
+                        : seriesBlockedEpisodeMap[ft.id]
+                        ? 'bg-amber-50/40 hover:bg-amber-50/75'
                         : 'hover:bg-slate-50'
                     }`}
                   >
@@ -601,6 +632,21 @@ export const DriveClipPickerColumn: React.FC<DriveClipPickerColumnProps> = ({
                               <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold">
                                 <AlertTriangle className="w-3 h-3 shrink-0" />
                                 <span>ไม่มีไฟล์ Drive</span>
+                              </span>
+                            </>
+                          )}
+                          {seriesBlockedEpisodeMap[ft.id] && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-300">
+                                ·
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-amber-800 font-bold">
+                                <History className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="font-mono tabular-nums">
+                                  ซ้ำ EP.
+                                  {seriesBlockedEpisodeMap[ft.id].episodeNo} (5
+                                  ล่าสุด)
+                                </span>
                               </span>
                             </>
                           )}

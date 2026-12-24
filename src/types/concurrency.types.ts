@@ -18,6 +18,18 @@ export interface VersionGuardSaveOptions {
   forceOverwrite?: boolean;
   /** When true, rejects the write if the entity ID already exists instead of overwriting it. */
   requireNew?: boolean;
+  /** When true, rejects the write if the server RPC is unavailable or offline instead of falling back or queueing to outbox. */
+  failClosed?: boolean;
+}
+
+export type EpisodeIdentityConflictKind = 'TITLE' | 'EPISODE_NO' | 'BOTH';
+
+export interface EpisodeIdentityConflictMeta {
+  conflictKind: EpisodeIdentityConflictKind;
+  conflictingEpisodeId: string;
+  conflictingEpisodeTitle: string;
+  conflictingEpisodeNo: number | null;
+  suggestedNextEpisodeNo: number | null;
 }
 
 export interface VersionGuardCommitMeta {
@@ -38,7 +50,8 @@ export interface CmsConflictPayload<T extends GuardedEntityRecord = GuardedEntit
   serverRecord: T;
   localRecord: T;
   sourceLabel?: string;
-  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS';
+  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS' | 'EPISODE_DUPLICATE_IDENTITY';
+  episodeIdentityConflict?: EpisodeIdentityConflictMeta;
 }
 
 export class CmsVersionConflictError<
@@ -50,10 +63,26 @@ export class CmsVersionConflictError<
   constructor(conflict: CmsConflictPayload<T>) {
     const editorLabel =
       conflict.serverUpdatedByName || conflict.serverUpdatedByEmail || 'เพื่อนร่วมทีม';
-    const message =
-      conflict.reason === 'ID_ALREADY_EXISTS'
-        ? `รหัส ${conflict.entityId} มีอยู่ในระบบแล้ว (สร้างโดย ${editorLabel}) กรุณาลองบันทึกใหม่อีกครั้งเพื่อรับรหัสไม่ซ้ำ`
-        : `${conflict.entityId} ถูกบันทึกเวอร์ชันใหม่กว่า (v.${conflict.serverVersion}) โดย ${editorLabel}`;
+    let message: string;
+    if (conflict.reason === 'EPISODE_DUPLICATE_IDENTITY') {
+      const meta = conflict.episodeIdentityConflict;
+      const targetLabel = meta
+        ? `${meta.conflictingEpisodeId}${
+            meta.conflictingEpisodeTitle ? ` "${meta.conflictingEpisodeTitle}"` : ''
+          }`
+        : conflict.entityId;
+      if (meta?.conflictKind === 'EPISODE_NO') {
+        message = `เลข EP.${meta.conflictingEpisodeNo ?? ''} ถูกบันทึกไปก่อนแล้วโดย ${editorLabel} (${targetLabel})`;
+      } else if (meta?.conflictKind === 'BOTH') {
+        message = `ชื่อคลิปและเลข EP ซ้ำกับตอนที่ ${editorLabel} เพิ่งบันทึกไป (${targetLabel})`;
+      } else {
+        message = `ชื่อคลิปนี้ถูกบันทึกไปก่อนแล้วโดย ${editorLabel} (${targetLabel})`;
+      }
+    } else if (conflict.reason === 'ID_ALREADY_EXISTS') {
+      message = `รหัส ${conflict.entityId} มีอยู่ในระบบแล้ว (สร้างโดย ${editorLabel}) กรุณาลองบันทึกใหม่อีกครั้งเพื่อรับรหัสไม่ซ้ำ`;
+    } else {
+      message = `${conflict.entityId} ถูกบันทึกเวอร์ชันใหม่กว่า (v.${conflict.serverVersion}) โดย ${editorLabel}`;
+    }
     super(message);
     this.name = 'CmsVersionConflictError';
     this.conflict = conflict;

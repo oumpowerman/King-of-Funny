@@ -7,6 +7,7 @@ import {
   Database,
   FolderSearch,
   GripVertical,
+  History,
   Repeat,
   Sparkles,
   Trash2,
@@ -21,6 +22,7 @@ import {
 } from '../../../../../utils/driveEpisodeImporterHelpers';
 import { hasRealDriveLink } from '../../../../../utils/fileNameGenerator';
 import type { RankNumber } from '../../../builder/builder.types';
+import type { SeriesLookbackBlockedInfo } from '../../../builder/seriesLookbackEngine';
 import type { DrivePickerSourceTab } from '../../hooks/useDriveRankSlots';
 import {
   DriveImporterDragPayload,
@@ -56,6 +58,7 @@ interface DriveRankSlotsColumnProps {
     field: 'rankTitle' | 'punchlineNote',
     value: string
   ) => void;
+  seriesBlockedEpisodeMap?: Record<string, SeriesLookbackBlockedInfo>;
 }
 
 export const DriveRankSlotsColumn: React.FC<DriveRankSlotsColumnProps> = ({
@@ -74,6 +77,7 @@ export const DriveRankSlotsColumn: React.FC<DriveRankSlotsColumnProps> = ({
   onSwapRankSlots,
   onMoveRankStep,
   onUpdateRankSlotField,
+  seriesBlockedEpisodeMap = {},
 }) => {
   const [dragOverRank, setDragOverRank] = useState<RankNumber | null>(null);
 
@@ -264,6 +268,28 @@ export const DriveRankSlotsColumn: React.FC<DriveRankSlotsColumnProps> = ({
                         <span className="font-mono tabular-nums text-slate-500">
                           {formatDriveFileSize(cand.sizeBytes)}
                         </span>
+                        {(() => {
+                          const lbId =
+                            cand.matchedFootage?.id ||
+                            cand.titleMatchedFootage?.id;
+                          const lbInfo = lbId
+                            ? seriesBlockedEpisodeMap[lbId]
+                            : undefined;
+                          if (!lbInfo) return null;
+                          return (
+                            <>
+                              <span aria-hidden="true" className="text-slate-300">
+                                ·
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-amber-800 font-bold">
+                                <History className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="font-mono tabular-nums">
+                                  ซ้ำ EP.{lbInfo.episodeNo} (5 ล่าสุด)
+                                </span>
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       {!cand.matchedFootage && cand.titleMatchedFootage && (
@@ -411,6 +437,21 @@ export const DriveRankSlotsColumn: React.FC<DriveRankSlotsColumnProps> = ({
                             <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
                               <AlertTriangle className="w-3 h-3 shrink-0" />
                               <span>ไม่มีไฟล์ Drive</span>
+                            </span>
+                          </>
+                        )}
+                        {seriesBlockedEpisodeMap[vaultFt.id] && (
+                          <>
+                            <span aria-hidden="true" className="text-slate-300">
+                              ·
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-amber-800 font-bold">
+                              <History className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span className="font-mono tabular-nums">
+                                ซ้ำ EP.
+                                {seriesBlockedEpisodeMap[vaultFt.id].episodeNo}{' '}
+                                (5 ล่าสุด)
+                              </span>
                             </span>
                           </>
                         )}

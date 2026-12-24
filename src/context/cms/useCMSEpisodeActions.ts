@@ -9,11 +9,10 @@ import {
   isCmsVersionConflictError,
   VersionGuardSaveOptions,
 } from '../../types/concurrency.types';
+import { emitSeasonalCelebration } from '../../utils/seasonalCelebrationBus';
+import { allocateAtomicEpisodeId } from '../../services/episodeIdSequenceService';
 import { getReferenceTodayDate } from '../../utils/cooldownCalculator';
-import {
-  generateMasterEpisodeFileName,
-  generateNextId,
-} from '../../utils/fileNameGenerator';
+import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
 
 interface UseCMSEpisodeActionsParams {
   episodes: Episode[];
@@ -65,20 +64,130 @@ export function useCMSEpisodeActions({
     });
   };
 
-  const saveEpisode = (
+  const upsertPeerEpisodeIntoState = (serverEp: Episode | null | undefined) => {
+    if (!serverEp || !serverEp.id || !serverEp.title) return;
+    setEpisodes((prev) => {
+      const exists = prev.some((ep) => ep.id === serverEp.id);
+      const next = exists
+        ? prev.map((ep) => (ep.id === serverEp.id ? serverEp : ep))
+        : [serverEp, ...prev];
+      episodesRef.current = next;
+      return next;
+    });
+  };
+
+  const saveEpisode = async (
     episodePayload: Omit<Episode, 'id' | 'createdAt' | 'masterVideoInfo'> & {
       id?: string;
       masterVideoInfo?: Partial<MasterVideoInfo>;
     },
     options?: VersionGuardSaveOptions
-  ): Episode => {
+  ): Promise<Episode> => {
     const currentEpisodes = episodesRef.current;
-    const nextEpId =
-      episodePayload.id ||
-      generateNextId(
-        'EP',
-        currentEpisodes.map((e) => e.id)
+    const existing =
+      episodePayload.id && !options?.requireNew
+        ? currentEpisodes.find((e) => e.id === episodePayload.id)
+        : undefined;
+
+    if (existing) {
+      const autoMasterFileName = generateMasterEpisodeFileName(
+        existing.id,
+        episodePayload.publishDate,
+        episodePayload.publishSlot,
+        episodePayload.title
       );
+
+      const fullMasterInfo: MasterVideoInfo = {
+        ...existing.masterVideoInfo,
+        ...(episodePayload.masterVideoInfo || {}),
+        masterFileName:
+          episodePayload.masterVideoInfo?.masterFileName ||
+          existing.masterVideoInfo?.masterFileName ||
+          autoMasterFileName,
+        masterDriveUrl:
+          episodePayload.masterVideoInfo?.masterDriveUrl ||
+          existing.masterVideoInfo?.masterDriveUrl ||
+          `https://drive.google.com/file/d/MASTER-${existing.id}/view`,
+        youtubeUrl:
+          episodePayload.masterVideoInfo?.youtubeUrl ??
+          existing.masterVideoInfo?.youtubeUrl ??
+          '',
+        facebookUrl:
+          episodePayload.masterVideoInfo?.facebookUrl ??
+          existing.masterVideoInfo?.facebookUrl ??
+          '',
+        tiktokUrl:
+          episodePayload.masterVideoInfo?.tiktokUrl ??
+          existing.masterVideoInfo?.tiktokUrl ??
+          '',
+        instagramUrl:
+          episodePayload.masterVideoInfo?.instagramUrl ??
+          existing.masterVideoInfo?.instagramUrl ??
+          '',
+        viewsCount:
+          episodePayload.masterVideoInfo?.viewsCount ??
+          existing.masterVideoInfo?.viewsCount ??
+          0,
+        performanceNote:
+          episodePayload.masterVideoInfo?.performanceNote ??
+          existing.masterVideoInfo?.performanceNote ??
+          'รออัปเดตสถิติยอดวิวหลังเผยแพร่',
+      };
+
+      const updated: Episode = {
+        ...existing,
+        ...episodePayload,
+        id: existing.id,
+        masterVideoInfo: fullMasterInfo,
+      };
+      const expectedVersion =
+        options?.expectedVersion !== undefined
+          ? options.expectedVersion
+          : typeof existing.version === 'number'
+          ? existing.version
+          : null;
+
+      try {
+        const commitMeta = await firestoreService.saveEpisode(updated, {
+          expectedVersion,
+          forceOverwrite: options?.forceOverwrite,
+          failClosed: options?.failClosed,
+        });
+
+        const committed: Episode = commitMeta
+          ? {
+              ...updated,
+              version: commitMeta.version,
+              updatedAt: commitMeta.updatedAt,
+              updatedByName: commitMeta.updatedByName ?? updated.updatedByName,
+              updatedByEmail: commitMeta.updatedByEmail ?? updated.updatedByEmail,
+            }
+          : updated;
+
+        setEpisodes((prev) => {
+          const next = prev.map((e) => (e.id === existing.id ? committed : e));
+          episodesRef.current = next;
+          return next;
+        });
+
+        return committed;
+      } catch (err) {
+        if (isCmsVersionConflictError(err)) {
+          const serverEp = err.conflict.serverRecord as Episode | undefined;
+          if (err.conflict.reason === 'EPISODE_DUPLICATE_IDENTITY') {
+            upsertPeerEpisodeIntoState(serverEp);
+          } else if (serverEp && serverEp.id === existing.id) {
+            revertEpisodeToServerRecord(existing.id, serverEp);
+          }
+        }
+        throw err;
+      }
+    }
+
+    // Create New Episode: strictly allocate atomic EP-xxxx ID from PostgreSQL (fail-closed)
+    const nextEpId = episodePayload.id
+      ? episodePayload.id.trim()
+      : await allocateAtomicEpisodeId();
 
     const autoMasterFileName = generateMasterEpisodeFileName(
       nextEpId,
@@ -102,55 +211,6 @@ export function useCMSEpisodeActions({
         episodePayload.masterVideoInfo?.performanceNote ||
         'รออัปเดตสถิติยอดวิวหลังเผยแพร่',
     };
-
-    if (episodePayload.id) {
-      const existing = currentEpisodes.find((e) => e.id === episodePayload.id);
-      if (existing) {
-        const updated: Episode = {
-          ...existing,
-          ...episodePayload,
-          id: existing.id,
-          masterVideoInfo: {
-            ...existing.masterVideoInfo,
-            ...fullMasterInfo,
-          },
-        };
-        const expectedVersion =
-          options?.expectedVersion !== undefined
-            ? options.expectedVersion
-            : typeof existing.version === 'number'
-            ? existing.version
-            : null;
-
-        setEpisodes((prev) => {
-          const next = prev.map((e) => (e.id === existing.id ? updated : e));
-          episodesRef.current = next;
-          return next;
-        });
-
-        firestoreService
-          .saveEpisode(updated, {
-            expectedVersion,
-            forceOverwrite: options?.forceOverwrite,
-          })
-          .then((commitMeta) => {
-            if (commitMeta) {
-              stampCommittedEpisodeMeta(existing.id, commitMeta);
-            }
-          })
-          .catch((err) => {
-            if (isCmsVersionConflictError(err)) {
-              revertEpisodeToServerRecord(
-                existing.id,
-                err.conflict.serverRecord as Episode
-              );
-              return;
-            }
-            console.warn('Firestore saveEpisode error:', err);
-          });
-        return updated;
-      }
-    }
 
     const scope = episodePayload.categoryEpisodeScope || 'MAIN_CATEGORY';
     const computedCategoryEpisodeNo =
@@ -178,20 +238,44 @@ export function useCMSEpisodeActions({
       masterVideoInfo: fullMasterInfo,
       createdAt: getReferenceTodayDate(),
     };
-    setEpisodes((prev) => {
-      const next = [newEpisode, ...prev];
-      episodesRef.current = next;
-      return next;
-    });
-    firestoreService
-      .saveEpisode(newEpisode, { expectedVersion: null })
-      .then((commitMeta) => {
-        if (commitMeta) {
-          stampCommittedEpisodeMeta(newEpisode.id, commitMeta);
-        }
-      })
-      .catch((err) => console.warn('Firestore saveEpisode error:', err));
-    return newEpisode;
+
+    try {
+      const commitMeta = await firestoreService.saveEpisode(newEpisode, {
+        expectedVersion: null,
+        requireNew: true,
+        failClosed: true,
+      });
+
+      const committed: Episode = commitMeta
+        ? {
+            ...newEpisode,
+            version: commitMeta.version,
+            updatedAt: commitMeta.updatedAt,
+            updatedByName: commitMeta.updatedByName ?? newEpisode.updatedByName,
+            updatedByEmail: commitMeta.updatedByEmail ?? newEpisode.updatedByEmail,
+          }
+        : newEpisode;
+
+      setEpisodes((prev) => {
+        const filtered = prev.filter((ep) => ep.id !== committed.id);
+        const next = [committed, ...filtered];
+        episodesRef.current = next;
+        return next;
+      });
+
+      emitSeasonalCelebration({
+        episodeId: committed.id,
+        title: committed.title,
+      });
+
+      return committed;
+    } catch (err) {
+      if (isCmsVersionConflictError(err)) {
+        const serverEp = err.conflict.serverRecord as Episode | undefined;
+        upsertPeerEpisodeIntoState(serverEp);
+      }
+      throw err;
+    }
   };
 
   const updateEpisodeWorkflowStage = (

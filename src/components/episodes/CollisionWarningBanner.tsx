@@ -5,16 +5,19 @@ import {
   AlertTriangle,
   AlertOctagon,
   GitMerge,
+  History,
   ChevronDown,
   ChevronUp,
   Layers,
   Sparkles,
 } from 'lucide-react';
 import { EpisodeValidationReport } from '../../utils/collisionDetector';
+import type { SeriesLookbackSlotViolation } from './builder/seriesLookbackEngine';
 
 interface CollisionWarningBannerProps {
   report: EpisodeValidationReport;
   selectedCount: number;
+  lookbackViolations?: SeriesLookbackSlotViolation[];
   defaultComparisonExpanded?: boolean;
 }
 
@@ -23,6 +26,7 @@ const SLIDE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
   report,
   selectedCount,
+  lookbackViolations = [],
   defaultComparisonExpanded = false,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -34,6 +38,9 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
   const hasCriticalSimilarity = Boolean(
     topMatch && topMatch.similarityPercentage >= 60
   );
+  const topScattered = report.topScatteredOverlap;
+  const hasScatteredOverlap = Boolean(topScattered);
+  const hasLookbackViolations = lookbackViolations.length > 0;
   const additionalCriticalCount = report.similarityMatches.filter(
     (m, idx) => idx > 0 && m.similarityPercentage >= 60
   ).length;
@@ -43,7 +50,9 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
     (report.cooldownViolations.length > 0 ||
       report.pairwiseCollisions.length > 0 ||
       report.velocityWarnings.length > 0 ||
-      hasCriticalSimilarity);
+      hasCriticalSimilarity ||
+      hasScatteredOverlap ||
+      hasLookbackViolations);
 
   return (
     <AnimatePresence initial={false}>
@@ -250,6 +259,70 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
                     </motion.div>
                   )}
                 </AnimatePresence>
+              </div>
+            )}
+
+            {/* 1B. Scattered 2-Episode Overlap (>= 4/5 clips combined) */}
+            {topScattered && (
+              <div className="bg-amber-50/90 border border-amber-300 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-950">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                      ซ้ำกระจายข้าม 2 ตอน รวม {topScattered.combinedSharedCount}/5
+                      คลิป ({topScattered.combinedPercentage}%)
+                    </span>
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] bg-amber-200/90 text-amber-900 px-2 py-0.5 rounded-md">
+                    {topScattered.episodeA.sharedCount}+
+                    {topScattered.episodeB.sharedCount} ฟุต
+                  </span>
+                </div>
+                <div className="text-xs text-amber-900 space-y-0.5 pl-5.5">
+                  <div className="truncate">
+                    <span className="font-mono font-bold">
+                      {topScattered.episodeA.episode.id}
+                    </span>{' '}
+                    ({topScattered.episodeA.sharedFootageIds.join(', ')}) ·{' '}
+                    {topScattered.episodeA.episode.title}
+                  </div>
+                  <div className="truncate">
+                    <span className="font-mono font-bold">
+                      {topScattered.episodeB.episode.id}
+                    </span>{' '}
+                    ({topScattered.episodeB.sharedFootageIds.join(', ')}) ·{' '}
+                    {topScattered.episodeB.episode.title}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 1C. Series Union 5-EP Lookback Violations */}
+            {hasLookbackViolations && (
+              <div className="bg-rose-50/85 border border-rose-200 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-rose-950">
+                  <History className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>
+                    ซ้ำกับ 5 คลิปล่าสุดในซีรีส์ ({lookbackViolations.length}{' '}
+                    อันดับ)
+                  </span>
+                </div>
+                <ul className="space-y-1 text-xs text-rose-800 pl-6 list-disc">
+                  {lookbackViolations.map((v) => (
+                    <li key={`${v.rank}-${v.footage.id}`}>
+                      <span className="font-mono font-bold">
+                        อันดับ {v.rank} ({v.footage.id})
+                      </span>{' '}
+                      &ldquo;{v.footage.title}&rdquo; — เพิ่งใช้ใน{' '}
+                      <span className="font-mono font-semibold">
+                        EP.{v.episodeNo} (#{v.matchedRank})
+                      </span>
+                      {v.sourceReason === 'LATEST_CREATED'
+                        ? ' · เพิ่งสร้างล่าสุด'
+                        : ''}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

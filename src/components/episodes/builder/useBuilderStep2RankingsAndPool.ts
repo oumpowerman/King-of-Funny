@@ -32,7 +32,7 @@ import {
 } from './builderPoolFilter';
 import {
   assignFootageToRankingsList,
-  buildRankingsFromCustomMixOutcomes,
+  buildCustomSlotMixWithRetry,
   buildRecipeRankingsAndNotice,
   computeDuplicateSubcategories,
   swapRankingsSlotsList,
@@ -41,6 +41,7 @@ import {
 import {
   buildSeriesLookbackBlocklist,
   createDefaultSlotRulesForRecipe,
+  findSeriesLookbackViolations,
   generateCustomSlotMix,
   getSeriesOrderedEpisodes,
 } from './seriesLookbackEngine';
@@ -131,6 +132,11 @@ export function useBuilderStep2RankingsAndPool({
   const [pickerPage, setPickerPage] = useState(1);
   const [pickerPageSize, setPickerPageSize] = useState(6);
 
+  const footageToEpisodeIndex = useMemo(
+    () => buildFootageToEpisodeIndex(episodes),
+    [episodes]
+  );
+
   // Ordered Series Episodes (newest -> oldest) + Lookback Blocklist
   const seriesEpisodes = useMemo(
     () => getSeriesOrderedEpisodes(episodes, effectiveSeriesKey, tagMap),
@@ -140,6 +146,37 @@ export function useBuilderStep2RankingsAndPool({
   const seriesLookbackResult = useMemo(
     () => buildSeriesLookbackBlocklist(seriesEpisodes, seriesLookbackCount),
     [seriesEpisodes, seriesLookbackCount]
+  );
+
+  // Soft-gate confirmation always checks at least the standard 5-EP Union Lookback window
+  const guardLookbackResult = useMemo(
+    () =>
+      buildSeriesLookbackBlocklist(
+        seriesEpisodes,
+        Math.max(5, seriesLookbackCount)
+      ),
+    [seriesEpisodes, seriesLookbackCount]
+  );
+
+  const lookbackViolations = useMemo(
+    () =>
+      findSeriesLookbackViolations(
+        rankings,
+        guardLookbackResult.blockedEpisodeMap,
+        computedFootageMap
+      ),
+    [rankings, guardLookbackResult.blockedEpisodeMap, computedFootageMap]
+  );
+
+  const missingSelectedSlots = useMemo(
+    () =>
+      rankings
+        .filter(
+          (slot): slot is EpisodeRankingSlot & { footageId: string } =>
+            slot.footageId !== null && !computedFootageMap[slot.footageId]
+        )
+        .map((slot) => ({ rank: slot.rank, footageId: slot.footageId })),
+    [rankings, computedFootageMap]
   );
 
   const lockedRanksMap = useMemo(() => {
@@ -162,14 +199,15 @@ export function useBuilderStep2RankingsAndPool({
     [productionTarget, rankings, computedFootageMap, currentSubcategories]
   );
 
-  // Populate rankings 1..5 using a recipe and the active 3-Tier Scope (strictly respecting OR/AND, Series Lookback, and Slot Locks)
+  // Populate rankings 1..5 using a recipe and the active 3-Tier Scope (strictly respecting OR/AND, Series Lookback, Slot Locks, and 5-round collision retry)
   const applyRecipeForCategory = useCallback(
     (
       tagId: string,
       recipeId: MixRecipeId,
       overrideFacetIds?: string[],
       overrideMatchMode?: 'AND' | 'OR',
-      overrideAllowCrossCategory?: boolean
+      overrideAllowCrossCategory?: boolean,
+      extraExcludedFootageIds?: string[]
     ) => {
       setActiveRecipe(recipeId);
       setActiveCustomPresetId(null);
@@ -186,6 +224,12 @@ export function useBuilderStep2RankingsAndPool({
       const mode = overrideMatchMode ?? scopeMatchMode;
       const effectiveAllowCross =
         overrideAllowCrossCategory ?? allowCrossCategory;
+      const mergedExcludedIds = extraExcludedFootageIds?.length
+        ? new Set<string>([
+            ...seriesLookbackResult.blockedFootageIds,
+            ...extraExcludedFootageIds,
+          ])
+        : seriesLookbackResult.blockedFootageIds;
       const { nextRankings, shortfallNotice } = buildRecipeRankingsAndNotice({
         computedFootage,
         recipeId,
@@ -194,10 +238,13 @@ export function useBuilderStep2RankingsAndPool({
         mode,
         effectiveAllowCross,
         tagMap,
-        excludedFootageIds: seriesLookbackResult.blockedFootageIds,
+        excludedFootageIds: mergedExcludedIds,
         existingRankings: rankings,
         lockedRanks: lockedRanksMap,
         computedFootageMap,
+        episodes,
+        footageToEpisodeIndex,
+        maxAutoRetryAttempts: 5,
       });
 
       setRankings(nextRankings);
@@ -206,16 +253,9 @@ export function useBuilderStep2RankingsAndPool({
       setRecipeShortfallNotice(shortfallNotice);
     },
     [
-      allowCrossCategory,
-      computedFootage,
-      computedFootageMap,
-      lockedRanksMap,
-      rankings,
-      scopeMatchMode,
-      selectedFacetTagIds,
-      seriesLookbackResult.blockedFootageIds,
-      setRankings,
-      tagMap,
+      allowCrossCategory, computedFootage, computedFootageMap, episodes,
+      footageToEpisodeIndex, lockedRanksMap, rankings, scopeMatchMode,
+      selectedFacetTagIds, seriesLookbackResult.blockedFootageIds, setRankings, tagMap,
     ]
   );
 
@@ -272,23 +312,27 @@ export function useBuilderStep2RankingsAndPool({
               .blockedFootageIds
           : seriesLookbackResult.blockedFootageIds;
 
-      const mixResult = generateCustomSlotMix({
-        allFootage: computedFootage,
-        computedFootageMap,
-        slotRules: rulesToRun,
+      const { mixResult, nextRankings } = buildCustomSlotMixWithRetry({
+        runOnce: () =>
+          generateCustomSlotMix({
+            allFootage: computedFootage,
+            computedFootageMap,
+            slotRules: rulesToRun,
+            existingRankings: rankings,
+            preferredTagIds,
+            tagMatchMode: scopeMatchMode,
+            globalAllowCrossCategory: allowCrossCategory,
+            seriesEpisodes,
+            seriesLookbackBlockedIds: effectiveBlockedIds,
+            enforceLookbackOnHistory,
+          }),
         existingRankings: rankings,
-        preferredTagIds,
-        tagMatchMode: scopeMatchMode,
-        globalAllowCrossCategory: allowCrossCategory,
-        seriesEpisodes,
-        seriesLookbackBlockedIds: effectiveBlockedIds,
-        enforceLookbackOnHistory,
+        computedFootageMap,
+        episodes,
+        footageToEpisodeIndex,
+        maxAttempts: 5,
       });
 
-      const nextRankings = buildRankingsFromCustomMixOutcomes({
-        mixResult,
-        existingRankings: rankings,
-      });
       setRankings(nextRankings);
       setAppliedRecipeHighlight(null);
       if (!overrideRules) {
@@ -314,18 +358,10 @@ export function useBuilderStep2RankingsAndPool({
       }
     },
     [
-      allowCrossCategory,
-      computedFootage,
-      computedFootageMap,
-      customSlotRules,
-      mainCategoryTagId,
-      rankings,
-      scopeMatchMode,
-      selectedFacetTagIds,
-      seriesEpisodes,
-      seriesLookbackResult.blockedFootageIds,
-      setRankings,
-      tagMap,
+      allowCrossCategory, computedFootage, computedFootageMap, customSlotRules,
+      episodes, footageToEpisodeIndex, mainCategoryTagId, rankings, scopeMatchMode,
+      selectedFacetTagIds, seriesEpisodes, seriesLookbackResult.blockedFootageIds,
+      setRankings, tagMap,
     ]
   );
 
@@ -489,11 +525,6 @@ export function useBuilderStep2RankingsAndPool({
     showLookbackBlockedInPool,
   ]);
 
-  const footageToEpisodeIndex = useMemo(
-    () => buildFootageToEpisodeIndex(episodes),
-    [episodes]
-  );
-
   const validationReport = useMemo(
     () =>
       analyzeEpisodeCollisions(
@@ -556,25 +587,32 @@ export function useBuilderStep2RankingsAndPool({
     swapRankSlots(rankings[index].rank, rankings[targetIndex].rank);
   };
 
+  const EMPTY_SLOT_RESET = {
+    footageId: null,
+    rankTitle: '',
+    punchlineNote: '',
+    isCustomOverride: false,
+    mascotScript: '',
+    snapshotNote: '',
+    isCallbackSlot: false,
+    callbackSourceLabel: undefined,
+  } as const;
+
   const clearSlotByRank = (rank: RankNumber) => {
     setRankings((prev) =>
+      prev.map((s) => (s.rank === rank ? { ...s, ...EMPTY_SLOT_RESET } : s))
+    );
+  };
+
+  const clearMissingSelectedSlots = useCallback(() => {
+    setRankings((prev) =>
       prev.map((s) =>
-        s.rank === rank
-          ? {
-              ...s,
-              footageId: null,
-              rankTitle: '',
-              punchlineNote: '',
-              isCustomOverride: false,
-              mascotScript: '',
-              snapshotNote: '',
-              isCallbackSlot: false,
-              callbackSourceLabel: undefined,
-            }
+        s.footageId && !computedFootageMap[s.footageId]
+          ? { ...s, ...EMPTY_SLOT_RESET }
           : s
       )
     );
-  };
+  }, [computedFootageMap, setRankings]);
 
   const clearAllSlots = () => {
     setRankings(DEFAULT_RANKINGS_1_TO_5);
@@ -643,21 +681,10 @@ export function useBuilderStep2RankingsAndPool({
         showLookbackBlockedInPool,
       }),
     [
-      computedFootage,
-      scopedFootages,
-      allowCrossCategory,
-      poolFilterGroupId,
-      poolCoTagFilterIds,
-      poolCoTagMatchMode,
-      poolQuickFilter,
-      pickerSearch,
-      pickerSortBy,
-      selectedFootageIds,
-      activeScopeTagIds,
-      tagMap,
-      resolveTagGroupId,
-      seriesLookbackResult.blockedFootageIds,
-      showLookbackBlockedInPool,
+      computedFootage, scopedFootages, allowCrossCategory, poolFilterGroupId,
+      poolCoTagFilterIds, poolCoTagMatchMode, poolQuickFilter, pickerSearch,
+      pickerSortBy, selectedFootageIds, activeScopeTagIds, tagMap,
+      resolveTagGroupId, seriesLookbackResult.blockedFootageIds, showLookbackBlockedInPool,
     ]
   );
 
@@ -705,6 +732,9 @@ export function useBuilderStep2RankingsAndPool({
 
     duplicateSubcategories,
     validationReport,
+    lookbackViolations,
+    missingSelectedSlots,
+    clearMissingSelectedSlots,
 
     rankings,
     selectedFootageIds,

@@ -474,7 +474,7 @@ export interface CMSContextType {
       masterVideoInfo?: Partial<MasterVideoInfo>;
     },
     options?: VersionGuardSaveOptions
-  ) => Episode;
+  ) => Promise<Episode>;
   batchUpsertEpisodes: (
     episodesToUpsert: Episode[],
     onChunkProgress?: (progress: BatchChunkProgress) => void

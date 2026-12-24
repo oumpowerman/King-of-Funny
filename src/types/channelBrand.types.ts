@@ -1,3 +1,5 @@
+import { SeasonalSlotConfig, SeasonalThemeId } from './seasonalTheme.types';
+
 export type ScriptDateEra = 'BE' | 'AD';
 
 export interface ChannelBrandProfile {
@@ -30,6 +32,8 @@ export interface PublicChannelBrandSnapshot {
   channelName: string;
   channelSubtitle: string;
   channelLogoUrl: string;
+  seasonalTheme?: SeasonalThemeId;
+  seasonalConfig?: SeasonalSlotConfig;
   updatedAt?: string;
 }
 

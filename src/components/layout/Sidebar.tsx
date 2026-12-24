@@ -30,7 +30,8 @@ import {
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 import { CountUpNumber } from '../ui/CountUpNumber';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
-import { WorkspaceThemeSwitcher } from './WorkspaceThemeSwitcher';
+import { ThemeAndSeasonalControls } from './ThemeAndSeasonalControls';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
 
 const SIDEBAR_SPRING = {
   type: 'spring' as const,
@@ -258,7 +259,7 @@ export const Sidebar: React.FC = () => {
                 setActiveTab('DASHBOARD');
                 handleCollapseImmediate();
               }}
-              className="w-10 h-10 flex items-center justify-center shrink-0 cursor-pointer"
+              className="relative w-10 h-10 flex items-center justify-center shrink-0 cursor-pointer overflow-visible"
               title="กลับหน้าภาพรวม"
             >
               <img
@@ -269,6 +270,7 @@ export const Sidebar: React.FC = () => {
                   e.currentTarget.src = '/logo.png';
                 }}
               />
+              <SeasonalSlot slot="sidebar-brand-charm" />
             </motion.div>
 
             <AnimatePresence initial={false}>
@@ -581,6 +583,8 @@ export const Sidebar: React.FC = () => {
         >
           {isHovered ? (
             <>
+              <SeasonalSlot slot="sidebar-festive-3d" />
+
               {/* Row 1: Compact 2-Column Pair (Ready Count + Tag Studio & Rules) */}
               <div className="w-full grid grid-cols-2 gap-1.5">
                 <button
@@ -685,7 +689,7 @@ export const Sidebar: React.FC = () => {
                   </span>
                 </button>
 
-                <WorkspaceThemeSwitcher variant="icon" />
+                <ThemeAndSeasonalControls variant="icon" />
 
                 <button
                   type="button"
@@ -744,8 +748,8 @@ export const Sidebar: React.FC = () => {
                 )}
               </button>
 
-              {/* 3. Workspace Theme Toggle (40x40px) */}
-              <WorkspaceThemeSwitcher variant="sidebar" expanded={false} />
+              {/* 3. Workspace Theme & Local Seasonal Hide Toggle (40x40px) */}
+              <ThemeAndSeasonalControls variant="sidebar-collapsed" />
 
               {/* 4. User Profile Avatar (Bottom Anchor 40x40px) */}
               <button

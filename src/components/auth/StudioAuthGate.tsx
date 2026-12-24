@@ -11,6 +11,8 @@ import {
   StudioRoom3DCanvas,
 } from './studio3d/StudioRoom3DCanvas';
 import { StudioMonitorLoginPanel } from './StudioMonitorLoginPanel';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
+import { useSeasonalTheme } from '../../context/SeasonalThemeContext';
 
 interface StudioAuthGateProps {
   children: React.ReactNode;
@@ -78,6 +80,7 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
     isLoggingOut,
   } = useAuth();
   const { brand, logoSrc } = useChannelBrand();
+  const { effectiveFestival } = useSeasonalTheme();
   const prefersReducedMotion = Boolean(useReducedMotion());
 
   const [viewMode, setViewMode] = useState<StudioCameraViewMode>('ROOM');
@@ -453,6 +456,8 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
               viewMode={effectiveViewMode}
               initialViewMode={effectiveInitialMode}
               isLampOn={isLampOn}
+              isChristmasMode={effectiveFestival === 'CHRISTMAS'}
+              isNewYearMode={effectiveFestival === 'NEW_YEAR'}
               channelName={brand.channelName}
               channelSubtitle={brand.channelSubtitle}
               logoSrc={logoSrc}
@@ -469,6 +474,9 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
               aria-hidden="true"
             />
           )}
+
+          {/* 1.5 Non-intrusive Seasonal Ambient Glow over Studio Room Edge (Zero 3D loop cost) */}
+          {showRoomHud && <SeasonalSlot slot="login-ambient-glow" />}
 
           {/* 2. Subtle Scrim When Zoomed into Monitor OS */}
           <AnimatePresence>
@@ -519,16 +527,19 @@ export const StudioAuthGate: React.FC<StudioAuthGateProps> = ({
                 }}
                 className="fixed top-[max(1rem,env(safe-area-inset-top))] left-4 right-4 sm:top-6 sm:left-6 sm:right-auto z-20 pointer-events-none flex items-center gap-2.5 min-w-0"
               >
-                <div className="w-9 h-9 rounded-xl bg-[#0e1424]/90 border border-white/12 p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
-                  <img
-                    src={logoSrc}
-                    alt={brand.channelName}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain rounded-md"
-                    onError={(e) => {
-                      e.currentTarget.src = '/logo.png';
-                    }}
-                  />
+                <div className="relative w-9 h-9 rounded-xl bg-[#0e1424]/90 border border-white/12 p-1.5 flex items-center justify-center shrink-0 overflow-visible">
+                  <div className="w-full h-full overflow-hidden rounded-md flex items-center justify-center">
+                    <img
+                      src={logoSrc}
+                      alt={brand.channelName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain rounded-md"
+                      onError={(e) => {
+                        e.currentTarget.src = '/logo.png';
+                      }}
+                    />
+                  </div>
+                  <SeasonalSlot slot="login-brand-charm" />
                 </div>
                 <span className="text-sm font-bold text-white tracking-tight truncate drop-shadow min-w-0">
                   {brand.channelName}

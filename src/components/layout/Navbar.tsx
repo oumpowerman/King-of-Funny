@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ActiveNavTab, useCMS } from '../../context/CMSContext';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
 
 const TAB_LABELS: Record<
   ActiveNavTab,
@@ -76,7 +77,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMobileMenu }) => {
   const CurrentIcon = currentTab.icon;
 
   return (
-    <header className="flex md:hidden sticky top-0 z-20 w-full max-w-full h-14 ios-glass-shell border-b border-white/80 wood:border-[#DFD2C0] px-3 items-center justify-between gap-2.5 shrink-0 overflow-x-clip">
+    <header className="relative flex md:hidden sticky top-0 z-20 w-full max-w-full h-14 ios-glass-shell border-b border-white/80 wood:border-[#DFD2C0] px-3 items-center justify-between gap-2.5 shrink-0 overflow-x-clip">
+      <SeasonalSlot slot="mobile-navbar-accent" />
       {/* Zone 1 (Left): Tools & Settings Drawer Trigger (with attention dot only when sync/version needs action) */}
       <button
         type="button"

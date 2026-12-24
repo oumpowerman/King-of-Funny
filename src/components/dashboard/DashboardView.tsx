@@ -6,6 +6,7 @@ import { DashboardStep2HealthExplorer } from './overview/DashboardStep2HealthExp
 import { DashboardStep3CategoryAssembly } from './overview/DashboardStep3CategoryAssembly';
 import { DashboardStep4ArchiveRoi } from './overview/DashboardStep4ArchiveRoi';
 import { useDashboardOverview } from './overview/useDashboardOverview';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -75,6 +76,9 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {/* Non-intrusive Seasonal Studio Greeting Slot (renders only when festival active & unmuted) */}
+      <SeasonalSlot slot="dashboard-banner" />
+
       {/* Step-by-Step Guided Focus Bar (Navigation Controller) */}
       <DashboardStepNav
         activeWorkflowStep={activeWorkflowStep}

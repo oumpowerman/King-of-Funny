@@ -32,7 +32,10 @@ import {
 } from '../../../utils/collisionDetector';
 import { CollisionWarningBanner } from '../CollisionWarningBanner';
 import { RankSlotCard } from '../RankSlotCard';
-import { SeriesLookbackBlockedInfo } from './seriesLookbackEngine';
+import {
+  SeriesLookbackBlockedInfo,
+  SeriesLookbackSlotViolation,
+} from './seriesLookbackEngine';
 import {
   BuilderScopeMatchMode,
   LiveCategoryStock,
@@ -59,6 +62,7 @@ interface BuilderStep2RankingWorkspaceProps {
   computedFootageMap: Record<string, ComputedFootage>;
   selectedFootageIds: string[];
   validationReport?: EpisodeValidationReport;
+  lookbackViolations?: SeriesLookbackSlotViolation[];
   activeSlotRank: RankNumber;
   onActivatePickerSlot: (rank: RankNumber) => void;
   onClearSlotByRank: (rank: RankNumber) => void;
@@ -165,6 +169,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
   computedFootageMap,
   selectedFootageIds,
   validationReport,
+  lookbackViolations = [],
   activeSlotRank,
   onActivatePickerSlot,
   onClearSlotByRank,
@@ -502,6 +507,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
                   <CollisionWarningBanner
                     report={validationReport}
                     selectedCount={selectedFootageIds.length}
+                    lookbackViolations={lookbackViolations}
                     defaultComparisonExpanded={false}
                   />
                 )}

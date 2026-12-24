@@ -12,6 +12,10 @@ import {
   findSuggestedSeriesForTag,
   replaceEpisodeNoInCustomTitle,
 } from './builderSeriesEngine';
+import {
+  checkEpisodeIdentityDuplicate,
+  findSimilarExistingSeries,
+} from '../../../utils/episodeGuardEngine';
 
 interface UseBuilderSeriesTargetParams {
   episodes: Episode[];
@@ -109,10 +113,33 @@ export function useBuilderSeriesTarget({
   const isManualEpisodeNo =
     manualEpisodeNo !== null && manualEpisodeNo !== autoEpisodeNo;
 
-  const isDuplicateEpisodeNo = useMemo(() => {
-    if (seriesMode !== 'EXISTING' || !activeExistingSeries) return false;
-    return activeExistingSeries.existingEpisodeNos.has(effectiveEpisodeNo);
-  }, [seriesMode, activeExistingSeries, effectiveEpisodeNo]);
+  const identityDuplicate = useMemo(
+    () =>
+      checkEpisodeIdentityDuplicate({
+        episodes,
+        selectedSeriesKey:
+          seriesMode === 'EXISTING' && selectedSeriesKey
+            ? selectedSeriesKey
+            : '',
+        customSeriesName: seriesMode === 'NEW' ? customSeriesName : '',
+        episodeNo: effectiveEpisodeNo,
+        title,
+        tagMap,
+      }),
+    [
+      episodes,
+      seriesMode,
+      selectedSeriesKey,
+      customSeriesName,
+      effectiveEpisodeNo,
+      title,
+      tagMap,
+    ]
+  );
+
+  const isDuplicateEpisodeNo =
+    identityDuplicate.isNumberDuplicate ||
+    identityDuplicate.isTitleEpNumberDuplicate;
 
   const existingSeriesEpisodesCount = activeExistingSeries?.episodeCount || 0;
   const latestSeriesEpisodeNo = activeExistingSeries?.maxEpisodeNo || 0;
@@ -132,6 +159,21 @@ export function useBuilderSeriesTarget({
     if (candidate.length < 2) return null;
     return findExistingSeriesByName(candidate, seriesCatalog);
   }, [seriesMode, customSeriesName, seriesCatalog]);
+
+  const similarExistingSeriesForNewName = useMemo(() => {
+    if (seriesMode !== 'NEW' || matchingExistingSeriesForNewName) return [];
+    const candidate = customSeriesName.trim();
+    if (candidate.length < 2) return [];
+    return findSimilarExistingSeries({
+      typedName: candidate,
+      catalog: seriesCatalog,
+    });
+  }, [
+    seriesMode,
+    matchingExistingSeriesForNewName,
+    customSeriesName,
+    seriesCatalog,
+  ]);
 
   const suggestedSeriesForActiveTag = useMemo(
     () =>
@@ -368,12 +410,14 @@ export function useBuilderSeriesTarget({
     effectiveEpisodeNo,
     isManualEpisodeNo,
     isDuplicateEpisodeNo,
+    identityDuplicate,
     existingSeriesEpisodesCount,
     latestSeriesEpisodeNo,
     title,
     isTitleManuallyEdited,
     standardizedTitlePreview,
     matchingExistingSeriesForNewName,
+    similarExistingSeriesForNewName,
     suggestedSeriesForActiveTag,
     selectExistingSeries,
     switchToNewSeries,

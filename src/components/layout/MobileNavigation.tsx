@@ -31,7 +31,8 @@ import {
 import { computeSidebarSyncMeta } from './sidebarSyncMeta';
 import { CountUpNumber } from '../ui/CountUpNumber';
 import { StudioMemberAvatar } from '../ui/StudioMemberAvatar';
-import { WorkspaceThemeSwitcher } from './WorkspaceThemeSwitcher';
+import { ThemeAndSeasonalControls } from './ThemeAndSeasonalControls';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface MobileNavigationProps {
@@ -190,7 +191,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                 {/* Drawer Header: Brand Identity + Close Button */}
                 <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-indigo-100/70 wood:border-[#E5D9C8]">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 flex items-center justify-center shrink-0">
+                    <div className="relative w-10 h-10 flex items-center justify-center shrink-0 overflow-visible">
                       <img
                         src={logoSrc}
                         alt={`โลโก้${brand.channelName}`}
@@ -199,6 +200,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                           e.currentTarget.src = '/logo.png';
                         }}
                       />
+                      <SeasonalSlot slot="mobile-drawer-charm" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-extrabold text-slate-900 wood:text-[#2C221A] tracking-tight truncate">
@@ -284,12 +286,12 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                   )}
                 </div>
 
-                {/* Row 2: Workspace Theme Switcher */}
+                {/* Row 2: Workspace Theme Switcher & Per-Device Seasonal Hide Toggle */}
                 <div className="space-y-2">
                   <div className="px-1 text-xs font-bold text-indigo-400 wood:text-[#8C5A32]">
                     ธีมหน้าจอ
                   </div>
-                  <WorkspaceThemeSwitcher variant="mobile-drawer" />
+                  <ThemeAndSeasonalControls variant="mobile-drawer" />
                 </div>
 
                 {/* Row 3: Unified Cloud Sync & Deploy Version Card (Single Source of Truth) */}

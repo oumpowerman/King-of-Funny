@@ -36,6 +36,8 @@ import {
   sanitizeBrandProfileInput,
   sanitizeScriptTemplateInput,
 } from '../../utils/channelBrandUtils';
+import { sanitizeSeasonalSlotConfigInput } from '../../utils/seasonalThemeUtils';
+import { normalizeSeasonalTheme } from '../../constants/seasonalThemes';
 
 interface UseCMSCategoryActionsParams {
   categoryGroups: CategoryGroup[];
@@ -158,11 +160,13 @@ export function useCMSCategoryActions({
   const updateSettings = (updates: Partial<SystemSettings>) => {
     const safeUpdates: Partial<SystemSettings> = { ...updates };
 
-    // Admin-only guard for Channel Brand Identity & Script Templates
+    // Admin-only guard for Channel Brand Identity, Script Templates & Seasonal Theme
     if (!isAdmin) {
       delete safeUpdates.brandProfile;
       delete safeUpdates.scriptTemplate;
       delete safeUpdates.channelName;
+      delete safeUpdates.seasonalTheme;
+      delete safeUpdates.seasonalConfig;
     } else {
       if (safeUpdates.brandProfile) {
         const cleanBrand = sanitizeBrandProfileInput(
@@ -176,6 +180,20 @@ export function useCMSCategoryActions({
         safeUpdates.scriptTemplate = sanitizeScriptTemplateInput(
           safeUpdates.scriptTemplate
         );
+      }
+      if (safeUpdates.seasonalTheme !== undefined) {
+        safeUpdates.seasonalTheme = normalizeSeasonalTheme(
+          safeUpdates.seasonalTheme
+        );
+      }
+      if (safeUpdates.seasonalConfig !== undefined) {
+        safeUpdates.seasonalConfig = sanitizeSeasonalSlotConfigInput(
+          safeUpdates.seasonalConfig,
+          safeUpdates.seasonalTheme ?? settings.seasonalTheme
+        );
+        if (safeUpdates.seasonalTheme === undefined) {
+          safeUpdates.seasonalTheme = safeUpdates.seasonalConfig.manualTheme;
+        }
       }
     }
 

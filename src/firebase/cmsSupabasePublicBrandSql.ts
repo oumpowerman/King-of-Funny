@@ -24,6 +24,8 @@ AS $$
         ),
         'channelSubtitle', NULLIF(BTRIM(s.data->'brandProfile'->>'channelSubtitle'), ''),
         'channelLogoUrl', NULLIF(BTRIM(s.data->'brandProfile'->>'channelLogoUrl'), ''),
+        'seasonalTheme', COALESCE(NULLIF(BTRIM(s.data->>'seasonalTheme'), ''), 'NONE'),
+        'seasonalConfig', s.data->'seasonalConfig',
         'updatedAt', COALESCE(
           NULLIF(BTRIM(s.data->'brandProfile'->>'updatedAt'), ''),
           to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')

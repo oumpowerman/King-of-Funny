@@ -1,9 +1,12 @@
 import { getCmsSupabaseClient } from '../firebase/cmsSupabaseConfig';
+import { normalizeSeasonalTheme } from '../constants/seasonalThemes';
 import { PublicChannelBrandSnapshot } from '../types/channelBrand.types';
+import { SeasonalSlotConfig } from '../types/seasonalTheme.types';
 import {
   applyPublicChannelBrandSnapshot,
   sanitizeBrandProfileInput,
 } from '../utils/channelBrandUtils';
+import { sanitizeSeasonalSlotConfigInput } from '../utils/seasonalThemeUtils';
 
 let inflightPublicBrandFetch: Promise<PublicChannelBrandSnapshot | null> | null = null;
 let hasFetchedPublicBrandOnce = false;
@@ -15,10 +18,17 @@ function parseRpcPayload(raw: unknown): PublicChannelBrandSnapshot | null {
     return null;
   }
   const obj = raw as Record<string, unknown>;
+  const hasSeasonalConfig =
+    obj.seasonalConfig !== null &&
+    typeof obj.seasonalConfig === 'object' &&
+    !Array.isArray(obj.seasonalConfig);
+
   const hasAnyField =
     typeof obj.channelName === 'string' ||
     typeof obj.channelSubtitle === 'string' ||
-    typeof obj.channelLogoUrl === 'string';
+    typeof obj.channelLogoUrl === 'string' ||
+    typeof obj.seasonalTheme === 'string' ||
+    hasSeasonalConfig;
   if (!hasAnyField) return null;
 
   const clean = sanitizeBrandProfileInput({
@@ -30,10 +40,23 @@ function parseRpcPayload(raw: unknown): PublicChannelBrandSnapshot | null {
     updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : undefined,
   });
 
+  const seasonalTheme =
+    typeof obj.seasonalTheme === 'string'
+      ? normalizeSeasonalTheme(obj.seasonalTheme)
+      : undefined;
+  const seasonalConfig = hasSeasonalConfig
+    ? sanitizeSeasonalSlotConfigInput(
+        obj.seasonalConfig as Partial<SeasonalSlotConfig>,
+        seasonalTheme
+      )
+    : undefined;
+
   return {
     channelName: clean.channelName,
     channelSubtitle: clean.channelSubtitle,
     channelLogoUrl: clean.channelLogoUrl,
+    seasonalTheme,
+    seasonalConfig,
     updatedAt: clean.updatedAt,
   };
 }

@@ -8,6 +8,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildStudioRoomArchitecture } from './studioRoomArchitecture';
 import { buildStudioRoomProps, StudioPropsHandle } from './studioRoomProps';
 import { buildStudioFigurines } from './studioRoomFigurines';
+import {
+  buildChristmasStudioOverlay,
+  ChristmasStudioOverlayHandle,
+} from './christmasRoomOverlay';
+import {
+  buildNewYearStudioOverlay,
+  NewYearStudioOverlayHandle,
+} from './newYearRoomOverlay';
 
 export type StudioCameraViewMode = 'ROOM' | 'MONITOR' | 'ENTER_STUDIO';
 export type StudioHoverTarget = 'MONITOR' | 'LAMP' | null;
@@ -16,6 +24,8 @@ interface StudioRoom3DCanvasProps {
   viewMode: StudioCameraViewMode;
   initialViewMode?: StudioCameraViewMode;
   isLampOn: boolean;
+  isChristmasMode?: boolean;
+  isNewYearMode?: boolean;
   channelName: string;
   channelSubtitle: string;
   logoSrc?: string;
@@ -55,6 +65,8 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
   viewMode,
   initialViewMode,
   isLampOn,
+  isChristmasMode = false,
+  isNewYearMode = false,
   channelName,
   channelSubtitle,
   logoSrc,
@@ -67,11 +79,17 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const propsHandleRef = useRef<StudioPropsHandle | null>(null);
+  const christmasOverlayRef = useRef<ChristmasStudioOverlayHandle | null>(null);
+  const newYearOverlayRef = useRef<NewYearStudioOverlayHandle | null>(null);
   const mountInitialModeRef = useRef<StudioCameraViewMode>(initialViewMode ?? viewMode);
+  const initialChristmasRef = useRef<boolean>(isChristmasMode);
+  const initialNewYearRef = useRef<boolean>(isNewYearMode);
 
   const stateRef = useRef({
     viewMode,
     isLampOn,
+    isChristmasMode,
+    isNewYearMode,
     reducedMotion,
     onSelectMonitor,
     onToggleLamp,
@@ -84,6 +102,8 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
     stateRef.current = {
       viewMode,
       isLampOn,
+      isChristmasMode,
+      isNewYearMode,
       reducedMotion,
       onSelectMonitor,
       onToggleLamp,
@@ -91,9 +111,13 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       onFirstFrameRendered,
       onWebGlFallback,
     };
+    christmasOverlayRef.current?.setVisible(isChristmasMode);
+    newYearOverlayRef.current?.setVisible(isNewYearMode);
   }, [
     viewMode,
     isLampOn,
+    isChristmasMode,
+    isNewYearMode,
     reducedMotion,
     onSelectMonitor,
     onToggleLamp,
@@ -193,6 +217,14 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
 
     const figurines = buildStudioFigurines();
     scene.add(figurines.group);
+
+    const christmasOverlay = buildChristmasStudioOverlay(initialChristmasRef.current);
+    christmasOverlayRef.current = christmasOverlay;
+    scene.add(christmasOverlay.group);
+
+    const newYearOverlay = buildNewYearStudioOverlay(initialNewYearRef.current);
+    newYearOverlayRef.current = newYearOverlay;
+    scene.add(newYearOverlay.group);
 
     // =======================================================================
     // Pixar High-Contrast Warm/Cool Lighting Rig (<= 2 Shadow Casters)
@@ -650,6 +682,8 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
 
         // Playful figurine subtle idle life
         figurines.animate(elapsedSec);
+        christmasOverlay.animate(elapsedSec);
+        newYearOverlay.animate(elapsedSec);
       }
 
       const dustMat = architecture.dustPoints.material as THREE.PointsMaterial;
@@ -692,9 +726,13 @@ export const StudioRoom3DCanvas: React.FC<StudioRoom3DCanvasProps> = ({
       window.removeEventListener('resize', handleResize);
 
       propsHandleRef.current = null;
+      christmasOverlayRef.current = null;
+      newYearOverlayRef.current = null;
       bloomPass?.dispose();
       composer?.dispose();
       composerTarget?.dispose();
+      christmasOverlay.dispose();
+      newYearOverlay.dispose();
       figurines.dispose();
       architecture.dispose();
       props.dispose();

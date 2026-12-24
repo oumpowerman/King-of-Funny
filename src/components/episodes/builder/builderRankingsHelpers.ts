@@ -1,5 +1,6 @@
 import { CategoryMatrixStat } from '../../../context/CMSContext';
 import {
+  Episode,
   EpisodeProductionTarget,
   EpisodeRankingSlot,
 } from '../../../types/episode.types';
@@ -7,6 +8,7 @@ import { ComputedFootage } from '../../../types/footage.types';
 import { CategoryTag } from '../../../types/tag.types';
 import {
   MixRecipeId,
+  analyzeEpisodeCollisions,
   generateSmartMixByRecipe,
 } from '../../../utils/collisionDetector';
 import { extractDefaultRankFields } from '../../../utils/episodeScriptGenerator';
@@ -180,6 +182,77 @@ export function buildRankingsFromCustomMixOutcomes(params: {
   });
 }
 
+/**
+ * Evaluates a candidate 5-rank lineup against historical episodes using a prebuilt inverted index.
+ * Returns 0 when free of single-episode >= 60% similarity and 2-episode >= 4/5 scattered overlap.
+ */
+export function scoreRankingsCollisionPenalty(params: {
+  rankings: EpisodeRankingSlot[];
+  computedFootageMap: Record<string, ComputedFootage>;
+  episodes: Episode[];
+  footageToEpisodeIndex?: Map<string, { episode: Episode; rank: number }[]>;
+}): number {
+  const { rankings, computedFootageMap, episodes, footageToEpisodeIndex } = params;
+  const report = analyzeEpisodeCollisions(
+    rankings,
+    computedFootageMap,
+    episodes,
+    null,
+    footageToEpisodeIndex
+  );
+  let penalty = 0;
+  if (report.topSimilarityMatch && report.topSimilarityMatch.similarityPercentage >= 60) {
+    penalty += 1000 + report.topSimilarityMatch.similarityPercentage * 10;
+  }
+  if (report.topScatteredOverlap) {
+    penalty += 500 + report.topScatteredOverlap.combinedSharedCount * 20;
+  }
+  penalty += report.pairwiseCollisions.length * 10;
+  return penalty;
+}
+
+export function buildCustomSlotMixWithRetry(params: {
+  runOnce: () => CustomSlotMixResult;
+  existingRankings: EpisodeRankingSlot[];
+  computedFootageMap: Record<string, ComputedFootage>;
+  episodes: Episode[];
+  footageToEpisodeIndex?: Map<string, { episode: Episode; rank: number }[]>;
+  maxAttempts?: number;
+}): { mixResult: CustomSlotMixResult; nextRankings: EpisodeRankingSlot[] } {
+  const {
+    runOnce,
+    existingRankings,
+    computedFootageMap,
+    episodes,
+    footageToEpisodeIndex,
+    maxAttempts = 5,
+  } = params;
+
+  const evalAttempt = () => {
+    const mixResult = runOnce();
+    const nextRankings = buildRankingsFromCustomMixOutcomes({
+      mixResult,
+      existingRankings,
+    });
+    const penalty = scoreRankingsCollisionPenalty({
+      rankings: nextRankings,
+      computedFootageMap,
+      episodes,
+      footageToEpisodeIndex,
+    });
+    return { mixResult, nextRankings, penalty };
+  };
+
+  let best = evalAttempt();
+  for (let i = 1; i < maxAttempts && best.penalty >= 500; i++) {
+    const next = evalAttempt();
+    if (next.penalty < best.penalty) {
+      best = next;
+    }
+  }
+  return { mixResult: best.mixResult, nextRankings: best.nextRankings };
+}
+
 export function buildRecipeRankingsAndNotice(params: {
   computedFootage: ComputedFootage[];
   recipeId: MixRecipeId;
@@ -192,6 +265,9 @@ export function buildRecipeRankingsAndNotice(params: {
   existingRankings?: EpisodeRankingSlot[];
   lockedRanks?: Partial<Record<RankNumber, boolean>>;
   computedFootageMap?: Record<string, ComputedFootage>;
+  episodes?: Episode[];
+  footageToEpisodeIndex?: Map<string, { episode: Episode; rank: number }[]>;
+  maxAutoRetryAttempts?: number;
 }): {
   nextRankings: EpisodeRankingSlot[];
   shortfallNotice: RecipeShortfallNotice | null;
@@ -208,6 +284,9 @@ export function buildRecipeRankingsAndNotice(params: {
     existingRankings,
     lockedRanks,
     computedFootageMap,
+    episodes,
+    footageToEpisodeIndex,
+    maxAutoRetryAttempts = 5,
   } = params;
 
   const targetTags = effectiveAllowCross ? [] : [tagId, ...cleanFacets];
@@ -224,43 +303,72 @@ export function buildRecipeRankingsAndNotice(params: {
     }
   }
 
-  const autoPicked = generateSmartMixByRecipe(
-    computedFootage,
-    recipeId,
-    targetTags,
-    effectiveAllowCross,
-    mode,
-    combinedExclude
-  );
+  const buildSingleAttempt = (): EpisodeRankingSlot[] => {
+    const autoPicked = generateSmartMixByRecipe(
+      computedFootage,
+      recipeId,
+      targetTags,
+      effectiveAllowCross,
+      mode,
+      combinedExclude
+    );
 
-  let nextRankings: EpisodeRankingSlot[];
-  if (lockedFootages.length > 0 && existingRankings) {
-    let pickIdx = 0;
-    nextRankings = RANK_ORDER_1_TO_5.map((rankNum) => {
-      const existingSlot = existingRankings.find((s) => s.rank === rankNum);
-      if (lockedRanks?.[rankNum] && existingSlot?.footageId) {
-        return existingSlot;
-      }
-      const picked = autoPicked[pickIdx++] || null;
-      const defaults = extractDefaultRankFields(picked);
-      return {
-        rank: rankNum,
-        footageId: picked ? picked.id : null,
-        rankTitle: defaults.rankTitle,
-        punchlineNote: defaults.punchlineNote,
-        mascotScript: picked
-          ? `อันดับที่ ${rankNum}: ${picked.mascotNotes || picked.title}`
-          : '',
-        snapshotNote: picked
-          ? picked.cooldownStatus === 'NEW_UNTOUCHED'
-            ? 'ฟุตใหม่แกะกล่อง'
-            : `วนใช้หลังพัก ${picked.daysSinceLastUsed ?? 0} วัน`
-          : '',
-        isCallbackSlot: false,
-      };
+    if (lockedFootages.length > 0 && existingRankings) {
+      let pickIdx = 0;
+      return RANK_ORDER_1_TO_5.map((rankNum) => {
+        const existingSlot = existingRankings.find((s) => s.rank === rankNum);
+        if (lockedRanks?.[rankNum] && existingSlot?.footageId) {
+          return existingSlot;
+        }
+        const picked = autoPicked[pickIdx++] || null;
+        const defaults = extractDefaultRankFields(picked);
+        return {
+          rank: rankNum,
+          footageId: picked ? picked.id : null,
+          rankTitle: defaults.rankTitle,
+          punchlineNote: defaults.punchlineNote,
+          mascotScript: picked
+            ? `อันดับที่ ${rankNum}: ${picked.mascotNotes || picked.title}`
+            : '',
+          snapshotNote: picked
+            ? picked.cooldownStatus === 'NEW_UNTOUCHED'
+              ? 'ฟุตใหม่แกะกล่อง'
+              : `วนใช้หลังพัก ${picked.daysSinceLastUsed ?? 0} วัน`
+            : '',
+          isCallbackSlot: false,
+        };
+      });
+    }
+    return buildRankingsFromPickedFootage(autoPicked);
+  };
+
+  const canEvaluateCollision = Boolean(
+    episodes && episodes.length > 0 && computedFootageMap
+  );
+  const attempts = canEvaluateCollision ? Math.max(1, maxAutoRetryAttempts) : 1;
+
+  let nextRankings = buildSingleAttempt();
+  if (canEvaluateCollision && computedFootageMap && episodes) {
+    let bestPenalty = scoreRankingsCollisionPenalty({
+      rankings: nextRankings,
+      computedFootageMap,
+      episodes,
+      footageToEpisodeIndex,
     });
-  } else {
-    nextRankings = buildRankingsFromPickedFootage(autoPicked);
+
+    for (let attempt = 1; attempt < attempts && bestPenalty >= 500; attempt++) {
+      const candidateRankings = buildSingleAttempt();
+      const penalty = scoreRankingsCollisionPenalty({
+        rankings: candidateRankings,
+        computedFootageMap,
+        episodes,
+        footageToEpisodeIndex,
+      });
+      if (penalty < bestPenalty) {
+        bestPenalty = penalty;
+        nextRankings = candidateRankings;
+      }
+    }
   }
 
   const filledCount = nextRankings.filter((s) => Boolean(s.footageId)).length;

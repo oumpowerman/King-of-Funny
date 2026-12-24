@@ -29,6 +29,7 @@ import {
   TagLiveStockSummary,
   TierSubCategoryGroup,
 } from './builder.types';
+import { SimilarSeriesSuggestion } from '../../../utils/episodeGuardEngine';
 import { BuilderSeriesSelectorBar } from './BuilderSeriesSelectorBar';
 import { BuilderTierColumn } from './BuilderTierColumn';
 
@@ -72,6 +73,7 @@ interface BuilderStep1CategoryTargetProps {
   existingSeriesEpisodesCount: number;
   latestSeriesEpisodeNo: number;
   matchingExistingSeriesForNewName: BuilderSeriesCatalogItem | null;
+  similarExistingSeriesForNewName?: SimilarSeriesSuggestion[];
   suggestedSeriesForActiveTag: BuilderSeriesCatalogItem[];
   onSelectExistingSeries: (seriesKey: string) => void;
   onSwitchToNewSeries: (initialName?: string) => void;
@@ -117,6 +119,7 @@ export const BuilderStep1CategoryTarget: React.FC<
   existingSeriesEpisodesCount,
   latestSeriesEpisodeNo,
   matchingExistingSeriesForNewName,
+  similarExistingSeriesForNewName = [],
   suggestedSeriesForActiveTag,
   onSelectExistingSeries,
   onSwitchToNewSeries,
@@ -367,6 +370,7 @@ export const BuilderStep1CategoryTarget: React.FC<
                 existingSeriesEpisodesCount={existingSeriesEpisodesCount}
                 latestSeriesEpisodeNo={latestSeriesEpisodeNo}
                 matchingExistingSeriesForNewName={matchingExistingSeriesForNewName}
+                similarExistingSeriesForNewName={similarExistingSeriesForNewName}
                 suggestedSeriesForActiveTag={suggestedSeriesForActiveTag}
                 onSelectExistingSeries={onSelectExistingSeries}
                 onSwitchToNewSeries={onSwitchToNewSeries}

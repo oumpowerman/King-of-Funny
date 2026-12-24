@@ -84,6 +84,9 @@ export const EpisodeBuilderView: React.FC = () => {
 
     duplicateSubcategories,
     validationReport,
+    lookbackViolations,
+    missingSelectedSlots,
+    clearMissingSelectedSlots,
     duplicateConfirmModalOpen,
     setDuplicateConfirmModalOpen,
 
@@ -133,11 +136,13 @@ export const EpisodeBuilderView: React.FC = () => {
     effectiveEpisodeNo,
     isManualEpisodeNo,
     isDuplicateEpisodeNo,
+    identityDuplicate,
     existingSeriesEpisodesCount,
     latestSeriesEpisodeNo,
     isTitleManuallyEdited,
     standardizedTitlePreview,
     matchingExistingSeriesForNewName,
+    similarExistingSeriesForNewName,
     suggestedSeriesForActiveTag,
     handleSelectExistingSeriesInStep1,
     handleSelectExistingSeriesInStep3,
@@ -170,6 +175,10 @@ export const EpisodeBuilderView: React.FC = () => {
     outroMascotScript,
     setOutroMascotScript,
     previewMasterFileName,
+    serverSaveFeedback,
+    clearServerSaveFeedback,
+    handleApplySuggestedNextEpisodeNo,
+    isSavingEpisode,
     handleSaveEpisode,
     performActualSave,
     newlyCreatedEpisode,
@@ -239,6 +248,7 @@ export const EpisodeBuilderView: React.FC = () => {
         existingSeriesEpisodesCount={existingSeriesEpisodesCount}
         latestSeriesEpisodeNo={latestSeriesEpisodeNo}
         matchingExistingSeriesForNewName={matchingExistingSeriesForNewName}
+        similarExistingSeriesForNewName={similarExistingSeriesForNewName}
         suggestedSeriesForActiveTag={suggestedSeriesForActiveTag}
         onSelectExistingSeries={handleSelectExistingSeriesInStep1}
         onSwitchToNewSeries={switchToNewSeries}
@@ -253,6 +263,7 @@ export const EpisodeBuilderView: React.FC = () => {
         <CollisionWarningBanner
           report={validationReport}
           selectedCount={selectedFootageIds.length}
+          lookbackViolations={lookbackViolations}
         />
       )}
 
@@ -265,6 +276,7 @@ export const EpisodeBuilderView: React.FC = () => {
         computedFootageMap={computedFootageMap}
         selectedFootageIds={selectedFootageIds}
         validationReport={validationReport}
+        lookbackViolations={lookbackViolations}
         activeSlotRank={activeSlotRank}
         onActivatePickerSlot={setActiveSlotRank}
         onClearSlotByRank={clearSlotByRank}
@@ -375,6 +387,14 @@ export const EpisodeBuilderView: React.FC = () => {
         effectiveEpisodeNo={effectiveEpisodeNo}
         isManualEpisodeNo={isManualEpisodeNo}
         isDuplicateEpisodeNo={isDuplicateEpisodeNo}
+        identityDuplicate={identityDuplicate}
+        lookbackViolations={lookbackViolations}
+        missingSelectedSlots={missingSelectedSlots}
+        onClearMissingSelectedSlots={clearMissingSelectedSlots}
+        serverSaveFeedback={serverSaveFeedback}
+        onDismissServerSaveFeedback={clearServerSaveFeedback}
+        onApplySuggestedNextEpisodeNo={handleApplySuggestedNextEpisodeNo}
+        isSavingEpisode={isSavingEpisode}
         existingSeriesEpisodesCount={existingSeriesEpisodesCount}
         latestSeriesEpisodeNo={latestSeriesEpisodeNo}
         matchingExistingSeriesForNewName={matchingExistingSeriesForNewName}
@@ -407,13 +427,15 @@ export const EpisodeBuilderView: React.FC = () => {
         onSubmitEpisode={handleSaveEpisode}
       />
 
-      {/* Duplicate / High-Similarity Episode Confirmation Modal (>= 60% / 3+ clips) */}
+      {/* Duplicate / High-Similarity / Scattered / Lookback Confirmation Modal */}
       <DuplicateEpisodeConfirmModal
         isOpen={duplicateConfirmModalOpen}
         topSimilarityMatch={validationReport.topSimilarityMatch}
         similarityMatches={validationReport.similarityMatches}
+        scatteredOverlaps={validationReport.scatteredOverlaps}
+        lookbackViolations={lookbackViolations}
         onClose={() => setDuplicateConfirmModalOpen(false)}
-        onConfirmSave={performActualSave}
+        onConfirmSave={() => void performActualSave()}
       />
 
       {/* Post-Save Success Modal */}

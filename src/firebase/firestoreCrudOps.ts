@@ -40,7 +40,8 @@ import { enqueueConflictItem, removeConflictItem } from '../services/cmsConflict
 
 async function executeWithOutboxFallback<T = void>(
   cloudAction: () => Promise<T>,
-  fallbackOps: OutboxEnqueueInput[]
+  fallbackOps: OutboxEnqueueInput[],
+  options?: { skipOutboxOnError?: boolean }
 ): Promise<T> {
   try {
     const result = await cloudAction();
@@ -54,20 +55,27 @@ async function executeWithOutboxFallback<T = void>(
     return result;
   } catch (err) {
     if (isCmsVersionConflictError(err)) {
-      // Never blindly retry a 409 version conflict or duplicate-ID create collision in the offline outbox
+      // Never blindly retry a 409 version conflict, duplicate-ID collision, or episode identity collision in the offline outbox
       void removeOutboxOperations(
         fallbackOps.map((op) => ({
           collection: op.collection,
           entityId: op.entityId,
         }))
       );
-      if (err.conflict.reason !== 'ID_ALREADY_EXISTS') {
+      if (
+        err.conflict.reason !== 'ID_ALREADY_EXISTS' &&
+        err.conflict.reason !== 'EPISODE_DUPLICATE_IDENTITY'
+      ) {
         enqueueConflictItem(err.conflict);
       }
       throw err;
     }
     if (isQuotaExhaustedError(err)) {
       markFirestoreQuotaExhausted(true);
+    }
+    if (options?.skipOutboxOnError) {
+      // Fail-closed operations must not silently queue broken/unverified records into the offline outbox
+      throw err;
     }
     const errMsg = err instanceof Error ? err.message : String(err || '');
     await enqueueOutboxOperations(
@@ -539,6 +547,8 @@ export async function saveEpisode(
       ? episode.version
       : null;
 
+  const skipOutboxOnError = Boolean(options?.failClosed || options?.requireNew);
+
   return executeWithOutboxFallback(
     async () => {
       let commitMeta: VersionGuardCommitMeta | undefined;
@@ -550,6 +560,11 @@ export async function saveEpisode(
           options
         );
       } else {
+        if (options?.failClosed) {
+          throw new Error(
+            'ยังไม่ได้เชื่อมต่อฐานข้อมูลกลาง Supabase สำหรับตรวจสอบและบันทึกตอนแบบกันชนกัน กรุณาตรวจสอบการตั้งค่าแล้วลองใหม่'
+          );
+        }
         const docRef = doc(db, 'episodes', episode.id);
         await setDoc(
           docRef,
@@ -575,7 +590,8 @@ export async function saveEpisode(
         payload: basePayload,
         expectedVersion,
       },
-    ]
+    ],
+    { skipOutboxOnError }
   );
 }
 

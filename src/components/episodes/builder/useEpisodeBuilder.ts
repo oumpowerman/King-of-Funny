@@ -83,8 +83,10 @@ export function useEpisodeBuilder() {
     () =>
       rankings
         .map((r) => r.footageId)
-        .filter((id): id is string => Boolean(id)),
-    [rankings]
+        .filter(
+          (id): id is string => id !== null && Boolean(computedFootageMap[id])
+        ),
+    [rankings, computedFootageMap]
   );
 
   const selectedFootageObjects = useMemo(
@@ -143,12 +145,14 @@ export function useEpisodeBuilder() {
     effectiveEpisodeNo,
     isManualEpisodeNo,
     isDuplicateEpisodeNo,
+    identityDuplicate,
     existingSeriesEpisodesCount,
     latestSeriesEpisodeNo,
     title,
     isTitleManuallyEdited,
     standardizedTitlePreview,
     matchingExistingSeriesForNewName,
+    similarExistingSeriesForNewName,
     suggestedSeriesForActiveTag,
     selectExistingSeries,
     switchToNewSeries,
@@ -242,6 +246,9 @@ export function useEpisodeBuilder() {
   const step3 = useBuilderStep3SaveAndMetadata({
     nextEpisodeId,
     title,
+    isTitleManuallyEdited,
+    setTitle: handleUserChangeTitle,
+    setEpisodeNo,
     selectedGroupId,
     mainCategoryTagId,
     effectiveEpisodeNo,
@@ -253,8 +260,11 @@ export function useEpisodeBuilder() {
     targetSubcategoryId,
     rankings,
     selectedFootageIds,
+    missingSelectedSlots: step2.missingSelectedSlots,
     computedFootageMap,
     validationReport: step2.validationReport,
+    identityDuplicate,
+    lookbackViolations: step2.lookbackViolations,
     activeRecipe: step2.activeRecipe,
     saveEpisode,
     selectExistingSeries,
@@ -354,6 +364,9 @@ export function useEpisodeBuilder() {
 
     duplicateSubcategories: step2.duplicateSubcategories,
     validationReport: step2.validationReport,
+    lookbackViolations: step2.lookbackViolations,
+    missingSelectedSlots: step2.missingSelectedSlots,
+    clearMissingSelectedSlots: step2.clearMissingSelectedSlots,
     duplicateConfirmModalOpen: step3.duplicateConfirmModalOpen,
     setDuplicateConfirmModalOpen: step3.setDuplicateConfirmModalOpen,
 
@@ -405,11 +418,13 @@ export function useEpisodeBuilder() {
     effectiveEpisodeNo,
     isManualEpisodeNo,
     isDuplicateEpisodeNo,
+    identityDuplicate,
     existingSeriesEpisodesCount,
     latestSeriesEpisodeNo,
     isTitleManuallyEdited,
     standardizedTitlePreview,
     matchingExistingSeriesForNewName,
+    similarExistingSeriesForNewName,
     suggestedSeriesForActiveTag,
     handleSelectExistingSeriesInStep1: step1.handleSelectExistingSeriesInStep1,
     handleSelectExistingSeriesInStep3: step3.handleSelectExistingSeriesInStep3,
@@ -442,6 +457,10 @@ export function useEpisodeBuilder() {
     outroMascotScript: step3.outroMascotScript,
     setOutroMascotScript: step3.setOutroMascotScript,
     previewMasterFileName: step3.previewMasterFileName,
+    serverSaveFeedback: step3.serverSaveFeedback,
+    clearServerSaveFeedback: step3.clearServerSaveFeedback,
+    handleApplySuggestedNextEpisodeNo: step3.handleApplySuggestedNextEpisodeNo,
+    isSavingEpisode: step3.isSavingEpisode,
     handleSaveEpisode: step3.handleSaveEpisode,
     performActualSave: step3.performActualSave,
 

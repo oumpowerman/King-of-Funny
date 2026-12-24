@@ -5,6 +5,7 @@ import {
   ChannelBrandProfile,
   ChannelScriptTemplate,
 } from './channelBrand.types';
+import { SeasonalSlotConfig, SeasonalThemeId } from './seasonalTheme.types';
 
 export type TagGroupType = 'THEME' | 'PERSON' | 'ACTION' | 'GENERAL' | string;
 export type CategoryTier = 1 | 2 | 3;
@@ -136,6 +137,8 @@ export interface SystemSettings {
   productionToolLinks?: ProductionToolLinksMap;
   brandProfile?: ChannelBrandProfile;
   scriptTemplate?: ChannelScriptTemplate;
+  seasonalTheme?: SeasonalThemeId;
+  seasonalConfig?: SeasonalSlotConfig;
   driveLinkAudit?: import('./driveLinkAudit.types').DriveLinkAuditReport;
 }
 

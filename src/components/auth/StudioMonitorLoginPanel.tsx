@@ -21,6 +21,7 @@ import {
 } from '../../firebase/cmsSupabaseConfig';
 import { LegalRouteKind } from '../../constants/legalDocuments';
 import { ChannelBrandProfile } from '../../types/channelBrand.types';
+import { SeasonalSlot } from '../seasonal/SeasonalSlot';
 
 interface StudioMonitorLoginPanelProps {
   brand: ChannelBrandProfile;
@@ -163,6 +164,7 @@ export const StudioMonitorLoginPanel: React.FC<StudioMonitorLoginPanelProps> = (
     <div className="w-full max-w-[440px] space-y-3.5">
       {/* Monitor Frame Surface (Solid High-Contrast Dark Studio OS) */}
       <div className="rounded-2xl bg-[#101626]/95 border border-amber-400/25 shadow-2xl shadow-black/60 overflow-hidden">
+        <SeasonalSlot slot="login-monitor-header" />
         {/* Studio OS Top Window Bar */}
         <div className="px-4 py-2.5 bg-[#0b101d] border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
@@ -190,16 +192,19 @@ export const StudioMonitorLoginPanel: React.FC<StudioMonitorLoginPanelProps> = (
         <div className="p-5 sm:p-7 space-y-4 sm:space-y-5">
           {/* Dynamic Channel Brand Header */}
           <div className="flex items-center gap-3.5 pb-4 border-b border-white/10">
-            <div className="w-12 h-12 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
-              <img
-                src={logoSrc}
-                alt={brand.channelName}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain rounded-lg"
-                onError={(e) => {
-                  e.currentTarget.src = '/logo.png';
-                }}
-              />
+            <div className="relative w-12 h-12 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center p-1.5 shrink-0 overflow-visible">
+              <div className="w-full h-full overflow-hidden rounded-lg flex items-center justify-center">
+                <img
+                  src={logoSrc}
+                  alt={brand.channelName}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain rounded-lg"
+                  onError={(e) => {
+                    e.currentTarget.src = '/logo.png';
+                  }}
+                />
+              </div>
+              <SeasonalSlot slot="login-brand-charm" />
             </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-base font-bold text-white tracking-tight truncate">

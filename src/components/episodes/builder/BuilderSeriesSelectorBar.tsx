@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertOctagon,
   AlertTriangle,
   Check,
   ChevronDown,
   FolderPlus,
+  History,
   Library,
   Minus,
   Plus,
@@ -12,6 +14,10 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import {
+  EpisodeIdentityDuplicateResult,
+  SimilarSeriesSuggestion,
+} from '../../../utils/episodeGuardEngine';
 import { BuilderSeriesCatalogItem, BuilderSeriesMode } from './builder.types';
 import {
   buildCanonicalSeriesTitle,
@@ -32,7 +38,10 @@ interface BuilderSeriesSelectorBarProps {
   existingSeriesEpisodesCount: number;
   latestSeriesEpisodeNo: number;
   matchingExistingSeriesForNewName: BuilderSeriesCatalogItem | null;
+  similarExistingSeriesForNewName?: SimilarSeriesSuggestion[];
   suggestedSeriesForActiveTag?: BuilderSeriesCatalogItem[];
+  identityDuplicate?: EpisodeIdentityDuplicateResult;
+  lookbackViolationsCount?: number;
   nextEpisodeId?: string;
   onSelectExistingSeries: (seriesKey: string) => void;
   onSwitchToNewSeries: (initialName?: string) => void;
@@ -60,7 +69,10 @@ export const BuilderSeriesSelectorBar: React.FC<
   existingSeriesEpisodesCount,
   latestSeriesEpisodeNo,
   matchingExistingSeriesForNewName,
+  similarExistingSeriesForNewName = [],
   suggestedSeriesForActiveTag = [],
+  identityDuplicate,
+  lookbackViolationsCount = 0,
   nextEpisodeId,
   onSelectExistingSeries,
   onSwitchToNewSeries,
@@ -448,9 +460,48 @@ export const BuilderSeriesSelectorBar: React.FC<
           </div>
         )}
 
+        {/* Fuzzy Near-Duplicate Series Hint when typing in NEW mode */}
+        {!isExistingTabActive &&
+          !matchingExistingSeriesForNewName &&
+          similarExistingSeriesForNewName.length > 0 && (
+            <div className="px-2.5 py-2 rounded-xl bg-amber-50/85 border border-amber-200/90 text-[11px] text-amber-900 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>ชื่อคล้ายซีรีส์เดิมในคลัง:</span>
+              </div>
+              <div className="space-y-1">
+                {similarExistingSeriesForNewName.map(
+                  ({ item, similarityPercent }) => (
+                    <div
+                      key={item.seriesKey}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <strong className="truncate max-w-[240px]">
+                          {item.fullSeriesTitle}
+                        </strong>
+                        <span className="font-mono tabular-nums text-amber-700 shrink-0">
+                          ({similarityPercent}% · ล่าสุด EP.{item.maxEpisodeNo})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectExistingSeries(item.seriesKey)}
+                        className="px-2.5 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        ใช้ซีรีส์นี้ → EP.{item.nextEpisodeNo}
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
         {/* Contextual 1-click Suggestion when in NEW mode */}
         {!isExistingTabActive &&
           !matchingExistingSeriesForNewName &&
+          similarExistingSeriesForNewName.length === 0 &&
           suggestedSeriesForActiveTag.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
               <span className="inline-flex items-center gap-1 font-semibold text-indigo-800">
@@ -584,7 +635,7 @@ export const BuilderSeriesSelectorBar: React.FC<
                 }}
                 className={`w-full pl-9 pr-2 py-2 text-xs sm:text-sm font-mono tabular-nums font-extrabold bg-white/90 border rounded-xl focus:outline-none text-center ${
                   isDuplicateEpisodeNo
-                    ? 'border-amber-300 text-amber-800 bg-amber-50/80'
+                    ? 'border-rose-300 text-rose-800 bg-rose-50/85'
                     : 'border-indigo-200/90 focus:border-indigo-400 text-slate-900'
                 }`}
               />
@@ -604,25 +655,43 @@ export const BuilderSeriesSelectorBar: React.FC<
         </div>
       </div>
 
-      {/* Duplicate EP Warning */}
+      {/* Hard-Block Duplicate EP Warning */}
       {isDuplicateEpisodeNo && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200/90 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50/95 border border-rose-200/90 text-xs text-rose-900">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>
-              มี <strong>EP.{effectiveEpisodeNo}</strong> แล้ว (ล่าสุด EP.
-              {latestSeriesEpisodeNo})
+            <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="font-semibold">
+              {identityDuplicate?.isNumberDuplicate &&
+              identityDuplicate.duplicateMessage ? (
+                identityDuplicate.duplicateMessage
+              ) : (
+                <>
+                  ล็อคการบันทึก: มี <strong>EP.{effectiveEpisodeNo}</strong>{' '}
+                  แล้ว (ล่าสุด EP.{latestSeriesEpisodeNo})
+                </>
+              )}
             </span>
           </div>
           {onResetAutoEpisodeNo && (
             <button
               type="button"
               onClick={onResetAutoEpisodeNo}
-              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               เปลี่ยนเป็น EP.{autoEpisodeNo}
             </button>
           )}
+        </div>
+      )}
+
+      {/* Lookback Alert if chosen series conflicts with selected 5 clips */}
+      {lookbackViolationsCount > 0 && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200/90 text-xs text-amber-900">
+          <History className="w-4 h-4 text-amber-600 shrink-0" />
+          <span className="font-semibold tabular-nums">
+            พบฟุตเทจ {lookbackViolationsCount} อันดับซ้ำกับ 5 คลิปล่าสุดของซีรีส์นี้
+            (ตรวจสอบด้านบนหรือเปลี่ยนฟุตก่อนบันทึก)
+          </span>
         </div>
       )}
     </div>

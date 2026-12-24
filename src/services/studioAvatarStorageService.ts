@@ -27,7 +27,11 @@ export function resetStudioAvatarsBucketProbe(): void {
 
 function sanitizeOwnerFolder(ownerFolder: string): string {
   const trimmed = ownerFolder.trim();
-  if (trimmed === 'admin-staged' || trimmed === 'brand-logo') {
+  if (
+    trimmed === 'admin-staged' ||
+    trimmed === 'brand-logo' ||
+    trimmed === 'seasonal-gimmicks'
+  ) {
     return trimmed;
   }
   if (UUID_REGEX.test(trimmed)) {

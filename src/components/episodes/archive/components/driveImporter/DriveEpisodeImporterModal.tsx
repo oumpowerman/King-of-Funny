@@ -8,6 +8,7 @@ import {
   Save,
 } from 'lucide-react';
 import { BaseModal } from '../../../../ui/BaseModal';
+import { DuplicateEpisodeConfirmModal } from '../../../builder/DuplicateEpisodeConfirmModal';
 import {
   DriveImporterStep,
   useDriveEpisodeImporter,
@@ -141,11 +142,13 @@ export const DriveEpisodeImporterModal: React.FC<
     }
 
     if (vm.step === 'METADATA') {
+      const hasMissingVault = vm.missingSelectedVaultSlots.length > 0;
       const canSave =
         !vm.isSaving &&
         vm.filledRanksCount >= 1 &&
         vm.title.trim().length > 0 &&
         !vm.duplicateCheck.hasDuplicate &&
+        !hasMissingVault &&
         (vm.masterMode !== 'UPLOAD_FILE' || Boolean(vm.masterLocalFile));
 
       return (
@@ -163,10 +166,12 @@ export const DriveEpisodeImporterModal: React.FC<
           <button
             type="button"
             disabled={!canSave}
-            onClick={() => void vm.handleSaveEpisodeFromDrive()}
+            onClick={() => vm.handleSaveEpisodeFromDrive()}
             title={
               vm.duplicateCheck.hasDuplicate
-                ? 'พบ EP ซ้ำในซีรีส์ กรุณาแก้เลขตอนหรือชื่อตอนก่อนบันทึก'
+                ? 'พบ EP หรือชื่อตอนซ้ำ กรุณาแก้ไขก่อนบันทึก'
+                : hasMissingVault
+                ? 'พบฟุตเทจในสล็อตที่ถูกลบออกจากคลังแล้ว'
                 : undefined
             }
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer shadow-2xs"
@@ -181,6 +186,8 @@ export const DriveEpisodeImporterModal: React.FC<
                 ? 'กำลังบันทึก...'
                 : vm.duplicateCheck.hasDuplicate
                 ? 'EP ซ้ำ · แก้ไขก่อนบันทึก'
+                : hasMissingVault
+                ? 'มีฟุตที่ถูกลบ · แก้ไขก่อนบันทึก'
                 : `สร้าง EP (${vm.filledRanksCount} อันดับ)`}
             </span>
           </button>
@@ -202,19 +209,20 @@ export const DriveEpisodeImporterModal: React.FC<
   })();
 
   return (
-    <BaseModal
-      isOpen={isOpen}
-      onClose={vm.isSaving ? () => undefined : onClose}
-      closeOnBackdropClick={!vm.isSaving}
-      closeOnEsc={!vm.isSaving}
-      maxWidthClass="max-w-5xl"
-      heightClass="h-[92dvh] max-h-[92dvh] sm:h-[86dvh] sm:max-h-[86dvh]"
-      icon={<FolderPlus className="w-4 h-4" />}
-      title="สร้างคลิปจาก Google Drive & คลังระบบ"
-      subtitle="ดึงฟุตจากโฟลเดอร์ Drive คละและสลับใช้ฟุตที่มีในคลังระบบได้ยืดหยุ่น 1–5 อันดับ"
-      headerContent={headerContent}
-      footer={footer}
-    >
+    <>
+      <BaseModal
+        isOpen={isOpen}
+        onClose={vm.isSaving ? () => undefined : onClose}
+        closeOnBackdropClick={!vm.isSaving && !vm.isSoftConfirmModalOpen}
+        closeOnEsc={!vm.isSaving && !vm.isSoftConfirmModalOpen}
+        maxWidthClass="max-w-5xl"
+        heightClass="h-[92dvh] max-h-[92dvh] sm:h-[86dvh] sm:max-h-[86dvh]"
+        icon={<FolderPlus className="w-4 h-4" />}
+        title="สร้างคลิปจาก Google Drive & คลังระบบ"
+        subtitle="ดึงฟุตจากโฟลเดอร์ Drive คละและสลับใช้ฟุตที่มีในคลังระบบได้ยืดหยุ่น 1–5 อันดับ"
+        headerContent={headerContent}
+        footer={footer}
+      >
       {vm.step === 'SCAN' && (
         <DriveImporterStepScan
           isGoogleDriveConnected={vm.isGoogleDriveConnected}
@@ -268,6 +276,11 @@ export const DriveEpisodeImporterModal: React.FC<
           onMoveRankStep={vm.moveRankStep}
           onAutoArrangeRanks={vm.autoArrangeRankSlots}
           onUpdateRankSlotField={vm.updateRankSlotField}
+          validationReport={vm.validationReport}
+          lookbackViolations={vm.lookbackViolations}
+          seriesBlockedEpisodeMap={vm.seriesBlockedEpisodeMap}
+          missingSelectedVaultSlots={vm.missingSelectedVaultSlots}
+          onClearMissingVaultSlots={vm.clearMissingVaultSlots}
         />
       )}
 
@@ -306,8 +319,15 @@ export const DriveEpisodeImporterModal: React.FC<
           isSaving={vm.isSaving}
           savePhaseLabel={vm.savePhaseLabel}
           uploadProgress={vm.uploadProgress}
-          saveError={vm.saveError}
+          saveFeedback={vm.saveFeedback}
+          onDismissSaveFeedback={vm.clearSaveFeedback}
           onCancelUpload={vm.cancelUpload}
+          validationReport={vm.validationReport}
+          lookbackViolations={vm.lookbackViolations}
+          matchingExistingSeriesForNewName={vm.matchingExistingSeriesForNewName}
+          similarExistingSeriesForNewName={vm.similarExistingSeriesForNewName}
+          missingSelectedVaultSlots={vm.missingSelectedVaultSlots}
+          onClearMissingVaultSlots={vm.clearMissingVaultSlots}
         />
       )}
 
@@ -329,6 +349,23 @@ export const DriveEpisodeImporterModal: React.FC<
           onCreateAnother={vm.resetWorkflow}
         />
       )}
-    </BaseModal>
+      </BaseModal>
+
+      <DuplicateEpisodeConfirmModal
+        isOpen={vm.isSoftConfirmModalOpen}
+        topSimilarityMatch={vm.validationReport.topSimilarityMatch}
+        similarityMatches={vm.validationReport.similarityMatches}
+        scatteredOverlaps={vm.validationReport.scatteredOverlaps}
+        lookbackViolations={vm.lookbackViolations}
+        zIndexClass="z-[60]"
+        confirmLabel="ยืนยันสร้าง EP ต่อ"
+        actionHint="คุณต้องการยืนยันสร้าง EP นี้ต่อ หรือย้อนกลับไปเปลี่ยนฟุตเทจในขั้นจัดอันดับ?"
+        onClose={() => vm.setIsSoftConfirmModalOpen(false)}
+        onConfirmSave={() => {
+          vm.setIsSoftConfirmModalOpen(false);
+          void vm.executeSaveEpisodeFromDrive();
+        }}
+      />
+    </>
   );
 };

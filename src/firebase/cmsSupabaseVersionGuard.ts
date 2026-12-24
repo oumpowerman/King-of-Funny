@@ -17,7 +17,12 @@ const ENTITY_KIND_TO_TABLE: Record<GuardedEntityKind, string> = {
 
 interface VersionGuardRpcResponse {
   conflict?: boolean;
-  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS';
+  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS' | 'EPISODE_DUPLICATE_IDENTITY';
+  conflict_kind?: 'TITLE' | 'EPISODE_NO' | 'BOTH' | null;
+  conflicting_episode_id?: string | null;
+  conflicting_episode_title?: string | null;
+  conflicting_episode_no?: number | null;
+  suggested_next_episode_no?: number | null;
   version?: number;
   updated_at?: string;
   updated_by_name?: string | null;
@@ -48,8 +53,8 @@ function isRpcMissingError(err: unknown): boolean {
 
 /**
  * Performs an atomic version-guarded upsert on `cms_footages`, `cms_episodes`, or `cms_sources`.
- * Uses PostgreSQL `SELECT ... FOR UPDATE` RPC when the migration is applied, and gracefully falls
- * back to a read-compare-write guard if the migration SQL hasn't been executed yet.
+ * Uses PostgreSQL `SELECT ... FOR UPDATE` RPC + Episode identity guard when the migration is applied.
+ * When `options.failClosed` is true, refuses to fall back to unguarded client writes if RPC/DB is unavailable.
  */
 export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRecord>(
   entityKind: GuardedEntityKind,
@@ -59,7 +64,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
 ): Promise<VersionGuardCommitMeta> {
   const client = getCmsSupabaseClient();
   if (!client) {
-    throw new Error('Supabase CMS client is not configured');
+    throw new Error('ไม่สามารถเชื่อมต่อฐานข้อมูลกลาง Supabase ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
   }
 
   const tableName = ENTITY_KIND_TO_TABLE[entityKind];
@@ -71,12 +76,13 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
       : null;
   const forceOverwrite = Boolean(options?.forceOverwrite);
   const requireNew = Boolean(options?.requireNew);
+  const failClosed = Boolean(options?.failClosed);
 
   const sanitizedPayload = sanitizeForFirestore({
     ...entityRecord,
   }) as Record<string, unknown>;
 
-  if (!cachedRpcUnavailable) {
+  if (!cachedRpcUnavailable || failClosed) {
     const baseArgs = {
       p_table_name: tableName,
       p_entity_id: entityId,
@@ -94,7 +100,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
     );
 
     // Backward compatibility if DB still has the 5-arg function before migration 20261224 runs
-    if (error && isRpcMissingError(error) && !requireNew) {
+    if (error && isRpcMissingError(error) && !requireNew && !failClosed) {
       const legacyAttempt = await client.rpc(
         'upsert_cms_entity_with_version_guard',
         baseArgs
@@ -104,6 +110,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
     }
 
     if (!error && data && typeof data === 'object') {
+      cachedRpcUnavailable = false;
       const res = data as VersionGuardRpcResponse;
       if (res.conflict) {
         const serverRecord = (res.server_data || {}) as unknown as T;
@@ -115,6 +122,36 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
             ? serverRecord.updatedAt
             : new Date().toISOString();
 
+        const reason =
+          res.reason ?? (requireNew ? 'ID_ALREADY_EXISTS' : 'VERSION_MISMATCH');
+        const episodeIdentityConflict =
+          reason === 'EPISODE_DUPLICATE_IDENTITY'
+            ? {
+                conflictKind: (res.conflict_kind || 'TITLE') as
+                  | 'TITLE'
+                  | 'EPISODE_NO'
+                  | 'BOTH',
+                conflictingEpisodeId: String(
+                  res.conflicting_episode_id || serverRecord.id || entityId
+                ),
+                conflictingEpisodeTitle: String(
+                  res.conflicting_episode_title ||
+                    (serverRecord as { title?: string }).title ||
+                    ''
+                ),
+                conflictingEpisodeNo:
+                  typeof res.conflicting_episode_no === 'number' &&
+                  Number.isFinite(res.conflicting_episode_no)
+                    ? res.conflicting_episode_no
+                    : null,
+                suggestedNextEpisodeNo:
+                  typeof res.suggested_next_episode_no === 'number' &&
+                  Number.isFinite(res.suggested_next_episode_no)
+                    ? res.suggested_next_episode_no
+                    : null,
+              }
+            : undefined;
+
         throw new CmsVersionConflictError<T>({
           entityKind,
           entityId,
@@ -124,7 +161,8 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
           serverUpdatedByName: res.server_updated_by_name ?? serverRecord.updatedByName ?? null,
           serverUpdatedByEmail:
             res.server_updated_by_email ?? serverRecord.updatedByEmail ?? null,
-          reason: res.reason ?? (requireNew ? 'ID_ALREADY_EXISTS' : 'VERSION_MISMATCH'),
+          reason,
+          episodeIdentityConflict,
           serverRecord: {
             ...serverRecord,
             version: serverVersion,
@@ -153,13 +191,26 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
     }
 
     if (error && isRpcMissingError(error)) {
+      if (failClosed) {
+        throw new Error(
+          'ยังไม่ได้ติดตั้งด่านตรวจสอบการบันทึกซ้ำบนฐานข้อมูลกลาง (upsert_cms_entity_with_version_guard) กรุณาแจ้ง Admin รันไฟล์ SQL Migration 20261224_atomic_ep_sequence_and_identity_guard.sql ก่อนบันทึก'
+        );
+      }
       cachedRpcUnavailable = true;
     } else if (error) {
-      throw new Error(`[Supabase versionGuard ${tableName}/${entityId}] ${error.message}`);
+      throw new Error(
+        `บันทึกข้อมูลขึ้นฐานข้อมูลกลางไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ (${error.message})`
+      );
     }
   }
 
-  // Graceful fallback when SQL migration hasn't been executed yet:
+  if (failClosed) {
+    throw new Error(
+      'ไม่สามารถยืนยันการบันทึกกับฐานข้อมูลกลางได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง'
+    );
+  }
+
+  // Graceful fallback when SQL migration hasn't been executed yet (non-failClosed paths):
   // Read current row & compare version / updatedAt before upserting.
   const existing = await fetchCmsSingleRow<T>(tableName, entityId).catch(() => null);
   if (existing && (requireNew || !forceOverwrite)) {

@@ -5,6 +5,19 @@ import {
   PublicChannelBrandSnapshot,
   ScriptDateEra,
 } from '../types/channelBrand.types';
+import {
+  SeasonalSlotConfig,
+  SeasonalThemeId,
+} from '../types/seasonalTheme.types';
+import {
+  DEFAULT_SEASONAL_SLOT_CONFIG,
+  DEFAULT_SEASONAL_THEME,
+  normalizeSeasonalTheme,
+} from '../constants/seasonalThemes';
+import {
+  resolveSeasonalSlotConfigFromSettings,
+  sanitizeSeasonalSlotConfigInput,
+} from './seasonalThemeUtils';
 import { SystemSettings } from '../types/tag.types';
 import { isSafeAvatarUrl } from './avatarImageProcessor';
 import defaultLogoImg from '../assets/logo.png';
@@ -250,10 +263,16 @@ export function readWarmChannelBrandCache(): PublicChannelBrandSnapshot | null {
     const parsed = JSON.parse(raw) as Partial<PublicChannelBrandSnapshot>;
     if (!parsed || typeof parsed !== 'object') return null;
     const clean = sanitizeBrandProfileInput(parsed);
+    const seasonalTheme = normalizeSeasonalTheme(parsed.seasonalTheme);
+    const seasonalConfig = parsed.seasonalConfig
+      ? sanitizeSeasonalSlotConfigInput(parsed.seasonalConfig, seasonalTheme)
+      : undefined;
     return {
       channelName: clean.channelName,
       channelSubtitle: clean.channelSubtitle,
       channelLogoUrl: clean.channelLogoUrl,
+      seasonalTheme,
+      seasonalConfig,
       updatedAt: clean.updatedAt,
     };
   } catch {
@@ -265,7 +284,9 @@ export function writeWarmChannelBrandCache(
   brand: Pick<
     ChannelBrandProfile,
     'channelName' | 'channelSubtitle' | 'channelLogoUrl' | 'updatedAt'
-  >
+  >,
+  seasonalTheme: SeasonalThemeId = activeSeasonalTheme,
+  seasonalConfig: SeasonalSlotConfig = activeSeasonalConfig
 ): void {
   if (typeof window === 'undefined') return;
   try {
@@ -281,6 +302,11 @@ export function writeWarmChannelBrandCache(
         120
       ),
       channelLogoUrl: sanitizeBrandLogoUrl(brand.channelLogoUrl),
+      seasonalTheme: normalizeSeasonalTheme(seasonalTheme),
+      seasonalConfig: sanitizeSeasonalSlotConfigInput(
+        seasonalConfig,
+        seasonalTheme
+      ),
       updatedAt: brand.updatedAt,
     };
     window.localStorage.setItem(
@@ -303,6 +329,15 @@ let activeBrandProfile: ChannelBrandProfile = warmInitial
   ? { ...DEFAULT_TH_BRAND_PROFILE, ...warmInitial }
   : { ...DEFAULT_TH_BRAND_PROFILE };
 let activeScriptTemplate: ChannelScriptTemplate = { ...DEFAULT_TH_SCRIPT_TEMPLATE };
+let activeSeasonalTheme: SeasonalThemeId = warmInitial?.seasonalTheme
+  ? normalizeSeasonalTheme(warmInitial.seasonalTheme)
+  : DEFAULT_SEASONAL_THEME;
+let activeSeasonalConfig: SeasonalSlotConfig = warmInitial?.seasonalConfig
+  ? sanitizeSeasonalSlotConfigInput(
+      warmInitial.seasonalConfig,
+      activeSeasonalTheme
+    )
+  : { ...DEFAULT_SEASONAL_SLOT_CONFIG, manualTheme: activeSeasonalTheme };
 const brandListeners = new Set<BrandStoreListener>();
 
 function notifyBrandListeners(): void {
@@ -330,12 +365,24 @@ export function getActiveScriptTemplate(): ChannelScriptTemplate {
   return activeScriptTemplate;
 }
 
+export function getActiveSeasonalTheme(): SeasonalThemeId {
+  return activeSeasonalTheme;
+}
+
+export function getActiveSeasonalConfig(): SeasonalSlotConfig {
+  return activeSeasonalConfig;
+}
+
 export function syncActiveChannelBrandFromSettings(
   settings?: Partial<SystemSettings> | null
 ): void {
   if (!settings) return;
   const nextBrand = resolveBrandProfile(settings);
   const nextTemplate = resolveScriptTemplate(settings);
+  const nextSeasonalConfig = resolveSeasonalSlotConfigFromSettings(settings);
+  const nextSeasonal = normalizeSeasonalTheme(
+    settings.seasonalTheme ?? nextSeasonalConfig.manualTheme
+  );
 
   const brandChanged =
     activeBrandProfile.channelName !== nextBrand.channelName ||
@@ -347,11 +394,17 @@ export function syncActiveChannelBrandFromSettings(
   const templateChanged =
     JSON.stringify(activeScriptTemplate) !== JSON.stringify(nextTemplate);
 
-  if (!brandChanged && !templateChanged) return;
+  const seasonalChanged =
+    activeSeasonalTheme !== nextSeasonal ||
+    JSON.stringify(activeSeasonalConfig) !== JSON.stringify(nextSeasonalConfig);
+
+  if (!brandChanged && !templateChanged && !seasonalChanged) return;
 
   activeBrandProfile = nextBrand;
   activeScriptTemplate = nextTemplate;
-  writeWarmChannelBrandCache(nextBrand);
+  activeSeasonalTheme = nextSeasonal;
+  activeSeasonalConfig = nextSeasonalConfig;
+  writeWarmChannelBrandCache(nextBrand, nextSeasonal, nextSeasonalConfig);
   applyChannelBrandToDocumentHead(nextBrand);
   notifyBrandListeners();
 }
@@ -367,17 +420,29 @@ export function applyPublicChannelBrandSnapshot(
     channelLogoUrl: clean.channelLogoUrl,
     updatedAt: clean.updatedAt || activeBrandProfile.updatedAt,
   };
+  const nextSeasonal =
+    snapshot.seasonalTheme !== undefined
+      ? normalizeSeasonalTheme(snapshot.seasonalTheme)
+      : activeSeasonalTheme;
+  const nextSeasonalConfig =
+    snapshot.seasonalConfig !== undefined
+      ? sanitizeSeasonalSlotConfigInput(snapshot.seasonalConfig, nextSeasonal)
+      : { ...activeSeasonalConfig, manualTheme: nextSeasonal };
 
   if (
     activeBrandProfile.channelName === nextBrand.channelName &&
     activeBrandProfile.channelSubtitle === nextBrand.channelSubtitle &&
-    activeBrandProfile.channelLogoUrl === nextBrand.channelLogoUrl
+    activeBrandProfile.channelLogoUrl === nextBrand.channelLogoUrl &&
+    activeSeasonalTheme === nextSeasonal &&
+    JSON.stringify(activeSeasonalConfig) === JSON.stringify(nextSeasonalConfig)
   ) {
     return;
   }
 
   activeBrandProfile = nextBrand;
-  writeWarmChannelBrandCache(nextBrand);
+  activeSeasonalTheme = nextSeasonal;
+  activeSeasonalConfig = nextSeasonalConfig;
+  writeWarmChannelBrandCache(nextBrand, nextSeasonal, nextSeasonalConfig);
   applyChannelBrandToDocumentHead(nextBrand);
   notifyBrandListeners();
 }

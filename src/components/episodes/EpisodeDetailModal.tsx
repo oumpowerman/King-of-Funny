@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AlertOctagon,
   Check,
   Edit3,
   FileText,
   Film,
   ImagePlus,
+  Loader2,
   Save,
   Trash2,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
+import { applyNextEpisodeNoToTitle } from '../../services/episodeIdSequenceService';
 import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
 import {
   deriveSeriesTitleFromEpisodeTitle,
@@ -38,6 +41,11 @@ import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkBut
 import { EpisodePublishToggleButton } from './archive/components/EpisodePublishToggleButton';
 import { SoftPresenceBanner } from '../concurrency/SoftPresenceBanner';
 import { CollisionWarningBanner } from './CollisionWarningBanner';
+import {
+  EpisodeServerConflictBanner,
+  EpisodeServerSaveFeedback,
+  toEpisodeSaveFeedback,
+} from './EpisodeServerConflictBanner';
 import { DuplicateEpisodeConfirmModal } from './builder/DuplicateEpisodeConfirmModal';
 import { useEpisodeDetailConcurrency } from './detail/useEpisodeDetailConcurrency';
 import { useEpisodeDetailLinksForm } from './detail/useEpisodeDetailLinksForm';
@@ -84,6 +92,9 @@ export const EpisodeDetailModal: React.FC = () => {
     useState<PublishSlot>('MORNING_0600');
   const [draftRankings, setDraftRankings] = useState<EpisodeRankingSlot[]>([]);
   const [pickerTargetRank, setPickerTargetRank] = useState<RankNumber | null>(null);
+  const [isSavingEdits, setIsSavingEdits] = useState(false);
+  const [editSaveFeedback, setEditSaveFeedback] =
+    useState<EpisodeServerSaveFeedback | null>(null);
 
   const [savedNotice, setSavedNotice] = useState(false);
   const savedNoticeTimerRef = useRef<number | null>(null);
@@ -170,15 +181,21 @@ export const EpisodeDetailModal: React.FC = () => {
   const {
     editValidationReport,
     filledDraftCount,
-    hasCriticalSimilarityCollision,
+    editIdentityDuplicate,
+    editLookbackViolations,
+    editSaveGuard,
     isDuplicateConfirmOpen: isDuplicateEditConfirmOpen,
     setIsDuplicateConfirmOpen: setIsDuplicateEditConfirmOpen,
   } = useEpisodeEditCollisionGuard({
     isEditMode,
     episodeId,
+    episode,
     episodes,
+    draftTitle,
+    draftSeriesTitle,
     draftRankings,
     computedFootageMap,
+    tagMap,
   });
 
   if (!episode) {
@@ -320,58 +337,84 @@ export const EpisodeDetailModal: React.FC = () => {
     }
   };
 
-  const performSaveAllEdits = () => {
-    const cleanTitle = draftTitle.trim() || episode.title;
-    const cleanSeriesTitle =
-      draftSeriesTitle.trim() ||
-      deriveSeriesTitleFromEpisodeTitle(cleanTitle, episode.seriesTitle);
-    const cleanPublishDate = /^\d{4}-\d{2}-\d{2}$/.test(draftPublishDate)
-      ? draftPublishDate
-      : episode.publishDate;
-    const nextMasterFileName = generateMasterEpisodeFileName(
-      episode.id,
-      cleanPublishDate,
-      draftPublishSlot,
-      cleanTitle
-    );
+  const performSaveAllEdits = async () => {
+    if (isSavingEdits) return;
+    setIsSavingEdits(true);
+    setEditSaveFeedback(null);
 
-    const resolvedDraftRankings = draftRankings.map((slot) => {
-      const ft = slot.footageId ? computedFootageMap[slot.footageId] : null;
-      const resolved = resolveSlotScriptValues(slot, ft);
-      return {
-        ...slot,
-        isCustomOverride: resolved.isCustomOverride,
-        rankTitle: resolved.rankTitle,
-        punchlineNote: resolved.punchlineNote,
-      };
-    });
+    try {
+      const cleanTitle = draftTitle.trim() || episode.title;
+      const cleanSeriesTitle =
+        draftSeriesTitle.trim() ||
+        deriveSeriesTitleFromEpisodeTitle(cleanTitle, episode.seriesTitle);
+      const cleanPublishDate = /^\d{4}-\d{2}-\d{2}$/.test(draftPublishDate)
+        ? draftPublishDate
+        : episode.publishDate;
+      const nextMasterFileName = generateMasterEpisodeFileName(
+        episode.id,
+        cleanPublishDate,
+        draftPublishSlot,
+        cleanTitle
+      );
 
-    saveEpisode(
-      {
-        ...episode,
-        title: cleanTitle,
-        seriesTitle: cleanSeriesTitle,
-        publishDate: cleanPublishDate,
-        publishSlot: draftPublishSlot,
-        rankings: resolvedDraftRankings,
-        masterVideoInfo: {
-          ...episode.masterVideoInfo,
-          masterFileName: nextMasterFileName,
+      const resolvedDraftRankings = draftRankings.map((slot) => {
+        const ft = slot.footageId ? computedFootageMap[slot.footageId] : null;
+        const resolved = resolveSlotScriptValues(slot, ft);
+        return {
+          ...slot,
+          isCustomOverride: resolved.isCustomOverride,
+          rankTitle: resolved.rankTitle,
+          punchlineNote: resolved.punchlineNote,
+        };
+      });
+
+      await saveEpisode(
+        {
+          ...episode,
+          title: cleanTitle,
+          seriesTitle: cleanSeriesTitle,
+          publishDate: cleanPublishDate,
+          publishSlot: draftPublishSlot,
+          rankings: resolvedDraftRankings,
+          masterVideoInfo: {
+            ...episode.masterVideoInfo,
+            masterFileName: nextMasterFileName,
+          },
         },
-      },
-      { expectedVersion: getExpectedVersion() }
-    );
-    setIsDuplicateEditConfirmOpen(false);
-    setIsEditMode(false);
-    triggerSavedNotice();
+        { expectedVersion: getExpectedVersion() }
+      );
+      setIsDuplicateEditConfirmOpen(false);
+      setIsEditMode(false);
+      triggerSavedNotice();
+    } catch (err) {
+      setIsDuplicateEditConfirmOpen(false);
+      setEditSaveFeedback(
+        toEpisodeSaveFeedback(
+          err,
+          'บันทึกการแก้ไขไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+        )
+      );
+    } finally {
+      setIsSavingEdits(false);
+    }
   };
 
   const handleSaveAllEdits = () => {
-    if (hasCriticalSimilarityCollision) {
+    if (isSavingEdits || !draftTitle.trim() || editSaveGuard.isHardBlocked) {
+      return;
+    }
+    if (editSaveGuard.needsSoftConfirmation) {
       setIsDuplicateEditConfirmOpen(true);
       return;
     }
-    performSaveAllEdits();
+    void performSaveAllEdits();
+  };
+
+  const handleApplySuggestedEditEpisodeNo = (nextEpNo: number) => {
+    setDraftTitle((prev) =>
+      applyNextEpisodeNoToTitle(prev, nextEpNo, draftSeriesTitle || episode.seriesTitle)
+    );
+    setEditSaveFeedback(null);
   };
 
   const handleReloadLatestEpisode = () => {
@@ -382,6 +425,7 @@ export const EpisodeDetailModal: React.FC = () => {
     setDraftRankings(
       sortEpisodeRankingsDesc(JSON.parse(JSON.stringify(episode.rankings || [])))
     );
+    setEditSaveFeedback(null);
     resetLinksDraftsFromEpisode();
     markBaseVersion(episode.version ?? null);
   };
@@ -509,10 +553,20 @@ export const EpisodeDetailModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveAllEdits}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-bold transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+                disabled={isSavingEdits || !draftTitle.trim() || editSaveGuard.isHardBlocked}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Save className="w-3.5 h-3.5" />
-                <span>บันทึกการแก้ไข</span>
+                {isSavingEdits ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>กำลังบันทึก...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>บันทึกการแก้ไข</span>
+                  </>
+                )}
               </button>
             </div>
           ) : undefined
@@ -550,9 +604,26 @@ export const EpisodeDetailModal: React.FC = () => {
                 mainTag={tagMap[episode.mainCategoryTagId]}
               />
 
+              <EpisodeServerConflictBanner
+                feedback={editSaveFeedback}
+                onApplySuggestedEpisodeNo={handleApplySuggestedEditEpisodeNo}
+                onDismiss={() => setEditSaveFeedback(null)}
+              />
+
+              {editIdentityDuplicate.hasDuplicate &&
+                editIdentityDuplicate.duplicateMessage && (
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/95 border border-rose-200/90 text-xs text-rose-900">
+                    <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="font-semibold">
+                      {editIdentityDuplicate.duplicateMessage}
+                    </span>
+                  </div>
+                )}
+
               <CollisionWarningBanner
                 report={editValidationReport}
                 selectedCount={filledDraftCount}
+                lookbackViolations={editLookbackViolations}
                 defaultComparisonExpanded={false}
               />
 
@@ -702,11 +773,13 @@ export const EpisodeDetailModal: React.FC = () => {
         isOpen={isDuplicateEditConfirmOpen}
         topSimilarityMatch={editValidationReport.topSimilarityMatch}
         similarityMatches={editValidationReport.similarityMatches}
+        scatteredOverlaps={editValidationReport.scatteredOverlaps}
+        lookbackViolations={editLookbackViolations}
         zIndexClass="z-[60]"
         confirmLabel="ยืนยันบันทึกการแก้ไข"
         actionHint="คุณต้องการยืนยันบันทึกการแก้ไขคลิปนี้ต่อ หรือย้อนกลับไปเปลี่ยนฟุตเทจ?"
         onClose={() => setIsDuplicateEditConfirmOpen(false)}
-        onConfirmSave={performSaveAllEdits}
+        onConfirmSave={() => void performSaveAllEdits()}
       />
     </>
   );
