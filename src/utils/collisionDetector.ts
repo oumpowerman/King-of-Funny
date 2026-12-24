@@ -56,12 +56,31 @@ export interface EpisodeSimilarityMatch {
   rankComparisons: EpisodeSimilarityComparisonItem[];
 }
 
+export interface ScatteredOverlapEpisodeContributor {
+  episode: Episode;
+  sharedCount: number;
+  sharedFootageIds: string[];
+  sharedRanks: number[];
+}
+
+export interface ScatteredEpisodeOverlapMatch {
+  episodeA: ScatteredOverlapEpisodeContributor;
+  episodeB: ScatteredOverlapEpisodeContributor;
+  combinedSharedCount: number; // 4 or 5
+  combinedPercentage: number;  // 80 or 100
+  combinedFootageIds: string[];
+  /** True when neither episode alone reaches >= 3/5 (e.g. classic 2 + 2 + 1) */
+  isPureScattered: boolean;
+}
+
 export interface EpisodeValidationReport {
   cooldownViolations: CooldownSlotViolation[];
   velocityWarnings: VelocitySlotWarning[];
   pairwiseCollisions: PairwiseCollisionWarning[];
   topSimilarityMatch: EpisodeSimilarityMatch | null;
   similarityMatches: EpisodeSimilarityMatch[];
+  topScatteredOverlap: ScatteredEpisodeOverlapMatch | null;
+  scatteredOverlaps: ScatteredEpisodeOverlapMatch[];
   isClean: boolean;
 }
 
@@ -208,6 +227,203 @@ export function calculateEpisodeSimilarity(
   };
 }
 
+function countBits5(mask: number): number {
+  let n = mask & 0b11111;
+  let count = 0;
+  while (n > 0) {
+    count += n & 1;
+    n >>= 1;
+  }
+  return count;
+}
+
+function getEpisodeRecencyKey(ep: Episode): string {
+  return `${ep.publishDate || '0000-00-00'}|${ep.createdAt || ''}|${ep.id}`;
+}
+
+/**
+ * Detects cross-episode scattered overlap where any 2 distinct historical episodes
+ * together cover >= 4 out of 5 currently selected clips (e.g. 2+2+1, 2+3, 3+1).
+ *
+ * Uses a 5-bit bitmask bucket reduction:
+ * All historical episodes collapse into at most 31 non-zero mask buckets,
+ * bounding pairwise evaluation to <= 465 bitwise checks (< 0.1ms even with 10,000+ episodes).
+ */
+export function calculateScatteredEpisodeOverlaps(
+  filledSlots: { rank: number; footage: ComputedFootage }[],
+  episodes: Episode[],
+  editingEpisodeId?: string | null,
+  prebuiltIndex?: Map<string, { episode: Episode; rank: number }[]>,
+  minCombinedClips = 4
+): {
+  topScatteredOverlap: ScatteredEpisodeOverlapMatch | null;
+  scatteredOverlaps: ScatteredEpisodeOverlapMatch[];
+} {
+  // Deduplicate slots by footageId (max 5 unique clips)
+  const uniqueSlots: { rank: number; footage: ComputedFootage }[] = [];
+  const seenFootageIds = new Set<string>();
+  for (const slot of filledSlots) {
+    if (seenFootageIds.has(slot.footage.id)) continue;
+    seenFootageIds.add(slot.footage.id);
+    uniqueSlots.push(slot);
+    if (uniqueSlots.length >= 5) break;
+  }
+
+  if (uniqueSlots.length < minCombinedClips) {
+    return { topScatteredOverlap: null, scatteredOverlaps: [] };
+  }
+
+  const index =
+    prebuiltIndex || buildFootageToEpisodeIndex(episodes, editingEpisodeId);
+
+  const episodeBitmasks = new Map<
+    string,
+    {
+      episode: Episode;
+      mask: number;
+      sharedFootageIds: string[];
+      sharedRanks: number[];
+    }
+  >();
+
+  for (let bitIdx = 0; bitIdx < uniqueSlots.length; bitIdx++) {
+    const slot = uniqueSlots[bitIdx];
+    const occurrences = index.get(slot.footage.id);
+    if (!occurrences) continue;
+    const bit = 1 << bitIdx;
+
+    for (const item of occurrences) {
+      const ep = item.episode;
+      if (editingEpisodeId && ep.id === editingEpisodeId) continue;
+
+      let entry = episodeBitmasks.get(ep.id);
+      if (!entry) {
+        entry = {
+          episode: ep,
+          mask: 0,
+          sharedFootageIds: [],
+          sharedRanks: [],
+        };
+        episodeBitmasks.set(ep.id, entry);
+      }
+      if ((entry.mask & bit) === 0) {
+        entry.mask |= bit;
+        entry.sharedFootageIds.push(slot.footage.id);
+        entry.sharedRanks.push(slot.rank);
+      }
+    }
+  }
+
+  // Collapse candidates into at most 31 bitmask buckets, keeping the newest episode per exact mask
+  const bestByMask = new Map<
+    number,
+    {
+      episode: Episode;
+      mask: number;
+      sharedCount: number;
+      sharedFootageIds: string[];
+      sharedRanks: number[];
+      recencyKey: string;
+    }
+  >();
+
+  for (const entry of episodeBitmasks.values()) {
+    const sharedCount = countBits5(entry.mask);
+    if (sharedCount === 0) continue;
+    const recencyKey = getEpisodeRecencyKey(entry.episode);
+    const existing = bestByMask.get(entry.mask);
+    if (!existing || recencyKey > existing.recencyKey) {
+      bestByMask.set(entry.mask, {
+        episode: entry.episode,
+        mask: entry.mask,
+        sharedCount,
+        sharedFootageIds: entry.sharedFootageIds,
+        sharedRanks: entry.sharedRanks,
+        recencyKey,
+      });
+    }
+  }
+
+  const buckets = Array.from(bestByMask.values());
+  const matches: ScatteredEpisodeOverlapMatch[] = [];
+
+  for (let i = 0; i < buckets.length; i++) {
+    for (let j = i + 1; j < buckets.length; j++) {
+      const b1 = buckets[i];
+      const b2 = buckets[j];
+      if (b1.episode.id === b2.episode.id) continue;
+
+      // Both episodes must strictly contribute at least 1 unique clip not in the other
+      if ((b1.mask & ~b2.mask) === 0 || (b2.mask & ~b1.mask) === 0) {
+        continue;
+      }
+
+      const unionMask = b1.mask | b2.mask;
+      const combinedSharedCount = countBits5(unionMask);
+      if (combinedSharedCount < minCombinedClips) continue;
+
+      const combinedFootageIds: string[] = [];
+      for (let bitIdx = 0; bitIdx < uniqueSlots.length; bitIdx++) {
+        if ((unionMask & (1 << bitIdx)) !== 0) {
+          combinedFootageIds.push(uniqueSlots[bitIdx].footage.id);
+        }
+      }
+
+      // Order contributor A first (higher sharedCount, then newer)
+      const [first, second] =
+        b1.sharedCount > b2.sharedCount ||
+        (b1.sharedCount === b2.sharedCount && b1.recencyKey >= b2.recencyKey)
+          ? [b1, b2]
+          : [b2, b1];
+
+      matches.push({
+        episodeA: {
+          episode: first.episode,
+          sharedCount: first.sharedCount,
+          sharedFootageIds: first.sharedFootageIds,
+          sharedRanks: first.sharedRanks,
+        },
+        episodeB: {
+          episode: second.episode,
+          sharedCount: second.sharedCount,
+          sharedFootageIds: second.sharedFootageIds,
+          sharedRanks: second.sharedRanks,
+        },
+        combinedSharedCount,
+        combinedPercentage: Math.round((combinedSharedCount / 5) * 100),
+        combinedFootageIds,
+        isPureScattered: first.sharedCount < 3 && second.sharedCount < 3,
+      });
+    }
+  }
+
+  matches.sort((a, b) => {
+    if (b.combinedSharedCount !== a.combinedSharedCount) {
+      return b.combinedSharedCount - a.combinedSharedCount;
+    }
+    const minShareA = Math.min(a.episodeA.sharedCount, a.episodeB.sharedCount);
+    const minShareB = Math.min(b.episodeA.sharedCount, b.episodeB.sharedCount);
+    if (minShareB !== minShareA) {
+      return minShareB - minShareA;
+    }
+    const recencyA =
+      getEpisodeRecencyKey(a.episodeA.episode) >= getEpisodeRecencyKey(a.episodeB.episode)
+        ? getEpisodeRecencyKey(a.episodeA.episode)
+        : getEpisodeRecencyKey(a.episodeB.episode);
+    const recencyB =
+      getEpisodeRecencyKey(b.episodeA.episode) >= getEpisodeRecencyKey(b.episodeB.episode)
+        ? getEpisodeRecencyKey(b.episodeA.episode)
+        : getEpisodeRecencyKey(b.episodeB.episode);
+    return recencyB.localeCompare(recencyA);
+  });
+
+  const capped = matches.slice(0, 5);
+  return {
+    topScatteredOverlap: capped[0] || null,
+    scatteredOverlaps: capped,
+  };
+}
+
 export function analyzeEpisodeCollisions(
   rankings: EpisodeRankingSlot[],
   computedFootageMap: Record<string, ComputedFootage>,
@@ -295,13 +511,21 @@ export function analyzeEpisodeCollisions(
     }
   }
 
-  // High-performance Episode Similarity Index Analysis
+  // High-performance Episode Similarity Index Analysis (single-episode + 2-episode scattered)
   const { topSimilarityMatch, similarityMatches } = calculateEpisodeSimilarity(
     filledSlots,
     episodes,
     editingEpisodeId,
     index
   );
+  const { topScatteredOverlap, scatteredOverlaps } =
+    calculateScatteredEpisodeOverlaps(
+      filledSlots,
+      episodes,
+      editingEpisodeId,
+      index,
+      4
+    );
 
   return {
     cooldownViolations,
@@ -309,11 +533,14 @@ export function analyzeEpisodeCollisions(
     pairwiseCollisions,
     topSimilarityMatch,
     similarityMatches,
+    topScatteredOverlap,
+    scatteredOverlaps,
     isClean:
       cooldownViolations.length === 0 &&
       pairwiseCollisions.length === 0 &&
       velocityWarnings.length === 0 &&
-      (!topSimilarityMatch || topSimilarityMatch.similarityPercentage < 60),
+      (!topSimilarityMatch || topSimilarityMatch.similarityPercentage < 60) &&
+      scatteredOverlaps.length === 0,
   };
 }
 

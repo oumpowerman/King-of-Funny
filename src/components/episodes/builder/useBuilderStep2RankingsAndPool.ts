@@ -259,7 +259,7 @@ export function useBuilderStep2RankingsAndPool({
     (
       overrideRules?: SlotMixRule[],
       overrideLookbackGuard?: number,
-      enforceLookbackOnHistory = false
+      enforceLookbackOnHistory = true
     ) => {
       const rulesToRun = overrideRules || customSlotRules;
       const cleanFacets = selectedFacetTagIds.filter(
@@ -401,7 +401,11 @@ export function useBuilderStep2RankingsAndPool({
       });
       setCustomSlotRules(mergedRules);
       setActiveCustomPresetId(preset.id);
-      handleApplyCustomSlotMix(mergedRules, effectiveGuard, enforceMin5);
+      handleApplyCustomSlotMix(
+        mergedRules,
+        effectiveGuard,
+        enforceMin5 || effectiveGuard > 0
+      );
     },
     [customSlotRules, handleApplyCustomSlotMix, seriesLookbackCount, setSeriesLookbackCount]
   );

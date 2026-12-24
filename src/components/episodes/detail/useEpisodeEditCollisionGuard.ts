@@ -21,6 +21,8 @@ const EMPTY_REPORT: EpisodeValidationReport = {
   pairwiseCollisions: [],
   topSimilarityMatch: null,
   similarityMatches: [],
+  topScatteredOverlap: null,
+  scatteredOverlaps: [],
   isClean: true,
 };
 
@@ -60,16 +62,19 @@ export function useEpisodeEditCollisionGuard({
       fullReport.topSimilarityMatch &&
         fullReport.topSimilarityMatch.similarityPercentage >= 60
     );
+    const hasScatteredOverlap = fullReport.scatteredOverlaps.length > 0;
 
-    // Focus edit mode on >= 3 footage collisions (>= 60%) so older episodes
-    // do not emit false cooldown/pair noise from newer episodes in the archive.
+    // Focus edit mode on >= 3 footage collisions (>= 60%) and 2-episode scattered >= 4/5 overlap
+    // so older episodes do not emit false cooldown/pair noise from newer episodes in the archive.
     return {
       cooldownViolations: [],
       velocityWarnings: [],
       pairwiseCollisions: [],
       topSimilarityMatch: fullReport.topSimilarityMatch,
       similarityMatches: fullReport.similarityMatches,
-      isClean: !hasCriticalSimilarity,
+      topScatteredOverlap: fullReport.topScatteredOverlap,
+      scatteredOverlaps: fullReport.scatteredOverlaps,
+      isClean: !hasCriticalSimilarity && !hasScatteredOverlap,
     };
   }, [
     isEditMode,
