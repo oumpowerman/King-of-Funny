@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  Play,
   Film,
   Loader2,
   Mic,
@@ -396,45 +395,66 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                       const ft = slot.footageId
                         ? computedFootageMap[slot.footageId]
                         : null;
-                      return (
-                        <div
-                          key={slot.rank}
-                          onClick={(e) => {
-                            if (ft) {
-                              e.stopPropagation();
-                              setPreviewFootageId(ft.id);
-                            }
-                          }}
-                          title={
-                            ft
-                              ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
-                              : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
-                          }
-                          className={`group/thumb min-w-0 flex flex-row sm:flex-col items-center sm:items-stretch gap-1.5 sm:gap-1 p-1 rounded-lg border transition-colors ${
-                            ft
-                              ? 'bg-white/75 hover:bg-indigo-50/75 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs'
-                              : 'bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default'
-                          }`}
-                        >
-                          <div className="relative w-10 h-6 sm:w-full sm:h-auto sm:aspect-video rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
+                      const slotContent = (
+                        <>
+                          <div
+                            className={`relative w-12 sm:w-full aspect-video shrink-0 sm:shrink rounded-md overflow-hidden border border-indigo-100/70 ${
+                              ft
+                                ? 'bg-slate-100'
+                                : 'bg-slate-100/80 flex items-center justify-center'
+                            }`}
+                          >
                             {ft ? (
-                              <>
-                                <VideoThumbnailPreview footage={ft} size="xs" />
-                                <div className="absolute inset-0 bg-black/15 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
-                                  <Play className="w-2.5 h-2.5 text-white drop-shadow-xs opacity-75 group-hover/thumb:opacity-100" />
-                                </div>
-                              </>
+                              <VideoThumbnailPreview
+                                footage={ft}
+                                size="xs"
+                                fill
+                                hideProviderBadge
+                                asDiv
+                              />
                             ) : (
-                              <Film className="w-3 h-3 text-slate-400" />
+                              <Film className="w-3.5 h-3.5 text-slate-400" />
                             )}
-                            <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
+                            <span className="absolute top-0.5 left-0.5 z-10 px-1 py-0.5 rounded bg-black/75 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
                               #{slot.rank}
                             </span>
                           </div>
 
-                          <span className="min-w-0 truncate text-[10px] font-mono font-bold text-indigo-700 tabular-nums leading-tight sm:text-center">
+                          <span
+                            className={`min-w-0 truncate text-[10px] font-mono font-bold tabular-nums leading-tight sm:text-center ${
+                              ft ? 'text-indigo-700' : 'text-slate-400'
+                            }`}
+                          >
                             {slot.footageId || '—'}
                           </span>
+                        </>
+                      );
+
+                      if (ft) {
+                        return (
+                          <button
+                            key={slot.rank}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewFootageId(ft.id);
+                            }}
+                            title={`อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`}
+                            aria-label={`ดูตัวอย่างฟุตเทจอันดับ ${slot.rank} ${ft.id}`}
+                            className="group/thumb w-full min-w-0 text-left flex flex-row sm:flex-col items-center sm:items-stretch gap-1.5 sm:gap-1 p-1 rounded-lg border transition-colors bg-white/80 hover:bg-indigo-50/80 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
+                          >
+                            {slotContent}
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={slot.rank}
+                          title={`อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`}
+                          className="w-full min-w-0 flex flex-row sm:flex-col items-center sm:items-stretch gap-1.5 sm:gap-1 p-1 rounded-lg border bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default"
+                        >
+                          {slotContent}
                         </div>
                       );
                     })}

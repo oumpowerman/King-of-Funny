@@ -3,7 +3,6 @@ import {
   Film,
   RefreshCw,
   ArrowUpDown,
-  Play,
   Lock,
   UploadCloud,
   Unlink,
@@ -112,18 +111,23 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                   </span>
 
                   {footage ? (
-                    <div
+                    <button
+                      type="button"
                       onClick={() => setPreviewFootageId(footage.id)}
-                      className="group/thumb relative rounded-xl overflow-hidden border border-indigo-100 w-20 h-12 shrink-0 cursor-pointer bg-slate-100 flex items-center justify-center"
+                      className="group/thumb relative rounded-xl overflow-hidden border border-indigo-100 hover:border-indigo-300 w-20 aspect-video shrink-0 cursor-pointer bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
                       title="เปิดดูวิดีโอ"
+                      aria-label={`เปิดดูวิดีโออันดับ ${slot.rank} ${footage.id}`}
                     >
-                      <VideoThumbnailPreview footage={footage} size="xs" />
-                      <div className="absolute inset-0 bg-slate-900/20 group-hover/thumb:bg-slate-900/0 transition-colors flex items-center justify-center pointer-events-none">
-                        <Play className="w-3 h-3 text-white drop-shadow-xs" />
-                      </div>
-                    </div>
+                      <VideoThumbnailPreview
+                        footage={footage}
+                        size="xs"
+                        fill
+                        hideProviderBadge
+                        asDiv
+                      />
+                    </button>
                   ) : (
-                    <div className="w-20 h-12 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0 font-mono">
+                    <div className="w-20 aspect-video rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0 font-mono">
                       ว่าง
                     </div>
                   )}
