@@ -115,7 +115,7 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
           ? 'รอรายการอื่นโหลด ZIP เสร็จก่อน'
           : 'ดาวน์โหลด ZIP (5 คลิป + สคริปต์ + ปก + เสียงพากย์ + Intro)'
       }
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+      className={`mobile-compact-count inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
         isThisRunning
           ? 'bg-indigo-600 text-white border-indigo-600'
           : isThisDone
@@ -125,19 +125,19 @@ export const EpisodeZipActionButton: React.FC<EpisodeZipActionButtonProps> = ({
     >
       {isThisRunning ? (
         <>
-          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+          <Loader2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-spin shrink-0" />
           <span className="font-mono tabular-nums">
             {activeJob.progress.percent}%
           </span>
         </>
       ) : isThisDone ? (
         <>
-          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 shrink-0" />
           <span>โหลดแล้ว</span>
         </>
       ) : (
         <>
-          <FolderArchive className="w-3.5 h-3.5 shrink-0" />
+          <FolderArchive className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span>ZIP</span>
         </>
       )}

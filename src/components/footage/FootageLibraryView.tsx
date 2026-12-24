@@ -17,9 +17,13 @@ import { VaultResultsHeaderBar } from './vault/VaultResultsHeaderBar';
 import { VaultStagingQuickSortBar } from './vault/VaultStagingQuickSortBar';
 import { VaultThreeTierExplorer } from './vault/VaultThreeTierExplorer';
 import { VaultAngryNaggerPopup } from './nagger/VaultAngryNaggerPopup';
+import { BrokenDriveLinksBanner } from './driveAudit/BrokenDriveLinksBanner';
+import { DriveLinkAuditModal } from './driveAudit/DriveLinkAuditModal';
+import { useDriveLinkAudit } from './driveAudit/useDriveLinkAudit';
 
 export const FootageLibraryView: React.FC = () => {
-  const vault = useFootageVault();
+  const driveAudit = useDriveLinkAudit();
+  const vault = useFootageVault(driveAudit.activeIssuesById);
   const { activeViewModal, setActiveViewModal } = useCMS();
 
   const isLineOaModalOpen = activeViewModal === 'line-oa';
@@ -51,16 +55,39 @@ export const FootageLibraryView: React.FC = () => {
     );
   };
 
+  const isDriveLinkAuditOpen = activeViewModal === 'drive-link-audit';
+  const setIsDriveLinkAuditOpen = (open: boolean) => {
+    setActiveViewModal(
+      open
+        ? 'drive-link-audit'
+        : activeViewModal === 'drive-link-audit'
+        ? null
+        : activeViewModal
+    );
+  };
+
   return (
     <div className="space-y-3 sm:space-y-4">
-      {(vault.duplicateScan.duplicateClusterCount > 0 ||
+      {(driveAudit.brokenCount > 0 ||
+        vault.actionFilter === 'BROKEN_DRIVE_ONLY' ||
+        vault.duplicateScan.duplicateClusterCount > 0 ||
         vault.missingDriveFootages.length > 0 ||
         vault.untaggedFootages.length > 0 ||
         vault.isStagingFilterActive ||
         vault.punchlineCounts.missing > 0 ||
         vault.punchlineFilter === 'MISSING') && (
         <div className="relative space-y-2">
-          {/* 0. Duplicate Footage Scanner Alert Banner */}
+          {/* 0. Broken Google Drive Links Team Alert Banner */}
+          <BrokenDriveLinksBanner
+            brokenCount={driveAudit.brokenCount}
+            countsByStatus={driveAudit.countsByStatus}
+            auditReport={driveAudit.auditReport}
+            actionFilter={vault.actionFilter}
+            onActionFilterChange={vault.setActionFilter}
+            onOpenAuditModal={() => setIsDriveLinkAuditOpen(true)}
+          />
+
+          {/* 0.25 Duplicate Footage Scanner Alert Banner */}
           <VaultDuplicateBanner
             duplicateScan={vault.duplicateScan}
             actionFilter={vault.actionFilter}
@@ -108,6 +135,7 @@ export const FootageLibraryView: React.FC = () => {
       <VaultHeaderKpiSection
         totalVaultCount={vault.totalVaultCount}
         missingDriveCount={vault.missingDriveFootages.length}
+        brokenDriveCount={driveAudit.brokenCount}
         vaultMetrics={vault.vaultMetrics}
         activeScopeDescription={vault.activeScopeDescription}
         hasHierarchySelection={vault.hasHierarchySelection}
@@ -120,6 +148,7 @@ export const FootageLibraryView: React.FC = () => {
         onOpenYouTubeDateSyncModal={() => vault.setIsYouTubeDateSyncModalOpen(true)}
         onOpenLineOaModal={() => setIsLineOaModalOpen(true)}
         onOpenQuickDriveLinker={() => setIsQuickDriveLinkerOpen(true)}
+        onOpenDriveLinkAudit={() => setIsDriveLinkAuditOpen(true)}
       />
 
       {/* 2. 3-Tier Independent Faceted Tag Combiner (Tier 1 | Tier 2 | Tier 3 with Sub-categories & AND/OR Filter) */}
@@ -231,6 +260,7 @@ export const FootageLibraryView: React.FC = () => {
         filteredCount={vault.filteredCount}
         paginatedFootage={vault.paginatedFootage}
         duplicateReasonsById={vault.duplicateScan.itemReasonsById}
+        brokenDriveIssueById={driveAudit.activeIssuesById}
         tagMap={vault.tagMap}
         settings={vault.settings}
         currentPage={vault.currentPage}
@@ -288,6 +318,37 @@ export const FootageLibraryView: React.FC = () => {
         duplicateScan={vault.duplicateScan}
       />
 
+      {/* 10. Google Drive Broken-Link Scanner & Team Recovery Modal */}
+      <DriveLinkAuditModal
+        isOpen={isDriveLinkAuditOpen}
+        onClose={() => setIsDriveLinkAuditOpen(false)}
+        auditReport={driveAudit.auditReport}
+        activeEntries={driveAudit.activeEntries}
+        countsByStatus={driveAudit.countsByStatus}
+        brokenCount={driveAudit.brokenCount}
+        totalClipsWithDriveLink={driveAudit.totalClipsWithDriveLink}
+        hasRootFolderConfigured={driveAudit.hasRootFolderConfigured}
+        hasChangesCursor={driveAudit.hasChangesCursor}
+        lastDeltaSummary={driveAudit.lastDeltaSummary}
+        isGoogleDriveConnected={driveAudit.isGoogleDriveConnected}
+        connectedDriveEmail={driveAudit.connectedDriveEmail}
+        isAdmin={driveAudit.isAdmin}
+        isScanning={driveAudit.isScanning}
+        progress={driveAudit.progress}
+        scanError={driveAudit.scanError}
+        busyById={driveAudit.busyById}
+        feedbackById={driveAudit.feedbackById}
+        onSmartScan={driveAudit.runSmartScan}
+        onStartScan={driveAudit.startScan}
+        onCancelScan={driveAudit.cancelScan}
+        onRecheckSingle={driveAudit.recheckSingleClip}
+        onUntrash={driveAudit.untrashClip}
+        onRelink={driveAudit.relinkClip}
+        onDelete={driveAudit.deleteBrokenClip}
+        onConnectDrive={driveAudit.connectGoogleDrive}
+        onOpenTraceability={vault.setTraceabilityFootageId}
+        onFilterInVault={() => vault.setActionFilter('BROKEN_DRIVE_ONLY')}
+      />
     </div>
   );
 };

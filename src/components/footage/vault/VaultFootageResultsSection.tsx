@@ -7,11 +7,18 @@ import {
   ArrowUpDown,
   ChevronRight,
   GripVertical,
+  Link2Off,
+  Lock,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { useCMS } from '../../../context/CMSContext';
 import { STAGING_TAG_ID, isFootageInStaging } from '../../../services/seedData';
 import { ComputedFootage } from '../../../types/footage.types';
+import {
+  DRIVE_LINK_ISSUE_META,
+  DriveLinkAuditIssue,
+} from '../../../types/driveLinkAudit.types';
 import { CategoryTag, SystemSettings } from '../../../types/tag.types';
 import {
   DuplicateMatchReason,
@@ -34,6 +41,7 @@ export interface VaultFootageResultsSectionProps {
   filteredCount: number;
   paginatedFootage: ComputedFootage[];
   duplicateReasonsById?: Record<string, DuplicateMatchReason[]>;
+  brokenDriveIssueById?: Record<string, DriveLinkAuditIssue>;
   tagMap: Record<string, CategoryTag>;
   settings: SystemSettings;
   currentPage: number;
@@ -63,6 +71,7 @@ export const VaultFootageResultsSection: React.FC<VaultFootageResultsSectionProp
   filteredCount,
   paginatedFootage,
   duplicateReasonsById,
+  brokenDriveIssueById,
   tagMap,
   settings,
   currentPage,
@@ -276,6 +285,7 @@ export const VaultFootageResultsSection: React.FC<VaultFootageResultsSectionProp
                 <FootageCard
                   footage={ft}
                   duplicateReasons={duplicateReasonsById?.[ft.id]}
+                  brokenDriveIssue={brokenDriveIssueById?.[ft.id]}
                   onSelectForTraceability={onSelectForTraceability}
                   onQuickTagClick={onQuickTagClick}
                   onSelectWithRange={onSelectWithRange}
@@ -449,6 +459,40 @@ export const VaultFootageResultsSection: React.FC<VaultFootageResultsSectionProp
                               </span>
                             </div>
                           )}
+                          {brokenDriveIssueById?.[ft.id] ? (
+                            <div className="mt-1">
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${
+                                  DRIVE_LINK_ISSUE_META[
+                                    brokenDriveIssueById[ft.id].status
+                                  ].badgeClass
+                                }`}
+                                title={
+                                  brokenDriveIssueById[ft.id].errorMessage ||
+                                  DRIVE_LINK_ISSUE_META[
+                                    brokenDriveIssueById[ft.id].status
+                                  ].hint
+                                }
+                              >
+                                {brokenDriveIssueById[ft.id].status === 'TRASHED' ? (
+                                  <Trash2 className="w-3 h-3 shrink-0" />
+                                ) : brokenDriveIssueById[ft.id].status === 'FORBIDDEN' ? (
+                                  <Lock className="w-3 h-3 shrink-0" />
+                                ) : brokenDriveIssueById[ft.id].status === 'INVALID_URL' ? (
+                                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                                ) : (
+                                  <Link2Off className="w-3 h-3 shrink-0" />
+                                )}
+                                <span>
+                                  {
+                                    DRIVE_LINK_ISSUE_META[
+                                      brokenDriveIssueById[ft.id].status
+                                    ].shortLabel
+                                  }
+                                </span>
+                              </span>
+                            </div>
+                          ) : null}
                           {duplicateReasonsById?.[ft.id]?.length ? (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {duplicateReasonsById[ft.id].map((reason) => (

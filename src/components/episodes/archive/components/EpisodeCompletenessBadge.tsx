@@ -63,9 +63,9 @@ export const EpisodeCompletenessBadge: React.FC<
         onClick={(e) => e.stopPropagation()}
         title="เปิดไฟล์คลิปเต็มใน Google Drive"
         aria-label="เปิดไฟล์คลิปเต็มใน Google Drive"
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-indigo-100/90 bg-white/90 hover:bg-indigo-50/80 hover:border-indigo-200 transition-colors shadow-2xs"
+        className="inline-flex items-center gap-1 px-1 sm:px-1.5 py-0.5 rounded-lg border border-indigo-100/90 bg-white/90 hover:bg-indigo-50/80 hover:border-indigo-200 transition-colors shadow-2xs"
       >
-        <GoogleDriveIcon className="w-3 h-3 shrink-0" />
+        <GoogleDriveIcon className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
         {!compact && (
           <ExternalLink className="w-2.5 h-2.5 text-indigo-600 shrink-0" />
         )}
@@ -74,12 +74,12 @@ export const EpisodeCompletenessBadge: React.FC<
 
   if (completeness.isComplete) {
     return (
-      <div className="inline-flex items-center gap-1.5 shrink-0">
+      <div className="inline-flex items-center gap-1 sm:gap-1.5 shrink-0">
         <span
           title={completeness.detailText}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border bg-emerald-50/90 text-emerald-800 border-emerald-200/90 text-[11px] font-bold whitespace-nowrap shadow-2xs"
+          className="mobile-compact-btn inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg border bg-emerald-50/90 text-emerald-800 border-emerald-200/90 text-[11px] font-bold whitespace-nowrap shadow-2xs"
         >
-          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
           <span>พร้อม</span>
         </span>
         {driveLinkButton}
@@ -95,9 +95,9 @@ export const EpisodeCompletenessBadge: React.FC<
       {validation.hasIncompleteSlots && (
         <span
           title={`ฟุตเทจยังไม่ครบ 5 อันดับ (${validation.filledSlotCount}/5)`}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-rose-200/90 bg-rose-50/85 text-rose-800 text-[11px] font-bold tabular-nums whitespace-nowrap"
+          className="mobile-compact-btn inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-md border border-rose-200/90 bg-rose-50/85 text-rose-800 text-[11px] font-bold tabular-nums whitespace-nowrap"
         >
-          <Film className="w-3 h-3 text-rose-600 shrink-0" />
+          <Film className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-600 shrink-0" />
           <span>ฟุต {validation.filledSlotCount}/5</span>
         </span>
       )}
@@ -109,9 +109,9 @@ export const EpisodeCompletenessBadge: React.FC<
               ? 'ยังไม่ตั้งชื่อคลิป'
               : 'ชื่อคลิปยังไม่ขึ้นต้นด้วย "5 อันดับ"'
           }
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-200/90 bg-amber-50/90 text-amber-900 text-[11px] font-bold whitespace-nowrap"
+          className="mobile-compact-btn inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-md border border-amber-200/90 bg-amber-50/90 text-amber-900 text-[11px] font-bold whitespace-nowrap"
         >
-          <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+          <AlertCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
           <span>
             {validation.hasMissingTitle ? 'ไม่มีชื่อ' : 'ไม่ 5 อันดับ'}
           </span>

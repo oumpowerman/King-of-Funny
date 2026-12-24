@@ -136,5 +136,6 @@ export interface SystemSettings {
   productionToolLinks?: ProductionToolLinksMap;
   brandProfile?: ChannelBrandProfile;
   scriptTemplate?: ChannelScriptTemplate;
+  driveLinkAudit?: import('./driveLinkAudit.types').DriveLinkAuditReport;
 }
 

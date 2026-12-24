@@ -436,7 +436,7 @@ export const EpisodeReadinessPercentChip: React.FC<{
             ? ` ขาด ${readiness.missingItems.length} รายการ`
             : ' ครบทุกองค์ประกอบ'
         }`}
-        className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-extrabold cursor-help select-none shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-300 rounded px-1 py-0.5 ${pctClass}`}
+        className={`mobile-compact-count inline-flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums text-[11px] font-extrabold cursor-help select-none shrink-0 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-300 rounded px-0.5 sm:px-1 py-0.5 ${pctClass}`}
       >
         {readiness.isFullyComplete && (
           <motion.span
@@ -455,7 +455,7 @@ export const EpisodeReadinessPercentChip: React.FC<{
             }
             className="inline-flex shrink-0"
           >
-            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600" />
           </motion.span>
         )}
         <AnimatedPercentNumber value={readiness.percent} active={isInView} />

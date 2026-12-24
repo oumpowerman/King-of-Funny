@@ -249,10 +249,12 @@ export const EpisodeBuilderView: React.FC = () => {
       <DiversityCollisionBanner
         duplicateSubcategories={duplicateSubcategories}
       />
-      <CollisionWarningBanner
-        report={validationReport}
-        selectedCount={selectedFootageIds.length}
-      />
+      {activeBuilderStep !== 2 && (
+        <CollisionWarningBanner
+          report={validationReport}
+          selectedCount={selectedFootageIds.length}
+        />
+      )}
 
       {/* Step 2: Merged 5-Slot Ranking Board & Draggable Candidate Pool with Quick Recipe Formula Bar */}
       <BuilderStep2RankingWorkspace
@@ -262,6 +264,7 @@ export const EpisodeBuilderView: React.FC = () => {
         rankings={rankings}
         computedFootageMap={computedFootageMap}
         selectedFootageIds={selectedFootageIds}
+        validationReport={validationReport}
         activeSlotRank={activeSlotRank}
         onActivatePickerSlot={setActiveSlotRank}
         onClearSlotByRank={clearSlotByRank}
@@ -404,10 +407,11 @@ export const EpisodeBuilderView: React.FC = () => {
         onSubmitEpisode={handleSaveEpisode}
       />
 
-      {/* 100% Duplicate Episode Confirmation Modal */}
+      {/* Duplicate / High-Similarity Episode Confirmation Modal (>= 60% / 3+ clips) */}
       <DuplicateEpisodeConfirmModal
         isOpen={duplicateConfirmModalOpen}
         topSimilarityMatch={validationReport.topSimilarityMatch}
+        similarityMatches={validationReport.similarityMatches}
         onClose={() => setDuplicateConfirmModalOpen(false)}
         onConfirmSave={performActualSave}
       />

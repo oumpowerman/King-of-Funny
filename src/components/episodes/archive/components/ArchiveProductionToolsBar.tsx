@@ -137,13 +137,14 @@ export const ArchiveProductionToolsBar: React.FC = () => {
 
   return (
     <>
-      <div className="pt-2 border-t border-indigo-100/75 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 shrink-0">
-          <Wrench className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-          <span>ทางลัดผลิตคลิป</span>
+      <div className="pt-2 border-t border-indigo-100/75 flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto no-scrollbar sm:overflow-visible">
+        <div className="mobile-compact-btn inline-flex items-center gap-1 sm:gap-1.5 text-[11px] font-semibold text-slate-500 shrink-0 whitespace-nowrap">
+          <Wrench className="hidden sm:block w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          <span className="sm:hidden">ทางลัด:</span>
+          <span className="hidden sm:inline">ทางลัดผลิตคลิป</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap shrink-0">
           {PRODUCTION_TOOL_ORDER.map((toolKey) => {
             const item = links[toolKey];
             const style = TOOL_BUTTON_STYLE[toolKey];
@@ -158,11 +159,11 @@ export const ArchiveProductionToolsBar: React.FC = () => {
                   rel="noopener noreferrer"
                   onContextMenu={(e) => handleContextMenuEdit(e, toolKey)}
                   title={`เปิด ${item.label}${hostname ? ` (${hostname})` : ''} · คลิกขวาเพื่อแก้ไขลิงก์`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${style.configuredClass}`}
+                  className={`mobile-compact-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${style.configuredClass}`}
                 >
-                  {style.icon}
+                  <span className="hidden sm:inline-flex shrink-0">{style.icon}</span>
                   <span>{item.label}</span>
-                  <ExternalLink className="w-3 h-3 opacity-55 shrink-0" />
+                  <ExternalLink className="hidden sm:block w-3 h-3 opacity-55 shrink-0" />
                 </a>
               );
             }
@@ -174,11 +175,11 @@ export const ArchiveProductionToolsBar: React.FC = () => {
                 onClick={() => setEditingToolKey(toolKey)}
                 onContextMenu={(e) => handleContextMenuEdit(e, toolKey)}
                 title={`ตั้งค่าลิงก์ ${item.label} (คลิกซ้ายหรือคลิกขวาเพื่อเพิ่มลิงก์)`}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${style.emptyClass}`}
+                className={`mobile-compact-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${style.emptyClass}`}
               >
-                {style.icon}
+                <span className="hidden sm:inline-flex shrink-0">{style.icon}</span>
                 <span>{item.label}</span>
-                <Plus className="w-3 h-3 opacity-60 shrink-0" />
+                <Plus className="hidden sm:block w-3 h-3 opacity-60 shrink-0" />
               </button>
             );
           })}
@@ -188,9 +189,9 @@ export const ArchiveProductionToolsBar: React.FC = () => {
             onClick={() => setEditingToolKey('VOICEOVER')}
             aria-label="แก้ไขลิงก์ทางลัดผลิตคลิป"
             title="แก้ไขลิงก์ทั้งหมด (หรือคลิกขวาที่แต่ละปุ่ม)"
-            className="p-1.5 rounded-xl bg-white/80 hover:bg-indigo-50/90 text-slate-500 hover:text-indigo-700 border border-indigo-100/90 transition-colors cursor-pointer shrink-0"
+            className="p-1 sm:p-1.5 rounded-xl bg-white/80 hover:bg-indigo-50/90 text-slate-500 hover:text-indigo-700 border border-indigo-100/90 transition-colors cursor-pointer shrink-0"
           >
-            <Pencil className="w-3.5 h-3.5" />
+            <Pencil className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
           </button>
         </div>
       </div>

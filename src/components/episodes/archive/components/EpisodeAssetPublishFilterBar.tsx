@@ -120,16 +120,16 @@ export const EpisodeAssetPublishFilterBar: React.FC<
   ];
 
   return (
-    <div className="pt-2.5 border-t border-indigo-100/70 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="pt-2.5 border-t border-indigo-100/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-2.5">
       {/* Left: Publish Scope Segmented Toggle */}
-      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-        <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+      <div className="w-full lg:w-auto flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-x-auto no-scrollbar lg:overflow-visible">
+        <span className="mobile-compact-btn text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0">
           เผยแพร่:
         </span>
         <div
           role="group"
           aria-label="กรองตามสถานะการลงคลิป"
-          className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-indigo-50/75 border border-indigo-100/90"
+          className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-indigo-50/75 border border-indigo-100/90 shrink-0"
         >
           {publishTabs.map((tab) => {
             const isActive = publishStatusFilter === tab.id;
@@ -147,16 +147,18 @@ export const EpisodeAssetPublishFilterBar: React.FC<
                 aria-pressed={isActive}
                 title={tabTitle}
                 onClick={() => onPublishStatusChange(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                className={`mobile-compact-btn inline-flex items-center gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                   isActive
                     ? tab.activeClass
                     : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
-                {tab.icon}
+                <span className="hidden sm:inline-flex shrink-0">
+                  {tab.icon}
+                </span>
                 <span>{tab.label}</span>
                 <span
-                  className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono tabular-nums font-bold ${
+                  className={`mobile-compact-count px-1 sm:px-1.5 py-0.2 rounded-md text-[10px] font-mono tabular-nums font-bold ${
                     isActive
                       ? tab.countActiveClass
                       : 'bg-white/75 text-slate-500'
@@ -171,9 +173,9 @@ export const EpisodeAssetPublishFilterBar: React.FC<
       </div>
 
       {/* Right: Multi-Select Missing Asset Filters (Excludes Published Episodes) */}
-      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+      <div className="w-full lg:w-auto flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto no-scrollbar lg:flex-wrap lg:overflow-visible min-w-0">
         <span
-          className="text-[11px] font-bold text-slate-500 whitespace-nowrap"
+          className="mobile-compact-btn text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0"
           title="นับเฉพาะคลิปที่ยังไม่ลงเท่านั้น"
         >
           ขาดไฟล์:
@@ -191,20 +193,20 @@ export const EpisodeAssetPublishFilterBar: React.FC<
               aria-pressed={isSelected}
               title={spec.titleHint}
               onClick={() => onToggleMissingAssetFilter(spec.key)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+              className={`mobile-compact-btn inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                 isSelected
                   ? spec.activeClass
                   : 'bg-white/75 hover:bg-white text-slate-700 border-indigo-100/90'
               }`}
             >
               <Icon
-                className={`w-3.5 h-3.5 shrink-0 ${
+                className={`hidden sm:block w-3.5 h-3.5 shrink-0 ${
                   isSelected ? 'opacity-100' : 'text-slate-400'
                 }`}
               />
               <span>{spec.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono tabular-nums font-bold ${
+                className={`mobile-compact-count px-1 sm:px-1.5 py-0.2 rounded-md text-[10px] font-mono tabular-nums font-bold ${
                   isSelected
                     ? spec.activeCountClass
                     : count > 0
@@ -231,7 +233,7 @@ export const EpisodeAssetPublishFilterBar: React.FC<
                 ? 'กำลังแสดงคลิปที่ขาดอย่างใดอย่างหนึ่งที่เลือก (คลิกเพื่อสลับเป็นขาดครบทุกอย่างที่เลือก)'
                 : 'กำลังแสดงคลิปที่ขาดครบทุกอย่างที่เลือก (คลิกเพื่อสลับเป็นขาดอย่างใดอย่างหนึ่ง)'
             }
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-50/90 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="mobile-compact-btn inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[11px] font-bold bg-indigo-50/90 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>
               {missingAssetMatchMode === 'ANY' ? 'อย่างใดอย่างหนึ่ง' : 'ครบทุกข้อ'}

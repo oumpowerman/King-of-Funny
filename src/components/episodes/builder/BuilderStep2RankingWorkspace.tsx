@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import {
+  AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
   ArrowRight,
   ChevronDown,
-  ChevronLeft,
   Film,
   ListOrdered,
   RotateCcw,
@@ -24,7 +26,11 @@ import {
   CategoryTag,
   SystemSettings,
 } from '../../../types/tag.types';
-import { MixRecipeId } from '../../../utils/collisionDetector';
+import {
+  EpisodeValidationReport,
+  MixRecipeId,
+} from '../../../utils/collisionDetector';
+import { CollisionWarningBanner } from '../CollisionWarningBanner';
 import { RankSlotCard } from '../RankSlotCard';
 import { SeriesLookbackBlockedInfo } from './seriesLookbackEngine';
 import {
@@ -39,6 +45,7 @@ import {
   SlotDropPayload,
 } from './builder.types';
 import { BuilderStep2CompactRankRail } from './BuilderStep2CompactRankRail';
+import { BuilderStep2PoolCollapsedStrip } from './BuilderStep2PoolCollapsedStrip';
 import { BuilderStep2QuickRecipeBar } from './BuilderStep2QuickRecipeBar';
 import { CandidateFootagePool } from './CandidateFootagePool';
 
@@ -51,6 +58,7 @@ interface BuilderStep2RankingWorkspaceProps {
   rankings: EpisodeRankingSlot[];
   computedFootageMap: Record<string, ComputedFootage>;
   selectedFootageIds: string[];
+  validationReport?: EpisodeValidationReport;
   activeSlotRank: RankNumber;
   onActivatePickerSlot: (rank: RankNumber) => void;
   onClearSlotByRank: (rank: RankNumber) => void;
@@ -156,6 +164,7 @@ export const BuilderStep2RankingWorkspace: React.FC<
   rankings,
   computedFootageMap,
   selectedFootageIds,
+  validationReport,
   activeSlotRank,
   onActivatePickerSlot,
   onClearSlotByRank,
@@ -376,6 +385,32 @@ export const BuilderStep2RankingWorkspace: React.FC<
               >
                 {selectedFootageIds.length}/5 อันดับ
               </span>
+              {validationReport?.topSimilarityMatch &&
+                validationReport.topSimilarityMatch.similarityPercentage >= 60 && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-bold tabular-nums border text-xs ${
+                      validationReport.topSimilarityMatch.severity ===
+                      'EXACT_DUPLICATE_100'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {validationReport.topSimilarityMatch.severity ===
+                    'EXACT_DUPLICATE_100' ? (
+                      <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
+                    ) : validationReport.topSimilarityMatch.severity ===
+                      'REORDERED_DUPLICATE_100' ? (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>
+                      ซ้ำ {validationReport.topSimilarityMatch.sharedCount}/5 (
+                      {validationReport.topSimilarityMatch.similarityPercentage}
+                      %) · {validationReport.topSimilarityMatch.matchedEpisode.id}
+                    </span>
+                  </span>
+                )}
               {selectedFootageIds.length > 0 && (
                 <div className="hidden sm:flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-500">
                   {rankings.map((slot) =>
@@ -463,6 +498,14 @@ export const BuilderStep2RankingWorkspace: React.FC<
           >
             <LayoutGroup id="step2-sliding-workspace">
               <div className="pt-3.5 space-y-3">
+                {validationReport && (
+                  <CollisionWarningBanner
+                    report={validationReport}
+                    selectedCount={selectedFootageIds.length}
+                    defaultComparisonExpanded={false}
+                  />
+                )}
+
                 {/* MOBILE & TABLET (< lg): 2-Tab Segmented Switcher */}
                 <div className="lg:hidden space-y-3">
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-indigo-50/65 border border-indigo-100/90">
@@ -702,49 +745,12 @@ export const BuilderStep2RankingWorkspace: React.FC<
                   >
                     <AnimatePresence initial={false} mode="popLayout">
                       {isFormulaFocused ? (
-                        <motion.button
+                        <BuilderStep2PoolCollapsedStrip
                           key="right-collapsed-strip"
-                          type="button"
-                          initial={{ opacity: 0, x: 60 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: 60 }}
+                          pickerCandidatesCount={pickerCandidatesCount}
+                          onExpand={() => setWorkspaceMode('MANUAL_BROWSE')}
                           transition={CONTENT_SLIDE_SPRING}
-                          onClick={() => setWorkspaceMode('MANUAL_BROWSE')}
-                          className="w-full h-full min-h-[420px] ios-glass-card border-2 border-indigo-100/90 hover:border-indigo-300 rounded-2xl p-2.5 flex flex-col items-center justify-between gap-4 cursor-pointer group"
-                          title="เปิดคลังฟุตเทจ"
-                        >
-                          <div className="flex flex-col items-center gap-2">
-                            <div className="w-10 h-10 rounded-2xl bg-indigo-50/90 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors shadow-2xs">
-                              <Film className="w-5 h-5" />
-                            </div>
-                            <span className="px-2 py-0.5 rounded-lg ios-primary-btn text-white font-mono text-xs font-extrabold tabular-nums">
-                              {pickerCandidatesCount}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 my-auto">
-                            <span className="[writing-mode:vertical-rl] text-xs font-extrabold text-slate-700 tracking-wider group-hover:text-indigo-700 py-2 whitespace-nowrap">
-                              คลังฟุตเทจ ({pickerCandidatesCount})
-                            </span>
-                          </div>
-
-                          <div className="flex flex-col items-center gap-1.5">
-                            <motion.div
-                              animate={{ x: [0, -5, 0] }}
-                              transition={{
-                                repeat: Infinity,
-                                duration: 1.4,
-                                ease: 'easeInOut',
-                              }}
-                              className="w-8 h-8 rounded-xl bg-white/90 group-hover:bg-indigo-600 text-indigo-600 group-hover:text-white border border-indigo-200/90 flex items-center justify-center shadow-2xs"
-                            >
-                              <ChevronLeft className="w-4 h-4" />
-                            </motion.div>
-                            <span className="text-[11px] font-extrabold text-indigo-600 group-hover:text-indigo-800 whitespace-nowrap">
-                              เปิดคลัง
-                            </span>
-                          </div>
-                        </motion.button>
+                        />
                       ) : (
                         <motion.div
                           key="right-expanded-pool"

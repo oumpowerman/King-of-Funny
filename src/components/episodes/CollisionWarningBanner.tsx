@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -15,6 +15,7 @@ import { EpisodeValidationReport } from '../../utils/collisionDetector';
 interface CollisionWarningBannerProps {
   report: EpisodeValidationReport;
   selectedCount: number;
+  defaultComparisonExpanded?: boolean;
 }
 
 const SLIDE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -22,13 +23,20 @@ const SLIDE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
   report,
   selectedCount,
+  defaultComparisonExpanded = false,
 }) => {
-  const [isComparisonExpanded, setIsComparisonExpanded] = useState(true);
+  const prefersReducedMotion = useReducedMotion();
+  const [isComparisonExpanded, setIsComparisonExpanded] = useState(
+    defaultComparisonExpanded
+  );
 
   const topMatch = report.topSimilarityMatch;
   const hasCriticalSimilarity = Boolean(
     topMatch && topMatch.similarityPercentage >= 60
   );
+  const additionalCriticalCount = report.similarityMatches.filter(
+    (m, idx) => idx > 0 && m.similarityPercentage >= 60
+  ).length;
 
   const hasIssues =
     selectedCount > 0 &&
@@ -42,22 +50,20 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
       {hasIssues && (
         <motion.div
           key="collision-warning-banner"
-          initial={{ height: 0, opacity: 0, y: -6 }}
+          initial={prefersReducedMotion ? false : { height: 0, opacity: 0, y: -6 }}
           animate={{ height: 'auto', opacity: 1, y: 0 }}
-          exit={{ height: 0, opacity: 0, y: -6 }}
-          transition={{ duration: 0.28, ease: SLIDE_EASE }}
+          exit={prefersReducedMotion ? undefined : { height: 0, opacity: 0, y: -6 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: SLIDE_EASE }}
           className="overflow-hidden"
         >
           <div className="space-y-3">
             {/* 1. Episode Similarity Card */}
             {topMatch && topMatch.similarityPercentage >= 60 && (
               <div
-                className={`rounded-2xl border p-4 shadow-sm transition-colors ${
+                className={`rounded-2xl border p-3.5 sm:p-4 transition-colors ${
                   topMatch.severity === 'EXACT_DUPLICATE_100'
-                    ? 'bg-rose-50/95 border-rose-300 ring-2 ring-rose-400/30'
-                    : topMatch.severity === 'REORDERED_DUPLICATE_100'
-                    ? 'bg-amber-50/95 border-amber-300 ring-2 ring-amber-400/30'
-                    : 'bg-amber-50/80 border-amber-300'
+                    ? 'bg-rose-50/95 border-rose-300'
+                    : 'bg-amber-50/90 border-amber-300'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -125,7 +131,15 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
                           {topMatch.matchedEpisode.id}: &ldquo;
                           {topMatch.matchedEpisode.title}&rdquo;
                         </span>{' '}
-                        ({topMatch.matchedEpisode.publishDate})
+                        <span className="font-mono tabular-nums">
+                          ({topMatch.matchedEpisode.publishDate})
+                        </span>
+                        {additionalCriticalCount > 0 && (
+                          <span className="font-mono tabular-nums font-semibold">
+                            {' '}
+                            · และชนอีก {additionalCriticalCount} ตอน
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -169,7 +183,9 @@ export const CollisionWarningBanner: React.FC<CollisionWarningBannerProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200/50">
-                            {topMatch.rankComparisons.map((row) => (
+                            {[...topMatch.rankComparisons]
+                              .sort((a, b) => b.currentRank - a.currentRank)
+                              .map((row) => (
                               <tr
                                 key={row.currentRank}
                                 className="hover:bg-black/[0.02]"

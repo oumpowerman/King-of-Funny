@@ -193,7 +193,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
           rootFolderName ||
           `ไลฟ์สดนำเข้าจาก Google Drive (${allFiles.length} ช็อต)`;
 
-        createSourceWithSplitFootage(
+        await createSourceWithSplitFootage(
           {
             title: titleToUse,
             originalUrl: driveFolderUrl.trim() || 'https://drive.google.com',
@@ -265,7 +265,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
         if (newTagsToCreate.length > 0) {
           batchAddTags(newTagsToCreate);
         }
-        batchCreateSourcesWithSplitFootage(batchSourcesPayload);
+        await batchCreateSourcesWithSplitFootage(batchSourcesPayload);
         setImportSuccessMsg(
           `สร้างคลิปต้นฉบับยาว ${batchSourcesPayload.length} ไลฟ์ แยกตามโฟลเดอร์ย่อย (รวม ${totalDiscoveredVideos} ช็อตย่อย) สำเร็จ!`
         );
@@ -274,14 +274,21 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
       setTimeout(() => {
         onClose();
       }, 1100);
+    } catch (err) {
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถออกรหัส FT-xxxx จากฐานข้อมูลกลางได้ กรุณาลองใหม่'
+      );
     } finally {
       setIsScanning(false);
     }
   };
 
-  const handleQuickDemoImport = () => {
-    if (importMode === 'SINGLE_SOURCE') {
-      createSourceWithSplitFootage(
+  const handleQuickDemoImport = async () => {
+    try {
+      if (importMode === 'SINGLE_SOURCE') {
+        await createSourceWithSplitFootage(
         {
           title:
             customSourceTitle.trim() ||
@@ -336,7 +343,7 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
         'จำลองดึงโฟลเดอร์ Google Drive แบบ 1 โฟลเดอร์ = 1 ไลฟ์ (พร้อม 5 ช็อตย่อย) สำเร็จ!'
       );
     } else {
-      batchCreateSourcesWithSplitFootage([
+      await batchCreateSourcesWithSplitFootage([
         {
           sourcePayload: {
             title: 'ไลฟ์สดสตรีมเมอร์หัวร้อน Ep.1 (Subfolder Drive)',
@@ -404,9 +411,16 @@ export const GoogleDriveSource1ToNModal: React.FC<GoogleDriveSource1ToNModalProp
       );
     }
 
-    setTimeout(() => {
-      onClose();
-    }, 900);
+      setTimeout(() => {
+        onClose();
+      }, 900);
+    } catch (err) {
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถออกรหัส FT-xxxx จากฐานข้อมูลกลางได้ กรุณาลองใหม่'
+      );
+    }
   };
 
   return (

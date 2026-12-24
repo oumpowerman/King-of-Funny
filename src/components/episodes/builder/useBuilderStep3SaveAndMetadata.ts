@@ -198,7 +198,7 @@ export function useBuilderStep3SaveAndMetadata({
 
     if (
       validationReport.topSimilarityMatch &&
-      validationReport.topSimilarityMatch.similarityPercentage === 100
+      validationReport.topSimilarityMatch.similarityPercentage >= 60
     ) {
       setDuplicateConfirmModalOpen(true);
       return;

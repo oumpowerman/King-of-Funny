@@ -91,13 +91,13 @@ export const EpisodeSequenceSummaryBanner: React.FC<
             <button
               type="button"
               onClick={onToggleOnlySequenceIssues}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-mono tabular-nums ${
+              className={`mobile-compact-btn inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-colors cursor-pointer font-mono tabular-nums ${
                 onlySequenceIssues
                   ? 'bg-rose-600 text-white border-rose-600'
                   : 'bg-white/90 hover:bg-rose-50 text-slate-700 border-indigo-100'
               }`}
             >
-              <Filter className="w-3 h-3" />
+              <Filter className="hidden sm:block w-3 h-3 shrink-0" />
               <span>
                 {onlySequenceIssues
                   ? 'แสดงทุกตอนในเรื่อง'
@@ -110,9 +110,9 @@ export const EpisodeSequenceSummaryBanner: React.FC<
             <button
               type="button"
               onClick={() => onFillMissingEpisode(selectedSeriesItem)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200/80 text-amber-950 border border-amber-300 transition-colors cursor-pointer font-mono tabular-nums shadow-2xs"
+              className="mobile-compact-btn inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-amber-100 hover:bg-amber-200/80 text-amber-950 border border-amber-300 transition-colors cursor-pointer font-mono tabular-nums shadow-2xs"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="hidden sm:block w-3.5 h-3.5 shrink-0" />
               <span>สร้าง EP.{audit.recommendedNextEpisodeNo} (ขาด)</span>
             </button>
           )}
@@ -138,18 +138,18 @@ export const EpisodeSequenceSummaryBanner: React.FC<
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 max-w-full overflow-x-auto no-scrollbar sm:overflow-visible shrink-0">
         {(sequenceIssueEpisodeCount > 0 || onlySequenceIssues) && (
           <button
             type="button"
             onClick={onToggleOnlySequenceIssues}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer font-mono tabular-nums ${
+            className={`mobile-compact-btn inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer font-mono tabular-nums whitespace-nowrap shrink-0 ${
               onlySequenceIssues
                 ? 'bg-rose-600 text-white border-rose-600'
                 : 'bg-white/90 hover:bg-rose-50 text-rose-800 border-rose-200'
             }`}
           >
-            <Filter className="w-3 h-3" />
+            <Filter className="hidden sm:block w-3 h-3 shrink-0" />
             <span>
               {onlySequenceIssues
                 ? 'แสดงทั้งหมด'
@@ -161,9 +161,9 @@ export const EpisodeSequenceSummaryBanner: React.FC<
         <button
           type="button"
           onClick={onJumpToShelfIssues}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white/90 hover:bg-amber-50 text-amber-900 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+          className="mobile-compact-btn inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-[11px] font-bold bg-white/90 hover:bg-amber-50 text-amber-900 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Layers className="w-3 h-3 text-amber-600" />
+          <Layers className="hidden sm:block w-3 h-3 text-amber-600 shrink-0" />
           <span>ดูรายเรื่องที่ชั้นวาง</span>
         </button>
       </div>

@@ -22,6 +22,7 @@ export type AppViewModalKey =
   | 'duplicate-merge'
   | 'quick-drive'
   | 'line-oa'
+  | 'drive-link-audit'
   | 'archive-categories'
   | 'archive-template'
   | 'archive-drive-import';
@@ -83,6 +84,7 @@ const VALID_VIEW_MODALS = new Set<AppViewModalKey>([
   'duplicate-merge',
   'quick-drive',
   'line-oa',
+  'drive-link-audit',
   'archive-categories',
   'archive-template',
   'archive-drive-import',
@@ -93,6 +95,7 @@ const FOOTAGE_VIEW_MODALS = new Set<AppViewModalKey>([
   'duplicate-merge',
   'quick-drive',
   'line-oa',
+  'drive-link-audit',
 ]);
 
 const ARCHIVE_VIEW_MODALS = new Set<AppViewModalKey>([

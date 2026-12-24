@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { AlertTriangle } from 'lucide-react';
 import { SplitClipDraft, useCMS } from '../../context/CMSContext';
 import { SourcePlatform } from '../../types/source.types';
 import { generateNextId } from '../../utils/fileNameGenerator';
@@ -24,6 +25,8 @@ export const SourceSplitterModal: React.FC = () => {
   // Step and Slide State (Step 1: ข้อมูลต้นฉบับ, Step 2: รายการช็อต)
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [direction, setDirection] = useState<number>(1);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Source Fields (Brand new SRC-XXXX)
   const [title, setTitle] = useState('');
@@ -197,40 +200,56 @@ export const SourceSplitterModal: React.FC = () => {
   };
 
   const handleClose = () => {
+    if (isSaving) return;
+    setSaveError(null);
     setIsSourceSplitterModalOpen(false);
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isSaving) return;
     const validClips = clips.filter((c) => c.title.trim() !== '');
     if (validClips.length === 0) return;
 
-    if (activeSourceForSplitting) {
-      const expectedVersion =
-        typeof sourceBaseVersionRef.current === 'number'
-          ? sourceBaseVersionRef.current
-          : activeSourceVersion;
-      appendSplitFootageToSource(activeSourceForSplitting.id, validClips, {
-        expectedVersion,
-      });
-    } else {
-      if (!title.trim()) return;
-      createSourceWithSplitFootage(
-        {
-          title: title.trim(),
-          originalUrl: originalUrl.trim() || 'https://www.facebook.com/watch/live/?v=new_stream',
-          platform,
-          channelOrCreator: channelOrCreator.trim(),
-          totalDuration: totalDuration.trim(),
-          tags: sourceTags.length > 0 ? sourceTags : ['TAG-0001'],
-          driveFolderUrl: driveFolderUrl.trim(),
-          notes: '',
-        },
-        validClips
-      );
-    }
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      if (activeSourceForSplitting) {
+        const expectedVersion =
+          typeof sourceBaseVersionRef.current === 'number'
+            ? sourceBaseVersionRef.current
+            : activeSourceVersion;
+        await appendSplitFootageToSource(activeSourceForSplitting.id, validClips, {
+          expectedVersion,
+        });
+      } else {
+        if (!title.trim()) return;
+        await createSourceWithSplitFootage(
+          {
+            title: title.trim(),
+            originalUrl:
+              originalUrl.trim() || 'https://www.facebook.com/watch/live/?v=new_stream',
+            platform,
+            channelOrCreator: channelOrCreator.trim(),
+            totalDuration: totalDuration.trim(),
+            tags: sourceTags.length > 0 ? sourceTags : ['TAG-0001'],
+            driveFolderUrl: driveFolderUrl.trim(),
+            notes: '',
+          },
+          validClips
+        );
+      }
 
-    handleClose();
+      setIsSourceSplitterModalOpen(false);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถออกรหัส FT-xxxx จากฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Distinctive 100px Horizontal Slide & Fade Carousel
@@ -305,6 +324,16 @@ export const SourceSplitterModal: React.FC = () => {
           />
         )}
 
+        {saveError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 flex items-start gap-2 text-xs text-rose-900"
+          >
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <span className="font-semibold leading-relaxed">{saveError}</span>
+          </div>
+        )}
+
         {/* Sliding Step Carousel Container with 100px Motion Slide */}
         <div className="overflow-hidden relative min-h-[360px] px-1 py-1">
           <AnimatePresence initial={false} custom={direction} mode="wait">
@@ -351,11 +380,12 @@ export const SourceSplitterModal: React.FC = () => {
                   clips={clips}
                   baseFootageIdNumber={baseFootageIdNumber}
                   initialShotOffset={initialShotOffset}
+                  isSaving={isSaving}
                   onAddClip={handleAddClipRow}
                   onRemoveClip={handleRemoveClipRow}
                   onUpdateClip={handleUpdateClipRow}
                   onBack={() => goToStep(1)}
-                  onSubmit={handleSubmit}
+                  onSubmit={(e) => void handleSubmit(e)}
                 />
               </motion.div>
             )}

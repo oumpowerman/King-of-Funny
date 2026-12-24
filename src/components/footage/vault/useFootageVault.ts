@@ -9,6 +9,7 @@ import {
   isStagingTagId,
 } from '../../../services/seedData';
 import { CooldownStatus, IngestionFlow } from '../../../types/footage.types';
+import type { DriveLinkAuditIssue } from '../../../types/driveLinkAudit.types';
 import { scanDuplicateFootageClusters } from '../../../utils/duplicateClusterScanner';
 import { parseSmartSearchQuery } from '../../../utils/smartSearchEngine';
 import {
@@ -57,7 +58,9 @@ import { useVaultBatchSelection } from './useVaultBatchSelection';
 
 export type TagFilterMatchMode = 'AND' | 'OR';
 
-export const useFootageVault = () => {
+export const useFootageVault = (
+  brokenDriveIssueById?: Record<string, DriveLinkAuditIssue>
+) => {
   const {
     computedFootage,
     categoryGroups,
@@ -489,11 +492,13 @@ export const useFootageVault = () => {
     allNew5CategoryIds,
     smartMixCategoryIds,
     duplicateScan,
+    enabled: creatorFilter === 'ALL' && dataQualityFilter === 'ALL' && actionFilter !== 'BROKEN_DRIVE_ONLY',
   });
 
   const isServerModeActive =
     creatorFilter === 'ALL' &&
     dataQualityFilter === 'ALL' &&
+    actionFilter !== 'BROKEN_DRIVE_ONLY' &&
     serverQuery.isServerModeActive &&
     Boolean(serverQuery.serverResult);
 
@@ -514,6 +519,7 @@ export const useFootageVault = () => {
         allNew5CategoryIds,
         smartMixCategoryIds,
         duplicateScan,
+        brokenDriveIssueById,
       }),
     [
       categoryScopedFootage,
@@ -528,6 +534,7 @@ export const useFootageVault = () => {
       allNew5CategoryIds,
       smartMixCategoryIds,
       duplicateScan,
+      brokenDriveIssueById,
     ]
   );
 

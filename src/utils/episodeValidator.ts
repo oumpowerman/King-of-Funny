@@ -1,4 +1,4 @@
-import { Episode } from '../types/episode.types';
+import { Episode, EpisodeRankingSlot } from '../types/episode.types';
 
 /**
  * Shared high-performance Intl.Collator singletons for 10,000+ row sorting
@@ -215,6 +215,17 @@ export function buildFixedFiveRankEpisode(ep: Episode): Episode {
     title: nextTitle,
     seriesTitle: nextSeriesTitle,
   };
+}
+
+/**
+ * Normalizes episode ranking slots into canonical playback/editing order (#5 -> #1)
+ * without mutating the source array.
+ */
+export function sortEpisodeRankingsDesc(
+  rankings: EpisodeRankingSlot[] | undefined | null
+): EpisodeRankingSlot[] {
+  if (!Array.isArray(rankings) || rankings.length === 0) return [];
+  return [...rankings].sort((a, b) => Number(b.rank) - Number(a.rank));
 }
 
 /**

@@ -17,6 +17,7 @@ import {
 import { ActiveNavTab } from '../../../context/CMSContext';
 import { Episode } from '../../../types/episode.types';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
+import { sortEpisodeRankingsDesc } from '../../../utils/episodeValidator';
 import {
   DashboardMetrics,
   DashboardViewMode,
@@ -236,15 +237,15 @@ export const DashboardStep4ArchiveRoi: React.FC<
                   {ep.title}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {ep.rankings.map((r) => (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  {sortEpisodeRankingsDesc(ep.rankings).map((r) => (
                     <button
                       key={r.rank}
                       type="button"
                       onClick={() => r.footageId && setTraceabilityFootageId(r.footageId)}
-                      className="px-2 py-0.5 text-[11px] font-mono tabular-nums bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-slate-200/80 rounded-md transition-colors cursor-pointer"
+                      className="px-2 py-0.5 text-[11px] font-mono tabular-nums bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-slate-200/80 rounded-md transition-colors cursor-pointer truncate text-center"
                     >
-                      #{r.rank} {r.footageId}
+                      #{r.rank} {r.footageId || '—'}
                     </button>
                   ))}
                 </div>

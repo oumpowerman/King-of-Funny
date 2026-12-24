@@ -15,6 +15,7 @@ import {
   buildFootageCatchphraseUpdate,
   resolveSlotScriptValues,
 } from '../../../utils/episodeScriptGenerator';
+import { sortEpisodeRankingsDesc } from '../../../utils/episodeValidator';
 import type { EpisodeRankingSlot } from '../../../types/episode.types';
 import type { RankNumber } from '../builder/builder.types';
 
@@ -46,6 +47,8 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
     useCMS();
   const [syncedRankNotice, setSyncedRankNotice] = useState<number | null>(null);
 
+  const orderedRankings = sortEpisodeRankingsDesc(rankings);
+
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
@@ -56,7 +59,7 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
       </div>
 
       <div className="space-y-2.5">
-        {rankings.map((slot, index) => {
+        {orderedRankings.map((slot, index) => {
           const rankNum = slot.rank as RankNumber;
           const footage = slot.footageId
             ? computedFootageMap[slot.footageId] || null
@@ -156,10 +159,13 @@ export const EpisodeRankingsEditor: React.FC<EpisodeRankingsEditorProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onSwapRanks(rankNum, rankings[index - 1].rank as RankNumber)
+                        onSwapRanks(
+                          rankNum,
+                          orderedRankings[index - 1].rank as RankNumber
+                        )
                       }
-                      aria-label={`สลับกับอันดับ #${rankings[index - 1].rank}`}
-                      title={`สลับกับอันดับ #${rankings[index - 1].rank}`}
+                      aria-label={`สลับกับอันดับ #${orderedRankings[index - 1].rank}`}
+                      title={`สลับกับอันดับ #${orderedRankings[index - 1].rank}`}
                       className="p-1.5 rounded-xl bg-white border border-indigo-100/90 hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 transition-colors cursor-pointer"
                     >
                       <ArrowUpDown className="w-3.5 h-3.5" />

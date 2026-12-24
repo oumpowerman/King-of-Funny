@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Episode, EpisodeWorkflowStage } from '../../../types/episode.types';
 import { formatThaiDate } from '../../../utils/fileNameGenerator';
+import { sortEpisodeRankingsDesc } from '../../../utils/episodeValidator';
 import { PaginationBar } from '../../ui/PaginationBar';
 import { NEXT_STAGE_MAP, STAGE_BADGE_LABELS } from './pipeline.types';
 
@@ -122,13 +123,13 @@ export const PipelineInProductionColumn: React.FC<
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-1">
-                  {ep.rankings.map((r) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                  {sortEpisodeRankingsDesc(ep.rankings).map((r) => (
                     <span
                       key={r.rank}
-                      className="px-2 py-0.5 text-[11px] font-mono bg-slate-100 rounded-md"
+                      className="px-2 py-0.5 text-[11px] font-mono tabular-nums bg-slate-100 rounded-md truncate text-center"
                     >
-                      #{r.rank} {r.footageId}
+                      #{r.rank} {r.footageId || '—'}
                     </span>
                   ))}
                 </div>

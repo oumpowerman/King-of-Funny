@@ -247,7 +247,10 @@ export function analyzeEpisodeCollisions(
     }
   }
 
-  // Pairwise historical collision check (exempt intentional callback slots)
+  const index =
+    prebuiltIndex || buildFootageToEpisodeIndex(episodes, editingEpisodeId);
+
+  // Pairwise historical collision check via O(1) Inverted Index intersection (exempt intentional callback slots)
   for (let i = 0; i < filledSlots.length; i++) {
     for (let j = i + 1; j < filledSlots.length; j++) {
       const slotA = filledSlots[i];
@@ -256,17 +259,29 @@ export function analyzeEpisodeCollisions(
       if (slotA.isCallbackSlot || slotB.isCallbackSlot) continue;
       if (slotA.footage.id === slotB.footage.id) continue;
 
-      const sharedEpisodes = episodes
-        .filter((ep) => ep.id !== editingEpisodeId)
-        .filter((ep) => {
-          const ids = ep.rankings.map((r) => r.footageId);
-          return ids.includes(slotA.footage.id) && ids.includes(slotB.footage.id);
-        })
-        .map((ep) => ({
+      const occA = index.get(slotA.footage.id);
+      const occB = index.get(slotB.footage.id);
+      if (!occA || occA.length === 0 || !occB || occB.length === 0) continue;
+
+      const epIdsInB = new Set<string>();
+      for (const item of occB) {
+        if (editingEpisodeId && item.episode.id === editingEpisodeId) continue;
+        epIdsInB.add(item.episode.id);
+      }
+
+      const seenSharedIds = new Set<string>();
+      const sharedEpisodes: PairwiseCollisionWarning['sharedEpisodes'] = [];
+      for (const item of occA) {
+        const ep = item.episode;
+        if (editingEpisodeId && ep.id === editingEpisodeId) continue;
+        if (!epIdsInB.has(ep.id) || seenSharedIds.has(ep.id)) continue;
+        seenSharedIds.add(ep.id);
+        sharedEpisodes.push({
           episodeId: ep.id,
           episodeTitle: ep.title,
           publishDate: ep.publishDate,
-        }));
+        });
+      }
 
       if (sharedEpisodes.length > 0) {
         pairwiseCollisions.push({
@@ -285,7 +300,7 @@ export function analyzeEpisodeCollisions(
     filledSlots,
     episodes,
     editingEpisodeId,
-    prebuiltIndex
+    index
   );
 
   return {

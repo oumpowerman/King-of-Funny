@@ -95,6 +95,7 @@ export const SOURCE_FLOW_LABELS: Record<string, string> = {
   DATE_SYNC: 'ซิงก์วันที่',
   SINGLE_DELETE: 'ลบรายคลิป',
   BATCH_DELETE: 'ลบแบบชุด',
+  ADMIN_CREATOR_REASSIGN: 'Admin แก้ผู้หาฟุต',
 };
 
 export interface PastelAvatarMeta {

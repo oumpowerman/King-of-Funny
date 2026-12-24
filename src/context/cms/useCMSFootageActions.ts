@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BatchChunkProgress, firestoreService } from '../../firebase/firestoreService';
-import { isStagingTagId, normalizeFootageTags, STAGING_TAG_ID } from '../../services/seedData';
+import { isStagingTagId, normalizeFootageTags } from '../../services/seedData';
 import { Footage } from '../../types/footage.types';
 import { RawSource } from '../../types/source.types';
 import { CategoryTag } from '../../types/tag.types';
-import { getReferenceTodayDate } from '../../utils/cooldownCalculator';
 import {
   cleanFootageTitle,
   generateNextId,
@@ -22,7 +21,6 @@ import { useCMSSourceActions } from './useCMSSourceActions';
 import { FootageActorSnapshot } from '../../types/transaction.types';
 import { recordFootageTransactions } from '../../services/footageTransactionService';
 import {
-  buildCreatorFields,
   buildFootageUpdateTransaction,
   formatTagNameList,
 } from './footageTransactionHelpers';
@@ -30,7 +28,17 @@ import {
   buildCleanedFootageTitlesBatch,
   buildClearedSystemPunchlinesBatch,
 } from './footageCleanupHelpers';
-import { isAutoImportPlaceholderNote } from '../../components/footage/vault/vaultPunchlineFilter';
+import {
+  applyCreatorOverrideToList,
+  applyTagModeToFootageList,
+  BatchDirectFootageDraftItem,
+  buildBatchDirectFootageEntities,
+  buildDirectFootageEntity,
+  DirectFootageDraftPayload,
+  FootageCreatorOverridePatch,
+} from './footageActionHelpers';
+import { isCmsSupabaseConfigured } from '../../firebase/cmsSupabaseConfig';
+import { allocateAtomicFootageIds } from '../../services/footageIdSequenceService';
 
 interface UseCMSFootageActionsParams {
   footage: Footage[];
@@ -68,59 +76,44 @@ export function useCMSFootageActions({
     sourcesRef.current = sources;
   }, [sources]);
 
-  // Flow A: 1-to-1 Direct Footage
-  const addDirectFootage = (payload: {
-    title: string;
-    originalUrl: string;
-    tags: string[];
-    driveFileUrl: string;
-    thumbnailUrl?: string;
-    punchlineNote?: string;
-    mascotNotes: string;
-    durationSec?: number;
-  }): Footage => {
-    const nextId = generateNextId('FT', footageRef.current.map((f) => f.id));
-    const cleanedTitle = cleanFootageTitle(payload.title);
-    const rawPunchline = (payload.punchlineNote || '').trim();
-    const cleanedPunchline = isAutoImportPlaceholderNote(rawPunchline) ? '' : rawPunchline;
-    const standardFileName = generateStandardFileName(nextId, cleanedTitle);
-    const newFootage: Footage = {
-      id: nextId,
-      title: cleanedTitle,
-      ingestionFlow: 'DIRECT_1_TO_1',
-      sourceId: null,
-      originalUrl: payload.originalUrl.trim(),
-      timestampRange: null,
-      durationSec: payload.durationSec || 25,
-      tags: normalizeFootageTags(payload.tags),
-      driveFileUrl: payload.driveFileUrl.trim(),
-      ...(payload.thumbnailUrl ? { thumbnailUrl: payload.thumbnailUrl.trim() } : {}),
-      punchlineNote: cleanedPunchline,
-      standardFileName,
-      mascotNotes: payload.mascotNotes.trim(),
-      createdAt: getReferenceTodayDate(),
-      ...buildCreatorFields(currentActor),
-    };
-    const nextFootageList = [newFootage, ...footageRef.current];
+  // Flow A: 1-to-1 Direct Footage (atomic server FT-xxxx allocation + create-only guard)
+  const addDirectFootage = async (
+    payload: DirectFootageDraftPayload
+  ): Promise<Footage> => {
+    const nextId = isCmsSupabaseConfigured()
+      ? (await allocateAtomicFootageIds(1))[0]
+      : generateNextId('FT', footageRef.current.map((f) => f.id));
+    const newFootage = buildDirectFootageEntity(nextId, payload, currentActor);
+    const commitMeta = await firestoreService.saveFootage(newFootage, {
+      expectedVersion: null,
+      requireNew: true,
+    });
+    const committedFt: Footage = commitMeta
+      ? {
+          ...newFootage,
+          version: commitMeta.version,
+          updatedAt: commitMeta.updatedAt,
+          updatedByName: commitMeta.updatedByName ?? undefined,
+          updatedByEmail: commitMeta.updatedByEmail ?? undefined,
+        }
+      : newFootage;
+    const nextFootageList = [committedFt, ...footageRef.current];
     footageRef.current = nextFootageList;
     setFootage(nextFootageList);
-    firestoreService
-      .saveFootage(newFootage)
-      .catch((err) => console.warn('Firestore addDirectFootage error:', err));
     void recordFootageTransactions(
       [
         {
-          footageId: newFootage.id,
-          footageTitle: newFootage.title,
+          footageId: committedFt.id,
+          footageTitle: committedFt.title,
           actionType: 'CREATE',
           sourceFlow: 'DIRECT_1_TO_1',
-          summary: `เพิ่มฟุตใหม่ (1:1) · ${formatTagNameList(newFootage.tags, tagMap)}`,
-          changes: { tags: newFootage.tags },
+          summary: `เพิ่มฟุตใหม่ (1:1) · ${formatTagNameList(committedFt.tags, tagMap)}`,
+          changes: { tags: committedFt.tags },
         },
       ],
       currentActor
     );
-    return newFootage;
+    return committedFt;
   };
 
   // Flow B: 1-to-Many Source Actions (delegated to modular hook)
@@ -264,56 +257,27 @@ export function useCMSFootageActions({
   // Flow C: Batch Direct Footage Ingestion (300–5,000+ items from Google Drive / Sheet / Batch Paste)
   // Awaits all 400-item Firestore chunks before resolving so 100% of items commit to Cloud.
   const batchAddDirectFootage = async (
-    items: Array<{
-      title: string;
-      driveFileUrl?: string;
-      originalUrl?: string;
-      thumbnailUrl?: string;
-      rankTitle?: string;
-      punchlineNote?: string;
-      mascotNotes?: string;
-      tags?: string[];
-      durationSec?: number;
-    }>,
+    items: BatchDirectFootageDraftItem[],
     idPrefix: 'CLP' | 'FT' = 'CLP',
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ): Promise<Footage[]> => {
     if (!items || items.length === 0) return [];
-    const currentFootageIds = footageRef.current.map((f) => f.id);
-    const newItems: Footage[] = [];
-    const accumulatedIds = [...currentFootageIds];
+    const prepared = items
+      .map((item) => ({ item, cleanedTitle: cleanFootageTitle(item.title) }))
+      .filter((entry) => Boolean(entry.cleanedTitle));
+    if (prepared.length === 0) return [];
 
-    for (const item of items) {
-      const cleanedTitle = cleanFootageTitle(item.title);
-      if (!cleanedTitle) continue;
-      const nextId = generateNextId(idPrefix, accumulatedIds);
-      accumulatedIds.push(nextId);
-      const standardFileName = generateStandardFileName(nextId, cleanedTitle);
-      const rawPunch = (item.punchlineNote || '').trim();
-      const safePunchline = isAutoImportPlaceholderNote(rawPunch) ? '' : rawPunch;
-      const cleanRank = (item.rankTitle || '').trim();
-      const newFootage: Footage = {
-        id: nextId,
-        title: cleanedTitle,
-        ingestionFlow: 'DIRECT_1_TO_1',
-        sourceId: null,
-        originalUrl: (item.originalUrl || item.driveFileUrl || '').trim(),
-        timestampRange: null,
-        durationSec: item.durationSec || 25,
-        tags: normalizeFootageTags(
-          item.tags && item.tags.length > 0 ? item.tags : [STAGING_TAG_ID]
-        ),
-        driveFileUrl: (item.driveFileUrl || '').trim(),
-        ...(item.thumbnailUrl ? { thumbnailUrl: item.thumbnailUrl.trim() } : {}),
-        ...(cleanRank ? { rankTitle: cleanRank } : {}),
-        punchlineNote: safePunchline,
-        standardFileName,
-        mascotNotes: (item.mascotNotes || '').trim(),
-        createdAt: getReferenceTodayDate(),
-        ...buildCreatorFields(currentActor),
-      };
-      newItems.push(newFootage);
-    }
+    const allocatedFtIds =
+      idPrefix === 'FT' && isCmsSupabaseConfigured()
+        ? await allocateAtomicFootageIds(prepared.length)
+        : null;
+    const newItems = buildBatchDirectFootageEntities(
+      prepared,
+      idPrefix,
+      allocatedFtIds,
+      footageRef.current.map((f) => f.id),
+      currentActor
+    );
 
     if (newItems.length > 0) {
       const nextFootageList = [...newItems, ...footageRef.current];
@@ -350,25 +314,12 @@ export function useCMSFootageActions({
     onChunkProgress?: (progress: BatchChunkProgress) => void
   ): Promise<void> => {
     if (!footageIds.length) return;
-    const targetSet = new Set(footageIds);
-    const updatedFootages: Footage[] = [];
-
-    const nextList = footageRef.current.map((ft) => {
-      if (!targetSet.has(ft.id)) return ft;
-      let mergedTags: string[];
-      if (mode === 'REPLACE') {
-        mergedTags = normalizeFootageTags(newTags);
-      } else {
-        const existingReal = ft.tags.filter((t) => !isStagingTagId(t));
-        mergedTags = normalizeFootageTags([...existingReal, ...newTags]);
-      }
-      const updatedFt: Footage = {
-        ...ft,
-        tags: mergedTags,
-      };
-      updatedFootages.push(updatedFt);
-      return updatedFt;
-    });
+    const { nextList, updatedFootages } = applyTagModeToFootageList(
+      footageRef.current,
+      new Set(footageIds),
+      newTags,
+      mode
+    );
 
     footageRef.current = nextList;
     setFootage(nextList);
@@ -750,10 +701,22 @@ export function useCMSFootageActions({
     return updatedFootages.length;
   };
 
+  const applyFootageCreatorOverride = (
+    footageId: string,
+    patch: FootageCreatorOverridePatch
+  ) => {
+    setFootage((prev) => {
+      const next = applyCreatorOverrideToList(prev, footageId, patch);
+      footageRef.current = next;
+      return next;
+    });
+  };
+
   return {
     addDirectFootage,
     ...sourceActions,
     updateFootage,
+    applyFootageCreatorOverride,
     deleteFootage,
     batchAddDirectFootage,
     batchUpdateFootageTags,

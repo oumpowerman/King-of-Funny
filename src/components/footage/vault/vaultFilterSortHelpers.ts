@@ -5,6 +5,7 @@ import {
   isStagingTagId,
 } from '../../../services/seedData';
 import { CooldownStatus, ComputedFootage, IngestionFlow } from '../../../types/footage.types';
+import type { DriveLinkAuditIssue } from '../../../types/driveLinkAudit.types';
 import { CategoryGroup, CategoryTag } from '../../../types/tag.types';
 import { DuplicateScanSummary } from '../../../utils/duplicateClusterScanner';
 import { NUMERIC_ID_COLLATOR } from '../../../utils/episodeValidator';
@@ -295,6 +296,7 @@ export function filterPrePunchlineVaultFootage(params: {
   allNew5CategoryIds: Set<string>;
   smartMixCategoryIds: Set<string>;
   duplicateScan: DuplicateScanSummary;
+  brokenDriveIssueById?: Record<string, DriveLinkAuditIssue>;
 }): ComputedFootage[] {
   const {
     categoryScopedFootage,
@@ -309,6 +311,7 @@ export function filterPrePunchlineVaultFootage(params: {
     allNew5CategoryIds,
     smartMixCategoryIds,
     duplicateScan,
+    brokenDriveIssueById,
   } = params;
   const hasQuery = queryTokens.length > 0;
 
@@ -344,6 +347,8 @@ export function filterPrePunchlineVaultFootage(params: {
       if (!isFootageInStaging(ft.tags)) return false;
     } else if (actionFilter === 'MISSING_DRIVE_ONLY') {
       if (hasRealDriveLink(ft.driveFileUrl)) return false;
+    } else if (actionFilter === 'BROKEN_DRIVE_ONLY') {
+      if (!brokenDriveIssueById?.[ft.id]) return false;
     } else if (actionFilter === 'DUPLICATES_ONLY') {
       if (duplicateScan.itemClusterIndexById[ft.id] === undefined) return false;
     } else if (actionFilter === 'CATEGORY_READY_5') {

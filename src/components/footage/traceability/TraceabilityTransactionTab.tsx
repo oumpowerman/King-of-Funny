@@ -5,7 +5,11 @@ import {
   Copy,
   History,
   RefreshCw,
+  UserCog,
 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import { useCMS } from '../../../context/CMSContext';
+import { isCmsSupabaseConfigured } from '../../../firebase/cmsSupabaseConfig';
 import { ComputedFootage } from '../../../types/footage.types';
 import { FootageTransactionRecord } from '../../../types/transaction.types';
 import {
@@ -21,6 +25,7 @@ import {
   formatThaiDateTime,
   TRANSACTION_ACTION_META,
 } from '../../activity/transactionDisplayHelpers';
+import { AdminCreatorReassignModal } from './AdminCreatorReassignModal';
 
 interface TraceabilityTransactionTabProps {
   footage: ComputedFootage;
@@ -29,6 +34,10 @@ interface TraceabilityTransactionTabProps {
 export const TraceabilityTransactionTab: React.FC<
   TraceabilityTransactionTabProps
 > = ({ footage }) => {
+  const { role } = useAuth();
+  const { applyFootageCreatorOverride } = useCMS();
+  const canReassignCreator = role === 'ADMIN' && isCmsSupabaseConfigured();
+
   const [items, setItems] = useState<FootageTransactionRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -37,6 +46,7 @@ export const TraceabilityTransactionTab: React.FC<
   const [tableMissing, setTableMissing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
 
   // Reset to page 1 whenever switching to a different footage item
   useEffect(() => {
@@ -146,17 +156,31 @@ export const TraceabilityTransactionTab: React.FC<
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadHistory(true)}
-          disabled={isLoading}
-          aria-label="รีเฟรชประวัติรายการ"
-          title="รีเฟรชประวัติรายการ"
-          className="h-7 px-2.5 rounded-xl bg-white/85 hover:bg-white border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
-        >
-          <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>รีเฟรช</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {canReassignCreator && (
+            <button
+              type="button"
+              onClick={() => setIsReassignModalOpen(true)}
+              aria-label="แก้ชื่อผู้หาฟุตถาวร"
+              title="แก้ชื่อผู้หาฟุตถาวร (Admin)"
+              className="h-7 px-2.5 rounded-xl bg-white/90 hover:bg-indigo-50 border border-indigo-200/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+            >
+              <UserCog className="w-3 h-3" />
+              <span>แก้ผู้หา</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void loadHistory(true)}
+            disabled={isLoading}
+            aria-label="รีเฟรชประวัติรายการ"
+            title="รีเฟรชประวัติรายการ"
+            className="h-7 px-2.5 rounded-xl bg-white/85 hover:bg-white border border-indigo-100/90 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+          >
+            <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>รีเฟรช</span>
+          </button>
+        </div>
       </div>
 
       {/* Studio Fixed-Height Frosted Glass Timeline Card */}
@@ -314,6 +338,28 @@ export const TraceabilityTransactionTab: React.FC<
           </div>
         )}
       </div>
+
+      {canReassignCreator && (
+        <AdminCreatorReassignModal
+          isOpen={isReassignModalOpen}
+          onClose={() => setIsReassignModalOpen(false)}
+          footage={footage}
+          onReassigned={(result) => {
+            applyFootageCreatorOverride(result.footageId, {
+              version: result.version,
+              updatedAt: result.updatedAt,
+              updatedByName: result.updatedByName,
+              updatedByEmail: result.updatedByEmail,
+              createdByUserId: result.createdByUserId,
+              createdByName: result.createdByName,
+              createdByEmail: result.createdByEmail,
+              createdByAvatarUrl: result.createdByAvatarUrl,
+            });
+            setPage(1);
+            void loadHistory(true);
+          }}
+        />
+      )}
     </div>
   );
 };

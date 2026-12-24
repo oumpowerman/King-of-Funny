@@ -17,6 +17,8 @@ import { FootageActorSnapshot } from '../../types/transaction.types';
 import { recordFootageTransactions } from '../../services/footageTransactionService';
 import { buildCreatorFields } from './footageTransactionHelpers';
 import { isAutoImportPlaceholderNote } from '../../components/footage/vault/vaultPunchlineFilter';
+import { isCmsSupabaseConfigured } from '../../firebase/cmsSupabaseConfig';
+import { allocateAtomicFootageIds } from '../../services/footageIdSequenceService';
 
 interface UseCMSSourceActionsParams {
   footageRef: React.MutableRefObject<Footage[]>;
@@ -59,8 +61,8 @@ export function useCMSSourceActions({
     });
   };
 
-  // Flow B: 1-to-Many Source Splitter (New Source + N Footages)
-  const createSourceWithSplitFootage = (
+  // Flow B: 1-to-Many Source Splitter (New Source + N Footages with atomic FT IDs)
+  const createSourceWithSplitFootage = async (
     sourcePayload: {
       title: string;
       originalUrl: string;
@@ -72,17 +74,24 @@ export function useCMSSourceActions({
       notes: string;
     },
     clips: SplitClipDraft[]
-  ) => {
+  ): Promise<{ source: RawSource; createdFootage: Footage[] }> => {
+    const validClips = clips.filter((c) => Boolean(c.title.trim()));
+    const allocatedFtIds =
+      validClips.length > 0 && isCmsSupabaseConfigured()
+        ? await allocateAtomicFootageIds(validClips.length)
+        : null;
     const nextSourceId = generateNextId('SRC', sourcesRef.current.map((s) => s.id));
-    const currentFootageIds = footageRef.current.map((f) => f.id);
+    const currentFootageIds = allocatedFtIds ? [] : footageRef.current.map((f) => f.id);
     const createdFootage: Footage[] = [];
 
-    for (const clip of clips) {
-      if (!clip.title.trim()) continue;
-      const nextFtId = generateNextId('FT', [
-        ...currentFootageIds,
-        ...createdFootage.map((c) => c.id),
-      ]);
+    for (let i = 0; i < validClips.length; i++) {
+      const clip = validClips[i];
+      const nextFtId = allocatedFtIds
+        ? allocatedFtIds[i]
+        : generateNextId('FT', [
+            ...currentFootageIds,
+            ...createdFootage.map((c) => c.id),
+          ]);
       const mergedTags = normalizeFootageTags([...sourcePayload.tags, ...clip.tags]);
       const ftItem: Footage = {
         id: nextFtId,
@@ -153,24 +162,32 @@ export function useCMSSourceActions({
     return { source: newSource, createdFootage };
   };
 
-  // Flow B Continuation
-  const appendSplitFootageToSource = (
+  // Flow B Continuation (atomic FT-xxxx allocation)
+  const appendSplitFootageToSource = async (
     sourceId: string,
     clips: SplitClipDraft[],
     options?: VersionGuardSaveOptions
-  ): Footage[] => {
+  ): Promise<Footage[]> => {
     const targetSource = sourcesRef.current.find((s) => s.id === sourceId);
     if (!targetSource) return [];
 
-    const currentFootageIds = footageRef.current.map((f) => f.id);
+    const validClips = clips.filter((c) => Boolean(c.title.trim()));
+    if (validClips.length === 0) return [];
+
+    const allocatedFtIds = isCmsSupabaseConfigured()
+      ? await allocateAtomicFootageIds(validClips.length)
+      : null;
+    const currentFootageIds = allocatedFtIds ? [] : footageRef.current.map((f) => f.id);
     const createdFootage: Footage[] = [];
 
-    for (const clip of clips) {
-      if (!clip.title.trim()) continue;
-      const nextFtId = generateNextId('FT', [
-        ...currentFootageIds,
-        ...createdFootage.map((c) => c.id),
-      ]);
+    for (let i = 0; i < validClips.length; i++) {
+      const clip = validClips[i];
+      const nextFtId = allocatedFtIds
+        ? allocatedFtIds[i]
+        : generateNextId('FT', [
+            ...currentFootageIds,
+            ...createdFootage.map((c) => c.id),
+          ]);
       const mergedTags = normalizeFootageTags([...targetSource.tags, ...clip.tags]);
       const ftItem: Footage = {
         id: nextFtId,
@@ -318,8 +335,8 @@ export function useCMSSourceActions({
     }
   };
 
-  // Batch Create Multiple 1:N Sources + Split Footages at once (for Google Drive 1:N Importer)
-  const batchCreateSourcesWithSplitFootage = (
+  // Batch Create Multiple 1:N Sources + Split Footages at once (atomic FT-xxxx allocation)
+  const batchCreateSourcesWithSplitFootage = async (
     groups: Array<{
       sourcePayload: {
         title: string;
@@ -333,13 +350,25 @@ export function useCMSSourceActions({
       };
       clips: SplitClipDraft[];
     }>
-  ): { createdSources: RawSource[]; createdFootage: Footage[] } => {
+  ): Promise<{ createdSources: RawSource[]; createdFootage: Footage[] }> => {
     if (!groups || groups.length === 0) {
       return { createdSources: [], createdFootage: [] };
     }
 
+    const totalValidClips = groups.reduce(
+      (sum, grp) => sum + grp.clips.filter((c) => Boolean(c.title.trim())).length,
+      0
+    );
+    const allocatedFtIds =
+      totalValidClips > 0 && isCmsSupabaseConfigured()
+        ? await allocateAtomicFootageIds(totalValidClips)
+        : null;
+    let allocatedCursor = 0;
+
     const accumulatedSourceIds = sourcesRef.current.map((s) => s.id);
-    const accumulatedFootageIds = footageRef.current.map((f) => f.id);
+    const accumulatedFootageIds = allocatedFtIds
+      ? []
+      : footageRef.current.map((f) => f.id);
     const allNewSources: RawSource[] = [];
     const allNewFootage: Footage[] = [];
 
@@ -351,8 +380,10 @@ export function useCMSSourceActions({
       const groupFootage: Footage[] = [];
       for (const clip of clips) {
         if (!clip.title.trim()) continue;
-        const nextFtId = generateNextId('FT', accumulatedFootageIds);
-        accumulatedFootageIds.push(nextFtId);
+        const nextFtId = allocatedFtIds
+          ? allocatedFtIds[allocatedCursor++]
+          : generateNextId('FT', accumulatedFootageIds);
+        if (!allocatedFtIds) accumulatedFootageIds.push(nextFtId);
 
         const mergedTags = normalizeFootageTags([...sourcePayload.tags, ...clip.tags]);
         const ftItem: Footage = {

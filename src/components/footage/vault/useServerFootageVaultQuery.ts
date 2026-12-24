@@ -40,6 +40,7 @@ interface UseServerFootageVaultQueryParams {
   allNew5CategoryIds: Set<string>;
   smartMixCategoryIds: Set<string>;
   duplicateScan: DuplicateScanSummary;
+  enabled?: boolean;
 }
 
 export function useServerFootageVaultQuery(
@@ -51,10 +52,23 @@ export function useServerFootageVaultQuery(
     episodes,
     settings,
     isCloudConnected,
-    syncHealth,
     archiveSummaryStats,
     serverCounts,
   } = useCMS();
+
+  // Only hit server pagination RPC when local memory does NOT already hold the full vault.
+  // When all clips (e.g. 1,352 clips) are already hydrated locally, local filtering is instant (<5ms)
+  // and avoids heavy Postgres view scans, dimmed cards, and statement-timeout spinner loops.
+  const hasCompleteLocalVault =
+    computedFootage.length > 0 &&
+    !(
+      typeof serverCounts?.totalFootage === 'number' &&
+      serverCounts.totalFootage > computedFootage.length
+    );
+  const shouldQueryServer =
+    (params.enabled ?? true) &&
+    isCmsSupabaseConfigured() &&
+    !hasCompleteLocalVault;
 
   const [serverResult, setServerResult] = useState<ServerFootageSearchResult | null>(
     null
@@ -62,7 +76,7 @@ export function useServerFootageVaultQuery(
   const [isServerFetching, setIsServerFetching] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isServerModeActive, setIsServerModeActive] = useState<boolean>(
-    () => getFootageServerSearchAvailability() === 'ready'
+    () => shouldQueryServer && getFootageServerSearchAvailability() === 'ready'
   );
   const [retryToken, setRetryToken] = useState(0);
 
@@ -136,7 +150,8 @@ export function useServerFootageVaultQuery(
   }, []);
 
   useEffect(() => {
-    if (!isCmsSupabaseConfigured()) {
+    if (!shouldQueryServer) {
+      requestIdRef.current += 1;
       setIsServerModeActive(false);
       setIsServerFetching(false);
       setServerError(null);
@@ -190,6 +205,13 @@ export function useServerFootageVaultQuery(
         setIsServerFetching(false);
       } catch (err) {
         if (cancelled || currentReqId !== requestIdRef.current) return;
+        // If we already have local clips loaded, degrade cleanly to local instant mode instead of erroring
+        if (computedFootage.length > 0) {
+          setIsServerModeActive(false);
+          setServerError(null);
+          setIsServerFetching(false);
+          return;
+        }
         const message =
           err instanceof Error && err.message
             ? err.message
@@ -197,13 +219,14 @@ export function useServerFootageVaultQuery(
         setServerError(message);
         setIsServerFetching(false);
       }
-    }, 60);
+    }, 80);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
   }, [
+    shouldQueryServer,
     params.debouncedSearchQuery,
     searchMatchedTagIds,
     realTagIds,
@@ -223,7 +246,7 @@ export function useServerFootageVaultQuery(
     params.sortBy,
     params.currentPage,
     params.pageSize,
-    computedFootage,
+    computedFootage.length,
     episodes.length,
     settings.cooldownDays,
     settings.greenReadyDays,
@@ -231,9 +254,7 @@ export function useServerFootageVaultQuery(
     settings.maxUsagePer90Days,
     settings.yellowTotalUsageCount,
     isCloudConnected,
-    syncHealth.lastSyncedAt,
     archiveSummaryStats?.lastMutationAt,
-    serverCounts?.fetchedAt,
     retryToken,
   ]);
 

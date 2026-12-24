@@ -54,14 +54,16 @@ async function executeWithOutboxFallback<T = void>(
     return result;
   } catch (err) {
     if (isCmsVersionConflictError(err)) {
-      // Never blindly retry a 409 version conflict in the offline outbox; route to Conflict Resolution Modal
+      // Never blindly retry a 409 version conflict or duplicate-ID create collision in the offline outbox
       void removeOutboxOperations(
         fallbackOps.map((op) => ({
           collection: op.collection,
           entityId: op.entityId,
         }))
       );
-      enqueueConflictItem(err.conflict);
+      if (err.conflict.reason !== 'ID_ALREADY_EXISTS') {
+        enqueueConflictItem(err.conflict);
+      }
       throw err;
     }
     if (isQuotaExhaustedError(err)) {

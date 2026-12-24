@@ -13,9 +13,8 @@ import { useCMS } from '../../context/CMSContext';
 import { generateMasterEpisodeFileName } from '../../utils/fileNameGenerator';
 import {
   deriveSeriesTitleFromEpisodeTitle,
-  hasRealMasterDriveLink,
+  sortEpisodeRankingsDesc,
 } from '../../utils/episodeValidator';
-import { extractGoogleDriveFileId } from '../../services/driveScannerService';
 import {
   extractDefaultRankFields,
   resolveSlotScriptValues,
@@ -27,10 +26,7 @@ import { EpisodeReadOnlyHeaderCard } from './detail/EpisodeReadOnlyHeaderCard';
 import { EpisodeRankingsReadOnlyTable } from './detail/EpisodeRankingsReadOnlyTable';
 import { EpisodeRankingsEditor } from './detail/EpisodeRankingsEditor';
 import { EpisodeScriptExporterPanel } from './detail/EpisodeScriptExporterPanel';
-import {
-  EpisodeMasterLinksForm,
-  normalizeAndValidateMasterLinkUrl,
-} from './detail/EpisodeMasterLinksForm';
+import { EpisodeMasterLinksForm } from './detail/EpisodeMasterLinksForm';
 import { EpisodeDeleteConfirmModal } from './detail/EpisodeDeleteConfirmModal';
 import { FootagePickerSubModal } from './detail/FootagePickerSubModal';
 import { EpisodeDeepLinkFallbackModal } from './detail/EpisodeDeepLinkFallbackModal';
@@ -41,7 +37,11 @@ import { EpisodeZipActionButton } from './archive/components/EpisodeZipActionBut
 import { EpisodeShareLinkButton } from './archive/components/EpisodeShareLinkButton';
 import { EpisodePublishToggleButton } from './archive/components/EpisodePublishToggleButton';
 import { SoftPresenceBanner } from '../concurrency/SoftPresenceBanner';
+import { CollisionWarningBanner } from './CollisionWarningBanner';
+import { DuplicateEpisodeConfirmModal } from './builder/DuplicateEpisodeConfirmModal';
 import { useEpisodeDetailConcurrency } from './detail/useEpisodeDetailConcurrency';
+import { useEpisodeDetailLinksForm } from './detail/useEpisodeDetailLinksForm';
+import { useEpisodeEditCollisionGuard } from './detail/useEpisodeEditCollisionGuard';
 import type { EpisodeRankingSlot, PublishSlot } from '../../types/episode.types';
 import type { RankNumber } from './builder/builder.types';
 
@@ -85,29 +85,10 @@ export const EpisodeDetailModal: React.FC = () => {
   const [draftRankings, setDraftRankings] = useState<EpisodeRankingSlot[]>([]);
   const [pickerTargetRank, setPickerTargetRank] = useState<RankNumber | null>(null);
 
-  // Links form state
-  const [masterDriveUrl, setMasterDriveUrl] = useState('');
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [facebookUrl, setFacebookUrl] = useState('');
-  const [tiktokUrl, setTiktokUrl] = useState('');
-  const [instagramUrl, setInstagramUrl] = useState('');
-  const [performanceNote, setPerformanceNote] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
-  const [linksSavedNotice, setLinksSavedNotice] = useState(false);
-  const [linksValidationError, setLinksValidationError] = useState<string | null>(
-    null
-  );
   const savedNoticeTimerRef = useRef<number | null>(null);
-  const linksSavedTimerRef = useRef<number | null>(null);
 
   const episodeId = episode?.id || null;
-  const masterDriveUrlFromEp = episode?.masterVideoInfo?.masterDriveUrl || '';
-  const youtubeUrlFromEp = episode?.masterVideoInfo?.youtubeUrl || '';
-  const facebookUrlFromEp = episode?.masterVideoInfo?.facebookUrl || '';
-  const tiktokUrlFromEp = episode?.masterVideoInfo?.tiktokUrl || '';
-  const instagramUrlFromEp = episode?.masterVideoInfo?.instagramUrl || '';
-  const performanceNoteFromEp =
-    episode?.masterVideoInfo?.performanceNote || '';
 
   // Clean up timers on unmount
   useEffect(() => {
@@ -115,11 +96,45 @@ export const EpisodeDetailModal: React.FC = () => {
       if (savedNoticeTimerRef.current !== null) {
         window.clearTimeout(savedNoticeTimerRef.current);
       }
-      if (linksSavedTimerRef.current !== null) {
-        window.clearTimeout(linksSavedTimerRef.current);
-      }
     };
   }, []);
+
+  const triggerSavedNotice = () => {
+    setSavedNotice(true);
+    if (savedNoticeTimerRef.current !== null) {
+      window.clearTimeout(savedNoticeTimerRef.current);
+    }
+    savedNoticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(false);
+      savedNoticeTimerRef.current = null;
+    }, 2600);
+  };
+
+  const {
+    masterDriveUrl,
+    setMasterDriveUrl,
+    youtubeUrl,
+    setYoutubeUrl,
+    facebookUrl,
+    setFacebookUrl,
+    tiktokUrl,
+    setTiktokUrl,
+    instagramUrl,
+    setInstagramUrl,
+    performanceNote,
+    setPerformanceNote,
+    linksSavedNotice,
+    linksValidationError,
+    hasUnsavedMasterLinks,
+    resetLinksNotices,
+    resetLinksDraftsFromEpisode,
+    handleSaveMasterLinks,
+    makeLinkInputHandler,
+  } = useEpisodeDetailLinksForm({
+    episode,
+    updateEpisodeMasterInfo,
+    onTriggerGlobalSavedNotice: triggerSavedNotice,
+  });
 
   // Reset modal navigation/edit/notice states ONLY when opening or switching episodes
   useEffect(() => {
@@ -129,14 +144,16 @@ export const EpisodeDetailModal: React.FC = () => {
     setDraftSeriesTitle(episode.seriesTitle || '');
     setDraftPublishDate(episode.publishDate || '');
     setDraftPublishSlot(episode.publishSlot || 'MORNING_0600');
-    setDraftRankings(JSON.parse(JSON.stringify(episode.rankings || [])));
+    setDraftRankings(
+      sortEpisodeRankingsDesc(JSON.parse(JSON.stringify(episode.rankings || [])))
+    );
 
     setSavedNotice(false);
-    setLinksSavedNotice(false);
-    setLinksValidationError(null);
+    resetLinksNotices();
     setIsEditMode(false);
     setPickerTargetRank(null);
     setIsDeleteConfirmOpen(false);
+    setIsDuplicateEditConfirmOpen(false);
     setIsDeletingEpisode(false);
     setDeleteEpisodeError(null);
     setActiveTab('FOOTAGES');
@@ -147,36 +164,22 @@ export const EpisodeDetailModal: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episodeId]);
 
-  // Keep links form synced when the underlying episode's media slots change (without clearing notices)
-  useEffect(() => {
-    if (!episodeId) return;
-    setMasterDriveUrl(masterDriveUrlFromEp);
-    setYoutubeUrl(youtubeUrlFromEp);
-    setFacebookUrl(facebookUrlFromEp);
-    setTiktokUrl(tiktokUrlFromEp);
-    setInstagramUrl(instagramUrlFromEp);
-    setPerformanceNote(performanceNoteFromEp);
-  }, [
-    episodeId,
-    masterDriveUrlFromEp,
-    youtubeUrlFromEp,
-    facebookUrlFromEp,
-    tiktokUrlFromEp,
-    instagramUrlFromEp,
-    performanceNoteFromEp,
-  ]);
-
-  const hasUnsavedMasterLinks = Boolean(
-    episode &&
-      (masterDriveUrl !== masterDriveUrlFromEp ||
-        youtubeUrl !== youtubeUrlFromEp ||
-        facebookUrl !== facebookUrlFromEp ||
-        tiktokUrl !== tiktokUrlFromEp ||
-        instagramUrl !== instagramUrlFromEp ||
-        performanceNote !== performanceNoteFromEp)
-  );
   const { presencePeers, hasCloudDrift, markBaseVersion, getExpectedVersion } =
     useEpisodeDetailConcurrency({ episode, isEditMode, hasUnsavedMasterLinks });
+
+  const {
+    editValidationReport,
+    filledDraftCount,
+    hasCriticalSimilarityCollision,
+    isDuplicateConfirmOpen: isDuplicateEditConfirmOpen,
+    setIsDuplicateConfirmOpen: setIsDuplicateEditConfirmOpen,
+  } = useEpisodeEditCollisionGuard({
+    isEditMode,
+    episodeId,
+    episodes,
+    draftRankings,
+    computedFootageMap,
+  });
 
   if (!episode) {
     if (!selectedEpisodeDetailId) return null;
@@ -190,7 +193,7 @@ export const EpisodeDetailModal: React.FC = () => {
     );
   }
 
-  const rankingFootages = episode.rankings.map((slot) => ({
+  const rankingFootages = sortEpisodeRankingsDesc(episode.rankings).map((slot) => ({
     slot,
     footage: slot.footageId ? computedFootageMap[slot.footageId] || null : null,
   }));
@@ -211,98 +214,6 @@ export const EpisodeDetailModal: React.FC = () => {
   const multiUsedCount = filledRankingFootages.filter(
     (item) => item.footage && item.footage.totalUsageCount >= 2
   ).length;
-
-  const triggerSavedNotice = () => {
-    setSavedNotice(true);
-    if (savedNoticeTimerRef.current !== null) {
-      window.clearTimeout(savedNoticeTimerRef.current);
-    }
-    savedNoticeTimerRef.current = window.setTimeout(() => {
-      setSavedNotice(false);
-      savedNoticeTimerRef.current = null;
-    }, 2600);
-  };
-
-  const triggerLinksSavedNotice = () => {
-    setLinksSavedNotice(true);
-    if (linksSavedTimerRef.current !== null) {
-      window.clearTimeout(linksSavedTimerRef.current);
-    }
-    linksSavedTimerRef.current = window.setTimeout(() => {
-      setLinksSavedNotice(false);
-      linksSavedTimerRef.current = null;
-    }, 2600);
-  };
-
-  const handleSaveMasterLinks = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLinksValidationError(null);
-
-    const driveCheck = normalizeAndValidateMasterLinkUrl(masterDriveUrl, 'Google Drive');
-    const ytCheck = normalizeAndValidateMasterLinkUrl(youtubeUrl, 'YouTube');
-    const fbCheck = normalizeAndValidateMasterLinkUrl(facebookUrl, 'Facebook');
-    const ttCheck = normalizeAndValidateMasterLinkUrl(tiktokUrl, 'TikTok');
-    const igCheck = normalizeAndValidateMasterLinkUrl(instagramUrl, 'Instagram');
-
-    const failedCheck = [driveCheck, ytCheck, fbCheck, ttCheck, igCheck].find((c) => !c.ok);
-    if (failedCheck) {
-      setLinksValidationError(failedCheck.error || 'รูปแบบลิงก์ไม่ถูกต้อง');
-      return;
-    }
-
-    const normalizedDriveUrl = driveCheck.value;
-    const normalizedNote = performanceNote.trim();
-    setMasterDriveUrl(normalizedDriveUrl);
-    setYoutubeUrl(ytCheck.value);
-    setFacebookUrl(fbCheck.value);
-    setTiktokUrl(ttCheck.value);
-    setInstagramUrl(igCheck.value);
-    setPerformanceNote(normalizedNote);
-
-    const prevDriveUrl = (episode.masterVideoInfo?.masterDriveUrl || '').trim();
-    const prevDriveFileId = (episode.masterVideoInfo?.masterDriveFileId || '').trim();
-    const didDriveUrlChange = normalizedDriveUrl !== prevDriveUrl;
-
-    let masterMediaPatch: Partial<typeof episode.masterVideoInfo> = {};
-    if (didDriveUrlChange) {
-      if (!normalizedDriveUrl || !hasRealMasterDriveLink(normalizedDriveUrl)) {
-        masterMediaPatch = {
-          masterDriveFileId: '',
-          masterVideoFileName: '',
-          masterSizeBytes: 0,
-          masterUpdatedAt: '',
-        };
-      } else {
-        const extractedId = extractGoogleDriveFileId(normalizedDriveUrl) || '';
-        const isDifferentFile = !prevDriveFileId || extractedId !== prevDriveFileId;
-        masterMediaPatch = isDifferentFile
-          ? {
-              masterDriveFileId: extractedId,
-              masterVideoFileName: '',
-              masterSizeBytes: 0,
-              masterUpdatedAt: new Date().toISOString(),
-            }
-          : { masterDriveFileId: extractedId };
-      }
-    }
-
-    updateEpisodeMasterInfo(
-      episode.id,
-      {
-        masterDriveUrl: normalizedDriveUrl,
-        ...masterMediaPatch,
-        youtubeUrl: ytCheck.value,
-        facebookUrl: fbCheck.value,
-        tiktokUrl: ttCheck.value,
-        instagramUrl: igCheck.value,
-        viewsCount: episode.masterVideoInfo?.viewsCount || 0,
-        performanceNote: normalizedNote,
-      },
-      { expectedVersion: getExpectedVersion() }
-    );
-    triggerLinksSavedNotice();
-    triggerSavedNotice();
-  };
 
   const handleSlotChange = (
     rank: RankNumber,
@@ -409,7 +320,7 @@ export const EpisodeDetailModal: React.FC = () => {
     }
   };
 
-  const handleSaveAllEdits = () => {
+  const performSaveAllEdits = () => {
     const cleanTitle = draftTitle.trim() || episode.title;
     const cleanSeriesTitle =
       draftSeriesTitle.trim() ||
@@ -450,8 +361,17 @@ export const EpisodeDetailModal: React.FC = () => {
       },
       { expectedVersion: getExpectedVersion() }
     );
+    setIsDuplicateEditConfirmOpen(false);
     setIsEditMode(false);
     triggerSavedNotice();
+  };
+
+  const handleSaveAllEdits = () => {
+    if (hasCriticalSimilarityCollision) {
+      setIsDuplicateEditConfirmOpen(true);
+      return;
+    }
+    performSaveAllEdits();
   };
 
   const handleReloadLatestEpisode = () => {
@@ -459,27 +379,18 @@ export const EpisodeDetailModal: React.FC = () => {
     setDraftSeriesTitle(episode.seriesTitle || '');
     setDraftPublishDate(episode.publishDate || '');
     setDraftPublishSlot(episode.publishSlot || 'MORNING_0600');
-    setDraftRankings(JSON.parse(JSON.stringify(episode.rankings || [])));
-    setMasterDriveUrl(masterDriveUrlFromEp);
-    setYoutubeUrl(youtubeUrlFromEp);
-    setFacebookUrl(facebookUrlFromEp);
-    setTiktokUrl(tiktokUrlFromEp);
-    setInstagramUrl(instagramUrlFromEp);
-    setPerformanceNote(performanceNoteFromEp);
+    setDraftRankings(
+      sortEpisodeRankingsDesc(JSON.parse(JSON.stringify(episode.rankings || [])))
+    );
+    resetLinksDraftsFromEpisode();
     markBaseVersion(episode.version ?? null);
   };
 
   const handleCancelEdits = () => {
     handleReloadLatestEpisode();
+    setIsDuplicateEditConfirmOpen(false);
     setIsEditMode(false);
   };
-
-  const makeLinkInputHandler =
-    (setter: React.Dispatch<React.SetStateAction<string>>) => (val: string) => {
-      setter(val);
-      setLinksValidationError(null);
-      setLinksSavedNotice(false);
-    };
 
   const currentPickingSlot = draftRankings.find(
     (s) => s.rank === pickerTargetRank
@@ -533,6 +444,7 @@ export const EpisodeDetailModal: React.FC = () => {
         zIndexClass="z-[52]"
         closeOnEsc={
           !isDeleteConfirmOpen &&
+          !isDuplicateEditConfirmOpen &&
           pickerTargetRank === null &&
           !isDeletingEpisode &&
           !previewFootageId &&
@@ -636,6 +548,12 @@ export const EpisodeDetailModal: React.FC = () => {
                 onChangePublishSlot={setDraftPublishSlot}
                 episode={episode}
                 mainTag={tagMap[episode.mainCategoryTagId]}
+              />
+
+              <CollisionWarningBanner
+                report={editValidationReport}
+                selectedCount={filledDraftCount}
+                defaultComparisonExpanded={false}
               />
 
               <EpisodeRankingsEditor
@@ -747,7 +665,7 @@ export const EpisodeDetailModal: React.FC = () => {
                         onChangeInstagramUrl={makeLinkInputHandler(setInstagramUrl)}
                         performanceNote={performanceNote}
                         onChangePerformanceNote={makeLinkInputHandler(setPerformanceNote)}
-                        onSubmit={handleSaveMasterLinks}
+                        onSubmit={(e) => handleSaveMasterLinks(e, getExpectedVersion())}
                         isSaved={linksSavedNotice}
                         validationError={linksValidationError}
                       />
@@ -778,6 +696,17 @@ export const EpisodeDetailModal: React.FC = () => {
         onConfirmDelete={handleConfirmDeleteEpisode}
         isDeleting={isDeletingEpisode}
         deleteError={deleteEpisodeError}
+      />
+
+      <DuplicateEpisodeConfirmModal
+        isOpen={isDuplicateEditConfirmOpen}
+        topSimilarityMatch={editValidationReport.topSimilarityMatch}
+        similarityMatches={editValidationReport.similarityMatches}
+        zIndexClass="z-[60]"
+        confirmLabel="ยืนยันบันทึกการแก้ไข"
+        actionHint="คุณต้องการยืนยันบันทึกการแก้ไขคลิปนี้ต่อ หรือย้อนกลับไปเปลี่ยนฟุตเทจ?"
+        onClose={() => setIsDuplicateEditConfirmOpen(false)}
+        onConfirmSave={performSaveAllEdits}
       />
     </>
   );

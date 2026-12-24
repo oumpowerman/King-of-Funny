@@ -1,12 +1,20 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import {
+  AlertTriangle,
   ChevronRight,
   GripVertical,
+  Link2Off,
+  Lock,
+  Trash2,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { STAGING_TAG_ID, isFootageInStaging } from '../../services/seedData';
 import { ComputedFootage } from '../../types/footage.types';
+import {
+  DRIVE_LINK_ISSUE_META,
+  DriveLinkAuditIssue,
+} from '../../types/driveLinkAudit.types';
 import {
   DuplicateMatchReason,
   getDuplicateReasonLabel,
@@ -22,6 +30,7 @@ import { resolveFootageRealTags } from './vault/vaultTagCountFilter';
 interface FootageCardProps {
   footage: ComputedFootage;
   duplicateReasons?: DuplicateMatchReason[];
+  brokenDriveIssue?: DriveLinkAuditIssue;
   onSelectForTraceability: (footageId: string) => void;
   onQuickTagClick?: (tagId: string) => void;
   onSelectWithRange?: (footageId: string, shiftKey?: boolean) => void;
@@ -32,6 +41,7 @@ interface FootageCardProps {
 export const FootageCard: React.FC<FootageCardProps> = ({
   footage,
   duplicateReasons,
+  brokenDriveIssue,
   onSelectForTraceability,
   onQuickTagClick,
   onSelectWithRange,
@@ -154,7 +164,7 @@ export const FootageCard: React.FC<FootageCardProps> = ({
             {footage.id}
           </span>
 
-          {!hasDrive && (
+          {!hasDrive ? (
             <span
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 truncate"
               title="ยังไม่มีลิงก์ Google Drive"
@@ -164,7 +174,30 @@ export const FootageCard: React.FC<FootageCardProps> = ({
               </span>
               <span className="truncate">รอลิงก์ Drive</span>
             </span>
-          )}
+          ) : brokenDriveIssue ? (
+            <span
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate ${
+                DRIVE_LINK_ISSUE_META[brokenDriveIssue.status].badgeClass
+              }`}
+              title={
+                brokenDriveIssue.errorMessage ||
+                DRIVE_LINK_ISSUE_META[brokenDriveIssue.status].hint
+              }
+            >
+              {brokenDriveIssue.status === 'TRASHED' ? (
+                <Trash2 className="w-3 h-3 shrink-0" />
+              ) : brokenDriveIssue.status === 'FORBIDDEN' ? (
+                <Lock className="w-3 h-3 shrink-0" />
+              ) : brokenDriveIssue.status === 'INVALID_URL' ? (
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+              ) : (
+                <Link2Off className="w-3 h-3 shrink-0" />
+              )}
+              <span className="truncate">
+                {DRIVE_LINK_ISSUE_META[brokenDriveIssue.status].shortLabel}
+              </span>
+            </span>
+          ) : null}
         </div>
 
         <StatusBadge

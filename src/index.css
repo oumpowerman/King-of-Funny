@@ -109,6 +109,19 @@
   line-height: 1.45 !important;
 }
 
+/* Mobile-only compact toolbar controls (< 640px) */
+@media (max-width: 639px) {
+  .mobile-compact-btn {
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .mobile-compact-count {
+    font-size: 0.66rem !important;
+    line-height: 1.2 !important;
+  }
+}
+
 /* ==========================================================================
    iOS Pastel Frosted Glass Design System (Default Theme: ios-glass)
    ========================================================================== */

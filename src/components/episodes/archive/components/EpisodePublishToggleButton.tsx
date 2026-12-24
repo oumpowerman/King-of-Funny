@@ -101,7 +101,7 @@ export const EpisodePublishToggleButton: React.FC<
           : `ติ๊กว่า ${episode.id} ลงแล้ว`
       }
       title={titleHint}
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 ${
+      className={`mobile-compact-count inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 ${
         hasMasterVideo
           ? 'bg-emerald-50/95 text-emerald-800 border-emerald-300/90 cursor-default'
           : isPublished
@@ -110,9 +110,9 @@ export const EpisodePublishToggleButton: React.FC<
       }`}
     >
       {isPublished ? (
-        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+        <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
       ) : (
-        <Circle className="w-3 h-3 text-slate-400 shrink-0" />
+        <Circle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-400 shrink-0" />
       )}
       <span>{isPublished ? 'ลงแล้ว' : 'ยังไม่ลง'}</span>
     </button>

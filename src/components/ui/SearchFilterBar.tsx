@@ -27,6 +27,7 @@ export type FootageActionFilter =
   | 'HIGH_VELOCITY_WARNING'
   | 'UNTAGGED_ONLY'
   | 'MISSING_DRIVE_ONLY'
+  | 'BROKEN_DRIVE_ONLY'
   | 'DUPLICATES_ONLY';
 
 export type FootageLibrarySortBy =
@@ -68,6 +69,7 @@ interface SearchFilterBarProps {
 const EXTERNAL_ACTION_FILTERS: ReadonlySet<FootageActionFilter> = new Set([
   'UNTAGGED_ONLY',
   'MISSING_DRIVE_ONLY',
+  'BROKEN_DRIVE_ONLY',
   'DUPLICATES_ONLY',
 ]);
 

@@ -19,7 +19,10 @@ import { useAuth } from '../../../../context/AuthContext';
 import { useCMS } from '../../../../context/CMSContext';
 import { formatThaiDate } from '../../../../utils/fileNameGenerator';
 import { extractEpisodeSeriesInfo } from '../../../../utils/seriesExtractor';
-import { evaluateEpisodeCompleteness } from '../../../../utils/episodeValidator';
+import {
+  evaluateEpisodeCompleteness,
+  sortEpisodeRankingsDesc,
+} from '../../../../utils/episodeValidator';
 import {
   evaluateEpisodeProductionReadiness,
   isEpisodePublishedOrUploaded,
@@ -239,35 +242,40 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
             >
               <div
                 onClick={() => onSelectEpisode(ep.id)}
-                className={`relative group rounded-2xl p-4 pt-5 cursor-pointer flex flex-col justify-between gap-2.5 h-full transition-colors ${cardBaseSurfaceClass}`}
+                className={`relative group rounded-2xl p-3 pt-4 sm:p-4 sm:pt-5 cursor-pointer flex flex-col justify-between gap-2.5 h-full transition-colors ${cardBaseSurfaceClass}`}
               >
                 {/* Flush Top-Edge Readiness Progress Bar (Hover for Missing Items Checklist) */}
                 <EpisodeCardTopProgressBar readiness={readiness} />
 
                 <div className="space-y-2.5 min-w-0">
                   {/* Top Row: Clean unboxed metadata + percentage & status */}
-                  <div className="flex items-center justify-between gap-2 text-xs min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0 truncate text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between gap-1 sm:gap-2 text-xs min-w-0">
+                    <div className="mobile-compact-btn flex items-center gap-1 sm:gap-1.5 min-w-0 truncate text-[11px] text-slate-500">
                       <span className="font-mono font-bold text-indigo-700 tabular-nums shrink-0">
                         {ep.id}
                       </span>
                       <span className="text-slate-300 shrink-0">·</span>
                       <span className="font-semibold text-emerald-700 truncate">
-                        5 อันดับ {seriesInfo.seriesName} EP.{seriesInfo.parsedEpisodeNo}
+                        <span className="sm:hidden">
+                          {seriesInfo.seriesName} EP.{seriesInfo.parsedEpisodeNo}
+                        </span>
+                        <span className="hidden sm:inline">
+                          5 อันดับ {seriesInfo.seriesName} EP.{seriesInfo.parsedEpisodeNo}
+                        </span>
                       </span>
                       <span className="text-slate-300 shrink-0">·</span>
-                      <span className="inline-flex items-center gap-1 font-mono tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums shrink-0">
                         {ep.publishSlot === 'MORNING_0600' ? (
-                          <Sun className="w-3 h-3 text-amber-500" />
+                          <Sun className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />
                         ) : (
-                          <Moon className="w-3 h-3 text-indigo-500" />
+                          <Moon className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-indigo-500 shrink-0" />
                         )}
                         <span>{formatThaiDate(ep.publishDate)}</span>
                       </span>
                     </div>
 
                     {/* Readiness % (Hoverable) + Existing Completeness & Drive Status */}
-                    <div className="inline-flex items-center gap-1.5 shrink-0">
+                    <div className="inline-flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <EpisodeReadinessPercentChip readiness={readiness} />
                       <EpisodeCompletenessBadge episode={ep} compact />
                     </div>
@@ -379,57 +387,57 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                           {epCoverErr}
                         </p>
                       )}
-
-                      {/* 5-Rank Mini Footage Strip */}
-                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                        {ep.rankings.map((slot) => {
-                          const ft = slot.footageId
-                            ? computedFootageMap[slot.footageId]
-                            : null;
-                          return (
-                            <div
-                              key={slot.rank}
-                              onClick={(e) => {
-                                if (ft) {
-                                  e.stopPropagation();
-                                  setPreviewFootageId(ft.id);
-                                }
-                              }}
-                              title={
-                                ft
-                                  ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
-                                  : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
-                              }
-                              className={`group/thumb inline-flex items-center gap-1.5 p-1 rounded-lg border transition-colors ${
-                                ft
-                                  ? 'bg-white/75 hover:bg-indigo-50/75 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs'
-                                  : 'bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default'
-                              }`}
-                            >
-                              <div className="relative w-8 h-5 rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
-                                {ft ? (
-                                  <>
-                                    <VideoThumbnailPreview footage={ft} size="xs" />
-                                    <div className="absolute inset-0 bg-black/15 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
-                                      <Play className="w-2.5 h-2.5 text-white drop-shadow-xs opacity-75 group-hover/thumb:opacity-100" />
-                                    </div>
-                                  </>
-                                ) : (
-                                  <Film className="w-3 h-3 text-slate-400" />
-                                )}
-                                <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
-                                  #{slot.rank}
-                                </span>
-                              </div>
-
-                              <span className="text-[10px] font-mono font-bold text-indigo-700 tabular-nums leading-tight">
-                                {slot.footageId || '—'}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
                     </div>
+                  </div>
+
+                  {/* 5-Rank Responsive Footage Grid (#5 -> #1) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-0.5">
+                    {sortEpisodeRankingsDesc(ep.rankings).map((slot) => {
+                      const ft = slot.footageId
+                        ? computedFootageMap[slot.footageId]
+                        : null;
+                      return (
+                        <div
+                          key={slot.rank}
+                          onClick={(e) => {
+                            if (ft) {
+                              e.stopPropagation();
+                              setPreviewFootageId(ft.id);
+                            }
+                          }}
+                          title={
+                            ft
+                              ? `อันดับ #${slot.rank}: ${ft.id} — ${ft.title} (คลิกดูวิดีโอ)`
+                              : `อันดับ #${slot.rank}: ${slot.footageId || 'ว่าง'}`
+                          }
+                          className={`group/thumb min-w-0 flex flex-row sm:flex-col items-center sm:items-stretch gap-1.5 sm:gap-1 p-1 rounded-lg border transition-colors ${
+                            ft
+                              ? 'bg-white/75 hover:bg-indigo-50/75 border-indigo-100/80 hover:border-indigo-300/80 cursor-pointer shadow-2xs'
+                              : 'bg-slate-50/70 border-slate-200/70 text-slate-400 cursor-default'
+                          }`}
+                        >
+                          <div className="relative w-10 h-6 sm:w-full sm:h-auto sm:aspect-video rounded overflow-hidden bg-slate-900/10 shrink-0 border border-black/5 flex items-center justify-center">
+                            {ft ? (
+                              <>
+                                <VideoThumbnailPreview footage={ft} size="xs" />
+                                <div className="absolute inset-0 bg-black/15 group-hover/thumb:bg-black/0 transition-colors flex items-center justify-center pointer-events-none">
+                                  <Play className="w-2.5 h-2.5 text-white drop-shadow-xs opacity-75 group-hover/thumb:opacity-100" />
+                                </div>
+                              </>
+                            ) : (
+                              <Film className="w-3 h-3 text-slate-400" />
+                            )}
+                            <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-white font-mono font-black text-[8px] leading-none pointer-events-none tabular-nums">
+                              #{slot.rank}
+                            </span>
+                          </div>
+
+                          <span className="min-w-0 truncate text-[10px] font-mono font-bold text-indigo-700 tabular-nums leading-tight sm:text-center">
+                            {slot.footageId || '—'}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -495,33 +503,33 @@ export const EpisodeCardGrid: React.FC<EpisodeCardGridProps> = ({
                     )}
                   </div>
 
-                  {/* Zone 3: Pinned Single-Row Action Footer (Always 1 Line) */}
+                  {/* Zone 3: Pinned Single-Row Action Footer (Compact on mobile, Always 1 Line) */}
                   <div
-                    className={`pt-2.5 border-t flex items-center justify-between gap-2 flex-nowrap ${
+                    className={`pt-2 sm:pt-2.5 border-t flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap ${
                       isCompleteGreenCard
                         ? 'border-emerald-200/80'
                         : 'border-indigo-100/70'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums whitespace-nowrap min-w-0">
-                      <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
-                        <Sparkles className="w-3 h-3 text-sky-600 shrink-0" />
+                    <div className="mobile-compact-count flex items-center gap-1 sm:gap-1.5 text-[11px] font-mono tabular-nums whitespace-nowrap min-w-0 overflow-hidden">
+                      <span className="inline-flex items-center gap-0.5 sm:gap-1 text-sky-700 font-bold shrink-0">
+                        <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-sky-600 shrink-0" />
                         <span>ใหม่ {mix.newCount}</span>
                       </span>
-                      <span className="text-slate-300" aria-hidden="true">
+                      <span className="text-slate-300 shrink-0" aria-hidden="true">
                         ·
                       </span>
-                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <span className="inline-flex items-center gap-0.5 sm:gap-1 text-emerald-700 font-bold truncate">
+                        <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
                         <span>วนใช้ {mix.recycledCount}</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <EpisodePublishToggleButton episode={ep} variant="card" />
                       <EpisodeShareLinkButton episode={ep} variant="card" />
                       <EpisodeZipActionButton episode={ep} variant="card" />
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 transition-colors shrink-0" />
+                      <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-indigo-700 transition-colors shrink-0" />
                     </div>
                   </div>
                 </div>

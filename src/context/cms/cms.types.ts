@@ -342,7 +342,7 @@ export interface CMSContextType {
   ) => Promise<DuplicateTagMergeResult['stats']>;
   updateSettings: (updates: Partial<SystemSettings>) => void;
 
-  // Actions: Flow A (1-to-1 Direct Footage)
+  // Actions: Flow A (1-to-1 Direct Footage — atomic server-allocated FT ID)
   addDirectFootage: (payload: {
     title: string;
     originalUrl: string;
@@ -352,9 +352,9 @@ export interface CMSContextType {
     punchlineNote?: string;
     mascotNotes: string;
     durationSec?: number;
-  }) => Footage;
+  }) => Promise<Footage>;
 
-  // Actions: Flow B (1-to-N Source Splitter)
+  // Actions: Flow B (1-to-N Source Splitter — atomic server-allocated FT IDs)
   createSourceWithSplitFootage: (
     sourcePayload: {
       title: string;
@@ -367,13 +367,13 @@ export interface CMSContextType {
       notes: string;
     },
     clips: SplitClipDraft[]
-  ) => { source: RawSource; createdFootage: Footage[] };
+  ) => Promise<{ source: RawSource; createdFootage: Footage[] }>;
 
   appendSplitFootageToSource: (
     sourceId: string,
     clips: SplitClipDraft[],
     options?: VersionGuardSaveOptions
-  ) => Footage[];
+  ) => Promise<Footage[]>;
   updateSource: (
     id: string,
     updates: Partial<RawSource>,
@@ -394,7 +394,7 @@ export interface CMSContextType {
       };
       clips: SplitClipDraft[];
     }>
-  ) => { createdSources: RawSource[]; createdFootage: Footage[] };
+  ) => Promise<{ createdSources: RawSource[]; createdFootage: Footage[] }>;
 
   // Actions: Footage Update/Delete & Batch Operations
   updateFootage: (
@@ -402,6 +402,19 @@ export interface CMSContextType {
     updates: Partial<Footage>,
     options?: VersionGuardSaveOptions
   ) => Promise<{ ok: boolean; isConflict?: boolean; version?: number; error?: string }>;
+  applyFootageCreatorOverride: (
+    footageId: string,
+    patch: {
+      version: number;
+      updatedAt: string;
+      updatedByName?: string | null;
+      updatedByEmail?: string | null;
+      createdByUserId?: string | null;
+      createdByName: string;
+      createdByEmail: string;
+      createdByAvatarUrl?: string | null;
+    }
+  ) => void;
   deleteFootage: (id: string) => void;
   batchAddDirectFootage: (
     items: Array<{

@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Eye, Package } from 'lucide-react';
 import { Episode } from '../../../types/episode.types';
+import { sortEpisodeRankingsDesc } from '../../../utils/episodeValidator';
 import { PaginationBar } from '../../ui/PaginationBar';
 
 export interface PipelinePublishedColumnProps {
@@ -60,13 +61,13 @@ export const PipelinePublishedColumn: React.FC<PipelinePublishedColumnProps> = (
               {ep.title}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1">
-              {ep.rankings.map((r) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+              {sortEpisodeRankingsDesc(ep.rankings).map((r) => (
                 <span
                   key={r.rank}
-                  className="px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 rounded text-slate-700"
+                  className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-slate-100 rounded text-slate-700 truncate text-center"
                 >
-                  #{r.rank} {r.footageId}
+                  #{r.rank} {r.footageId || '—'}
                 </span>
               ))}
             </div>

@@ -16,6 +16,8 @@ export interface VersionedEntityMeta {
 export interface VersionGuardSaveOptions {
   expectedVersion?: number | null;
   forceOverwrite?: boolean;
+  /** When true, rejects the write if the entity ID already exists instead of overwriting it. */
+  requireNew?: boolean;
 }
 
 export interface VersionGuardCommitMeta {
@@ -36,6 +38,7 @@ export interface CmsConflictPayload<T extends GuardedEntityRecord = GuardedEntit
   serverRecord: T;
   localRecord: T;
   sourceLabel?: string;
+  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS';
 }
 
 export class CmsVersionConflictError<
@@ -47,9 +50,11 @@ export class CmsVersionConflictError<
   constructor(conflict: CmsConflictPayload<T>) {
     const editorLabel =
       conflict.serverUpdatedByName || conflict.serverUpdatedByEmail || 'เพื่อนร่วมทีม';
-    super(
-      `${conflict.entityId} ถูกบันทึกเวอร์ชันใหม่กว่า (v.${conflict.serverVersion}) โดย ${editorLabel}`
-    );
+    const message =
+      conflict.reason === 'ID_ALREADY_EXISTS'
+        ? `รหัส ${conflict.entityId} มีอยู่ในระบบแล้ว (สร้างโดย ${editorLabel}) กรุณาลองบันทึกใหม่อีกครั้งเพื่อรับรหัสไม่ซ้ำ`
+        : `${conflict.entityId} ถูกบันทึกเวอร์ชันใหม่กว่า (v.${conflict.serverVersion}) โดย ${editorLabel}`;
+    super(message);
     this.name = 'CmsVersionConflictError';
     this.conflict = conflict;
   }

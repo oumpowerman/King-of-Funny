@@ -17,6 +17,7 @@ const ENTITY_KIND_TO_TABLE: Record<GuardedEntityKind, string> = {
 
 interface VersionGuardRpcResponse {
   conflict?: boolean;
+  reason?: 'VERSION_MISMATCH' | 'ID_ALREADY_EXISTS';
   version?: number;
   updated_at?: string;
   updated_by_name?: string | null;
@@ -69,19 +70,38 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
       ? entityRecord.version
       : null;
   const forceOverwrite = Boolean(options?.forceOverwrite);
+  const requireNew = Boolean(options?.requireNew);
 
   const sanitizedPayload = sanitizeForFirestore({
     ...entityRecord,
   }) as Record<string, unknown>;
 
   if (!cachedRpcUnavailable) {
-    const { data, error } = await client.rpc('upsert_cms_entity_with_version_guard', {
+    const baseArgs = {
       p_table_name: tableName,
       p_entity_id: entityId,
       p_payload: sanitizedPayload,
       p_expected_version: expectedVersion,
       p_force_overwrite: forceOverwrite,
-    });
+    };
+
+    let { data, error } = await client.rpc(
+      'upsert_cms_entity_with_version_guard',
+      {
+        ...baseArgs,
+        p_require_new: requireNew,
+      }
+    );
+
+    // Backward compatibility if DB still has the 5-arg function before migration 20261224 runs
+    if (error && isRpcMissingError(error) && !requireNew) {
+      const legacyAttempt = await client.rpc(
+        'upsert_cms_entity_with_version_guard',
+        baseArgs
+      );
+      data = legacyAttempt.data;
+      error = legacyAttempt.error;
+    }
 
     if (!error && data && typeof data === 'object') {
       const res = data as VersionGuardRpcResponse;
@@ -104,6 +124,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
           serverUpdatedByName: res.server_updated_by_name ?? serverRecord.updatedByName ?? null,
           serverUpdatedByEmail:
             res.server_updated_by_email ?? serverRecord.updatedByEmail ?? null,
+          reason: res.reason ?? (requireNew ? 'ID_ALREADY_EXISTS' : 'VERSION_MISMATCH'),
           serverRecord: {
             ...serverRecord,
             version: serverVersion,
@@ -141,7 +162,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
   // Graceful fallback when SQL migration hasn't been executed yet:
   // Read current row & compare version / updatedAt before upserting.
   const existing = await fetchCmsSingleRow<T>(tableName, entityId).catch(() => null);
-  if (existing && !forceOverwrite) {
+  if (existing && (requireNew || !forceOverwrite)) {
     const existingVersion =
       typeof existing.version === 'number' && existing.version >= 1 ? existing.version : 1;
     const localUpdatedAt = entityRecord.updatedAt || '';
@@ -155,7 +176,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
       Boolean(serverUpdatedAt) &&
       serverUpdatedAt > localUpdatedAt;
 
-    if (versionMismatch || timestampNewerOnServer) {
+    if (requireNew || versionMismatch || timestampNewerOnServer) {
       throw new CmsVersionConflictError<T>({
         entityKind,
         entityId,
@@ -164,6 +185,7 @@ export async function upsertCmsEntityWithVersionGuard<T extends GuardedEntityRec
         serverUpdatedAt: serverUpdatedAt || new Date().toISOString(),
         serverUpdatedByName: existing.updatedByName ?? null,
         serverUpdatedByEmail: existing.updatedByEmail ?? null,
+        reason: requireNew ? 'ID_ALREADY_EXISTS' : 'VERSION_MISMATCH',
         serverRecord: {
           ...existing,
           version: existingVersion,

@@ -1,107 +1,246 @@
-import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { AlertTriangle, AlertOctagon, Calendar, X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
+  Calendar,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { EpisodeSimilarityMatch } from '../../../utils/collisionDetector';
 
 interface DuplicateEpisodeConfirmModalProps {
   isOpen: boolean;
   topSimilarityMatch: EpisodeSimilarityMatch | null;
+  similarityMatches?: EpisodeSimilarityMatch[];
+  zIndexClass?: string;
+  confirmLabel?: string;
+  actionHint?: string;
   onClose: () => void;
   onConfirmSave: () => void;
 }
 
 export const DuplicateEpisodeConfirmModal: React.FC<
   DuplicateEpisodeConfirmModalProps
-> = ({ isOpen, topSimilarityMatch, onClose, onConfirmSave }) => {
+> = ({
+  isOpen,
+  topSimilarityMatch,
+  similarityMatches,
+  zIndexClass = 'z-50',
+  confirmLabel = 'ยืนยันบันทึกตอนนี้',
+  actionHint = 'คุณต้องการยืนยันบันทึกตอนนี้ต่อ หรือย้อนกลับไปเปลี่ยนฟุตเทจบางอันดับ?',
+  onClose,
+  onConfirmSave,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onClose]);
+
+  const isExact100 = topSimilarityMatch?.severity === 'EXACT_DUPLICATE_100';
+  const isReordered100 =
+    topSimilarityMatch?.severity === 'REORDERED_DUPLICATE_100';
+
+  const otherCriticalMatches = (similarityMatches || []).filter(
+    (m, idx) => idx > 0 && m.similarityPercentage >= 60
+  );
+
+  const sortedComparisons = topSimilarityMatch
+    ? [...topSimilarityMatch.rankComparisons].sort(
+        (a, b) => b.currentRank - a.currentRank
+      )
+    : [];
+
   return (
     <AnimatePresence>
       {isOpen && topSimilarityMatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-md">
+        <div
+          className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-md`}
+        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            initial={
+              prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }
+            }
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            className="w-full max-w-lg ios-glass-modal rounded-3xl border border-white/90 overflow-hidden"
+            exit={
+              prefersReducedMotion
+                ? undefined
+                : { opacity: 0, scale: 0.96, y: 10 }
+            }
+            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="duplicate-ep-confirm-title"
+            className="w-full max-w-xl ios-glass-modal rounded-3xl border border-white/90 overflow-hidden max-h-[90dvh] flex flex-col"
           >
             {/* Modal Header */}
             <div
-              className={`p-5 flex items-start gap-4 border-b ${
-                topSimilarityMatch.severity === 'EXACT_DUPLICATE_100'
-                  ? 'bg-rose-50/80 border-rose-200/80 text-rose-950'
-                  : 'bg-amber-50/80 border-amber-200/80 text-amber-950'
+              className={`p-4 sm:p-5 flex items-start gap-3.5 border-b shrink-0 ${
+                isExact100
+                  ? 'bg-rose-50/90 border-rose-200/80 text-rose-950'
+                  : 'bg-amber-50/90 border-amber-200/80 text-amber-950'
               }`}
             >
               <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${
-                  topSimilarityMatch.severity === 'EXACT_DUPLICATE_100'
-                    ? 'bg-rose-500 text-white shadow-sm'
-                    : 'bg-amber-500 text-white shadow-sm'
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                  isExact100
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-amber-500 text-white'
                 }`}
               >
-                {topSimilarityMatch.severity === 'EXACT_DUPLICATE_100' ? (
-                  <AlertOctagon className="w-6 h-6 text-white" />
+                {isExact100 ? (
+                  <AlertOctagon className="w-5 h-5 text-white" />
+                ) : isReordered100 ? (
+                  <AlertTriangle className="w-5 h-5 text-white" />
                 ) : (
-                  <AlertTriangle className="w-6 h-6 text-white" />
+                  <AlertCircle className="w-5 h-5 text-white" />
                 )}
               </div>
+
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-extrabold tracking-tight">
-                  {topSimilarityMatch.severity === 'EXACT_DUPLICATE_100'
+                <h3
+                  id="duplicate-ep-confirm-title"
+                  className="text-base font-extrabold tracking-tight"
+                >
+                  {isExact100
                     ? 'ตรวจพบเนื้อหาและอันดับซ้ำ 100% เป๊ะ!'
-                    : 'ตรวจพบฟุตเทจชุดเดิมซ้ำ 100% (สลับอันดับ)!'}
+                    : isReordered100
+                    ? 'ตรวจพบฟุตเทจชุดเดิมซ้ำ 100% (สลับอันดับ)'
+                    : `ตรวจพบฟุตเทจซ้ำกับตอนเดิม ${topSimilarityMatch.sharedCount}/5 คลิป (${topSimilarityMatch.similarityPercentage}%)`}
                 </h3>
                 <p className="text-xs mt-1 leading-relaxed opacity-90">
-                  {topSimilarityMatch.severity === 'EXACT_DUPLICATE_100'
-                    ? 'ทั้ง 5 ฟุตเทจและลำดับอันดับ 1–5 ตรงกับตอนที่เคยออกอากาศไปแล้วทุกประการ'
-                    : 'ฟุตเทจทั้ง 5 ชิ้นเหมือนกับตอนเดิมครบถ้วน 100% เพียงแต่มีการสลับตำแหน่งอันดับ'}
+                  {isExact100
+                    ? 'ทั้ง 5 ฟุตเทจและลำดับอันดับ 1–5 ตรงกับตอนเดิมในคลังทุกประการ'
+                    : isReordered100
+                    ? 'ฟุตเทจทั้ง 5 ชิ้นตรงกับตอนเดิมครบ 100% เพียงสลับตำแหน่งอันดับ'
+                    : `มีฟุตเทจ ${topSimilarityMatch.sharedCount} จาก 5 อันดับตรงกับตอนเดิมที่บันทึกไว้ในคลังแล้ว`}
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl bg-white/75 hover:bg-white text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                aria-label="ปิดหน้าต่างยืนยัน"
+                title="ปิด"
+                className="p-1.5 rounded-xl bg-white/80 hover:bg-white text-slate-400 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 space-y-4">
-              <div className="bg-white/75 border border-indigo-100/85 rounded-2xl p-3.5 space-y-1.5 text-xs">
+            <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto min-h-0">
+              <div className="bg-white/85 border border-slate-200/80 rounded-2xl p-3.5 space-y-1.5 text-xs">
                 <div className="text-slate-500 font-semibold">
-                  ตอนเดิมในระบบที่ตรวจพบความซ้ำ:
+                  ตอนเดิมในคลังที่ซ้ำสูงสุด
                 </div>
-                <div className="font-bold text-slate-900 text-sm">
-                  {topSimilarityMatch.matchedEpisode.id}: &ldquo;
-                  {topSimilarityMatch.matchedEpisode.title}&rdquo;
+                <div className="font-bold text-slate-900 text-sm truncate">
+                  <span className="font-mono">{topSimilarityMatch.matchedEpisode.id}</span>
+                  {' · '}
+                  {topSimilarityMatch.matchedEpisode.title}
                 </div>
-                <div className="text-slate-600 flex items-center gap-2 text-[11px]">
+                <div className="text-slate-600 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>วันที่ออกอากาศ: {topSimilarityMatch.matchedEpisode.publishDate}</span>
+                    <span>{topSimilarityMatch.matchedEpisode.publishDate}</span>
                   </span>
-                  <span>•</span>
-                  <span className="font-mono font-bold text-rose-600 tabular-nums">
-                    ความคล้าย {topSimilarityMatch.similarityPercentage}%
+                  <span>·</span>
+                  <span
+                    className={`font-bold ${
+                      isExact100 ? 'text-rose-600' : 'text-amber-700'
+                    }`}
+                  >
+                    ซ้ำ {topSimilarityMatch.sharedCount}/5 คลิป (
+                    {topSimilarityMatch.similarityPercentage}%)
                   </span>
                 </div>
+
+                {otherCriticalMatches.length > 0 && (
+                  <div className="pt-1 text-[11px] text-slate-600 font-mono tabular-nums">
+                    และชนกับตอนอื่นอีก {otherCriticalMatches.length} ตอน:{' '}
+                    {otherCriticalMatches
+                      .slice(0, 3)
+                      .map(
+                        (m) =>
+                          `${m.matchedEpisode.id} (${m.sharedCount}/5 · ${m.similarityPercentage}%)`
+                      )
+                      .join(', ')}
+                  </div>
+                )}
               </div>
 
-              <div className="text-xs text-slate-600 leading-relaxed">
-                คุณต้องการยืนยันที่จะบันทึกตอนนี้เพื่อใช้เป็น{' '}
-                <span className="font-bold text-slate-900">
-                  ตอนรีรัน / เวอร์ชันพิเศษ
-                </span>{' '}
-                หรือต้องการย้อนกลับไปเปลี่ยนฟุตเทจบางอันดับเพื่อเพิ่มความสดใหม่?
-              </div>
+              {/* Compact Rank-by-Rank Comparison (#5 -> #1) */}
+              {sortedComparisons.length > 0 && (
+                <div className="border border-slate-200/80 rounded-2xl overflow-hidden bg-white/85">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="text-[11px] font-bold text-slate-500 bg-slate-50/80 border-b border-slate-200/80">
+                        <th className="py-1.5 px-2.5 w-16">อันดับ</th>
+                        <th className="py-1.5 px-2">ฟุตเทจ</th>
+                        <th className="py-1.5 px-2.5 text-right w-40">
+                          เทียบกับ {topSimilarityMatch.matchedEpisode.id}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/60">
+                      {sortedComparisons.map((row) => (
+                        <tr key={row.currentRank}>
+                          <td className="py-1.5 px-2.5 font-mono font-bold text-slate-800 tabular-nums">
+                            #{row.currentRank}
+                          </td>
+                          <td className="py-1.5 px-2 text-slate-800 truncate max-w-[230px]">
+                            <span className="font-mono text-slate-500 mr-1.5">
+                              {row.footageId}
+                            </span>
+                            <span className="font-medium">{row.footageTitle}</span>
+                          </td>
+                          <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
+                            {row.status === 'EXACT_RANK' && (
+                              <span className="font-semibold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums">
+                                อันดับ #{row.matchedRankInOriginal} เดิม
+                              </span>
+                            )}
+                            {row.status === 'SWAPPED_RANK' && (
+                              <span className="font-semibold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums">
+                                ย้ายจาก #{row.matchedRankInOriginal} เดิม
+                              </span>
+                            )}
+                            {row.status === 'NEW_CLIP' && (
+                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
+                                <Sparkles className="w-3 h-3 text-emerald-600" />
+                                <span>ไม่ซ้ำ</span>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {actionHint}
+              </p>
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="p-4 bg-white/65 border-t border-indigo-100/75 flex items-center justify-end gap-2.5">
+            <div className="p-4 bg-white/75 border-t border-slate-200/75 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white/85 hover:bg-white border border-indigo-100/90 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors cursor-pointer"
               >
                 ย้อนกลับไปแก้ไขคลิป
               </button>
@@ -109,13 +248,13 @@ export const DuplicateEpisodeConfirmModal: React.FC<
               <button
                 type="button"
                 onClick={onConfirmSave}
-                className={`px-4 py-2 text-xs font-extrabold text-white rounded-xl transition-colors shadow-sm cursor-pointer ${
-                  topSimilarityMatch.severity === 'EXACT_DUPLICATE_100'
-                    ? 'bg-rose-500 hover:bg-rose-600'
-                    : 'bg-amber-500 hover:bg-amber-600'
+                className={`px-4 py-2 text-xs font-extrabold text-white rounded-xl transition-colors cursor-pointer ${
+                  isExact100
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
                 }`}
               >
-                ฉันรับทราบ ยืนยันบันทึกตอนนี้
+                {confirmLabel}
               </button>
             </div>
           </motion.div>

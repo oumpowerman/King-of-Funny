@@ -11,6 +11,7 @@ import {
   Copy,
   ArrowLeft,
   HardDrive,
+  Loader2,
 } from 'lucide-react';
 import { SplitClipDraft } from '../../../context/CMSContext';
 import { generateStandardFileName } from '../../../utils/fileNameGenerator';
@@ -19,6 +20,7 @@ interface SourceStepClipsProps {
   clips: SplitClipDraft[];
   baseFootageIdNumber: number;
   initialShotOffset: number;
+  isSaving?: boolean;
   onAddClip: () => void;
   onRemoveClip: (index: number) => void;
   onUpdateClip: (index: number, updates: Partial<SplitClipDraft>) => void;
@@ -30,6 +32,7 @@ export const SourceStepClips: React.FC<SourceStepClipsProps> = ({
   clips,
   baseFootageIdNumber,
   initialShotOffset,
+  isSaving = false,
   onAddClip,
   onRemoveClip,
   onUpdateClip,
@@ -87,8 +90,11 @@ export const SourceStepClips: React.FC<SourceStepClipsProps> = ({
                 {/* Header row: Order, FT ID, Standard Filename, Remove */}
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-indigo-100/80">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-mono tabular-nums font-bold text-xs shrink-0 border border-indigo-200/90">
-                      #{shotOrderNum} · {previewFtId}
+                    <span
+                      title="รหัส FT จริงจะออกอัตโนมัติจากฐานข้อมูลกลางตอนบันทึก"
+                      className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-mono tabular-nums font-bold text-xs shrink-0 border border-indigo-200/90"
+                    >
+                      #{shotOrderNum} · ~{previewFtId}
                     </span>
 
                     <button
@@ -210,19 +216,28 @@ export const SourceStepClips: React.FC<SourceStepClipsProps> = ({
 
           <motion.button
             type="button"
-            disabled={validClipsCount === 0}
+            disabled={validClipsCount === 0 || isSaving}
             onClick={onSubmit}
-            whileHover={validClipsCount > 0 ? { scale: 1.01 } : undefined}
-            whileTap={validClipsCount > 0 ? { scale: 0.98 } : undefined}
+            whileHover={validClipsCount > 0 && !isSaving ? { scale: 1.01 } : undefined}
+            whileTap={validClipsCount > 0 && !isSaving ? { scale: 0.98 } : undefined}
             className={`inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold rounded-xl shadow-xs cursor-pointer ${
-              validClipsCount > 0
+              validClipsCount > 0 && !isSaving
                 ? 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
           >
-            <Scissors className="w-4 h-4" />
-            <span>บันทึกการหั่น ({validClipsCount} ช็อต)</span>
-            <Check className="w-3.5 h-3.5" />
+            {isSaving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>กำลังออกรหัสและบันทึก...</span>
+              </>
+            ) : (
+              <>
+                <Scissors className="w-4 h-4" />
+                <span>บันทึกการหั่น ({validClipsCount} ช็อต)</span>
+                <Check className="w-3.5 h-3.5" />
+              </>
+            )}
           </motion.button>
         </div>
       </div>
