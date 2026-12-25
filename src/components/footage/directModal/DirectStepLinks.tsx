@@ -13,6 +13,7 @@ import {
 } from '../../../utils/platformDetector';
 import { PlatformIcon } from './PlatformIcons';
 import { DuplicateMatch } from '../../../utils/duplicateDetector';
+import { SimilarFootageResult } from '../../../utils/footageSimilarityIndex';
 import { DuplicateWarningBanner } from '../DuplicateWarningBanner';
 import { IOSShortcutGuideDrawer } from '../../pwa/IOSShortcutGuideDrawer';
 
@@ -22,7 +23,10 @@ interface DirectStepLinksProps {
   driveFileUrl: string;
   setDriveFileUrl: (url: string) => void;
   duplicateMatch?: DuplicateMatch | null;
+  similarResult?: SimilarFootageResult | null;
   onViewFootage?: (footageId: string) => void;
+  onOpenCompare?: () => void;
+  suppressCompareAction?: boolean;
   onSuggestedTitle?: (suggestedTitle: string) => void;
 }
 
@@ -32,7 +36,10 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
   driveFileUrl,
   setDriveFileUrl,
   duplicateMatch,
+  similarResult,
   onViewFootage,
+  onOpenCompare,
+  suppressCompareAction = false,
   onSuggestedTitle,
 }) => {
   const originalInputRef = useRef<HTMLInputElement>(null);
@@ -277,10 +284,18 @@ export const DirectStepLinks: React.FC<DirectStepLinksProps> = ({
       </div>
 
       {/* Duplicate Footage Warning Banner */}
-      <DuplicateWarningBanner match={duplicateMatch || null} onViewFootage={onViewFootage} />
+      <DuplicateWarningBanner
+        match={duplicateMatch || null}
+        similarResult={similarResult || null}
+        onViewFootage={onViewFootage}
+        onOpenCompare={onOpenCompare}
+        suppressActions={suppressCompareAction}
+      />
 
-      {/* Collapsible iOS Shortcuts Share Sheet Setup Guide */}
-      <IOSShortcutGuideDrawer compact />
+      {/* Mobile-only iOS Shortcuts Guide (on Desktop, moved to compact header Smartphone icon) */}
+      <div className="sm:hidden">
+        <IOSShortcutGuideDrawer compact />
+      </div>
     </div>
   );
 };

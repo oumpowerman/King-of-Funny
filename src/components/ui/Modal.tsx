@@ -10,6 +10,7 @@ interface ModalProps {
   headerRight?: React.ReactNode;
   maxWidthClass?: string;
   heightClass?: string;
+  fitWidthOnDesktop?: boolean;
   bodyClassName?: string;
   headerContent?: React.ReactNode;
   closeOnEsc?: boolean;
@@ -27,6 +28,7 @@ export const Modal: React.FC<ModalProps> = ({
   headerRight,
   maxWidthClass = 'max-w-3xl',
   heightClass,
+  fitWidthOnDesktop = false,
   bodyClassName = 'p-3 sm:p-4 bg-white/55',
   headerContent,
   closeOnEsc = true,
@@ -44,6 +46,7 @@ export const Modal: React.FC<ModalProps> = ({
       headerRight={headerRight}
       maxWidthClass={maxWidthClass}
       heightClass={heightClass}
+      fitWidthOnDesktop={fitWidthOnDesktop}
       headerContent={headerContent}
       closeOnEsc={closeOnEsc}
       zIndexClass={zIndexClass}

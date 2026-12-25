@@ -38,6 +38,7 @@ interface CascadeCategorySelectorProps {
   helperText?: string;
   allowMultipleSubcategories?: boolean;
   hideHeaderAndTray?: boolean;
+  embedded?: boolean;
 }
 
 export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = ({
@@ -46,6 +47,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
   label = 'ระบบติดป้ายแท็ก 3 ชั้นอิสระ (3-Tier Faceted Tagging)',
   helperText = 'เลือกผสมแท็กได้อย่างอิสระจากทั้ง 3 คอลัมน์ (Tier 1 หมวดกว้าง + Tier 2 บริบท/สไตล์ + Tier 3 บุคคล/รายการ)',
   hideHeaderAndTray = false,
+  embedded = false,
 }) => {
   const {
     tags,
@@ -206,27 +208,28 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
         key={`picker-tier-${tier}`}
         className="flex flex-col rounded-2xl border border-indigo-100/90 bg-white overflow-hidden shadow-2xs"
       >
-        {/* Tier Column Header */}
+        {/* Tier Column Header (Zero collision between Tier badge, title, and + Create button) */}
         <div
-          className={`px-3 py-2 border-b ${theme.headerBorder} ${theme.headerBg} flex items-center justify-between gap-1.5`}
+          className={`px-2.5 py-2 border-b ${theme.headerBorder} ${theme.headerBg} flex items-center justify-between gap-2 min-w-0`}
         >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold whitespace-nowrap shrink-0 ${theme.badgeBg} ${theme.badgeTextCls}`}
-              >
-                <span className="md:hidden">T{tier}</span>
-                <span className="hidden md:inline">{theme.badgeText}</span>
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold whitespace-nowrap shrink-0 ${theme.badgeBg} ${theme.badgeTextCls}`}
+              title={theme.badgeText}
+            >
+              T{tier}
+            </span>
+            <span
+              className={`text-xs font-extrabold ${theme.accentText} truncate min-w-0`}
+              title={theme.title}
+            >
+              {theme.title}
+            </span>
+            {selectedInThisTier > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                {selectedInThisTier}
               </span>
-              <span className={`text-xs font-extrabold ${theme.accentText} truncate min-w-0`}>
-                {theme.title}
-              </span>
-              {selectedInThisTier > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  เลือก {selectedInThisTier}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
           <button
@@ -237,10 +240,12 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                 subCategoryOptions[0] || DEFAULT_UNCLASSIFIED_SUBCATEGORY
               )
             }
-            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-indigo-50 text-slate-700 border border-indigo-200/80 transition-colors cursor-pointer shrink-0"
+            aria-label={`สร้างแท็กใหม่ใน Tier ${tier}`}
+            title={`สร้างแท็กใหม่ใน ${theme.badgeText}`}
+            className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-indigo-200/80 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <Plus className="w-3 h-3" />
-            <span>สร้างแท็ก</span>
+            <Plus className="w-3 h-3 shrink-0" />
+            <span>สร้าง</span>
           </button>
         </div>
 
@@ -384,7 +389,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                                   key={tag.id}
                                   type="button"
                                   onClick={() => handleToggleTag(tag.id)}
-                                  className={`text-xs px-2.5 py-1 rounded-xl font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                  className={`text-xs px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap max-w-full ${
                                     isSelected
                                       ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-300 shadow-2xs ring-1 ring-indigo-200'
                                       : 'bg-sky-50/40 text-slate-700 border border-indigo-100/90 hover:bg-indigo-50/70 hover:border-indigo-200'
@@ -398,7 +403,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
                                   <span className="text-xs shrink-0">
                                     {getEntityIcon(tag)}
                                   </span>
-                                  <span>#{tag.name}</span>
+                                  <span className="truncate">#{tag.name}</span>
                                 </button>
                               );
                             })}
@@ -417,7 +422,13 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
   };
 
   return (
-    <div className="space-y-3 bg-sky-50/40 p-3 sm:p-4 rounded-2xl border border-indigo-100/90 shadow-2xs">
+    <div
+      className={`@container space-y-3 ${
+        embedded
+          ? ''
+          : 'bg-sky-50/40 p-3 sm:p-4 rounded-2xl border border-indigo-100/90 shadow-2xs'
+      }`}
+    >
       {!hideHeaderAndTray && (
         <>
           {/* Header bar with Studio Settings Link */}
@@ -530,8 +541,8 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
         )}
       </div>
 
-      {/* Mobile Tier Switcher (< lg) */}
-      <div className="grid grid-cols-3 gap-1.5 lg:hidden bg-indigo-50/70 p-1 rounded-xl border border-indigo-100/90">
+      {/* Compact Container Tier Switcher (< 600px container width) */}
+      <div className="grid grid-cols-3 gap-1.5 @[550px]:hidden bg-indigo-50/70 p-1 rounded-xl border border-indigo-100/90">
         {([1, 2, 3] as CategoryTier[]).map((t) => {
           const isActive = mobileActiveTier === t;
           const tConfig = TIER_THEME_CONFIGS[t];
@@ -547,7 +558,7 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
               key={`mob-picker-tab-${t}`}
               type="button"
               onClick={() => setMobileActiveTier(t)}
-              className={`py-1.5 px-2 rounded-lg text-xs font-extrabold transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              className={`py-1.5 px-2 rounded-lg text-xs font-extrabold transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                 isActive
                   ? `${tConfig.badgeBg} ${tConfig.badgeTextCls} shadow-xs`
                   : 'text-slate-600 hover:text-slate-900'
@@ -570,8 +581,8 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
         })}
       </div>
 
-      {/* Mobile: Active Single Tier Column */}
-      <div className="lg:hidden">
+      {/* Compact Container: Active Single Tier Column */}
+      <div className="@[550px]:hidden">
         {mobileActiveTier === 1 &&
           renderTierColumn(1, tier1Groups, tierSubCategories.tier1)}
         {mobileActiveTier === 2 &&
@@ -580,8 +591,8 @@ export const CascadeCategorySelector: React.FC<CascadeCategorySelectorProps> = (
           renderTierColumn(3, tier3Groups, tierSubCategories.tier3)}
       </div>
 
-      {/* Desktop: 3-Column Parallel Faceted Picker (Tier 1 | Tier 2 | Tier 3) */}
-      <div className="hidden lg:grid lg:grid-cols-3 gap-3">
+      {/* Wide Container (>= 600px): 3-Column Parallel Faceted Picker (Tier 1 | Tier 2 | Tier 3) */}
+      <div className="hidden @[550px]:grid @[550px]:grid-cols-3 gap-2.5">
         {renderTierColumn(1, tier1Groups, tierSubCategories.tier1)}
         {renderTierColumn(2, tier2Groups, tierSubCategories.tier2)}
         {renderTierColumn(3, tier3Groups, tierSubCategories.tier3)}

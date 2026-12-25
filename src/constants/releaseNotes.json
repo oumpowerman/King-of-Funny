@@ -1,5 +1,35 @@
 [
   {
+    "id": "2026-12-25-studio-v3.16",
+    "version": "v3.16",
+    "releasedDateThai": "25 ธ.ค. 2569",
+    "headline": "ตารางเปรียบเทียบฟุตเทจซ้ำและคล้ายความเร็วสูง รองรับคลัง 10,000+ คลิป",
+    "summary": "เพิ่มระบบจับซ้ำลิงก์ต้นฉบับทุกแพลตฟอร์มและค้นหาชื่อคลิปใกล้เคียงภาษาไทย/อังกฤษด้วยดัชนี Trigram ความเร็วสูง พร้อมตารางเปรียบเทียบในหน้านำเข้าฟุตเดี่ยวและนำเข้า Google Drive",
+    "items": [
+      {
+        "id": "footage-duplicate-compare-table",
+        "kind": "feature",
+        "title": "ตารางเปรียบเทียบฟุตเทจกับคลัง (เปิดดูได้ทันทีตอนนำเข้า)",
+        "description": "แสดงเปอร์เซ็นต์ความคล้าย ไฮไลต์คำที่ตรงกัน หมวดหมู่ ผู้หาฟุต และประวัติการใช้ใน EP พร้อมตัวกรองแยกกลุ่ม (ซ้ำลิงก์ · คล้ายมาก · หมวดเดียวกัน) และช่องพิมพ์คีย์เวิร์ดเทียบเพิ่ม",
+        "iconKey": "sparkles"
+      },
+      {
+        "id": "drive-batch-row-similarity-check",
+        "kind": "feature",
+        "title": "ตรวจคล้ายรายแถวใน Google Drive Batch Import พร้อมปุ่มข้ามได้ทันที",
+        "description": "ติดป้ายเตือนคลิปที่ชื่อใกล้เคียงในคลังบนตารางผลสแกน Drive พร้อมปุ่มเปิดตารางเทียบและสลับติ๊กข้ามรายการจากหน้าต่างเปรียบเทียบได้ทันที",
+        "iconKey": "wrench"
+      },
+      {
+        "id": "scalable-canonical-trigram-cloud-rpc",
+        "kind": "improvement",
+        "title": "รองรับคลังขนาด 10,000+ คลิปด้วยดัชนี Trigram + Cloud Deep Check",
+        "description": "สกัดรหัสวิดีโอจริงของ YouTube, TikTok, IG, Facebook และ Google Drive อัตโนมัติ พร้อมปุ่มตรวจฐานข้อมูลกลางผ่าน Supabase pg_trgm RPC",
+        "iconKey": "wrench"
+      }
+    ]
+  },
+  {
     "id": "2026-12-24-studio-v3.15",
     "version": "v3.15",
     "releasedDateThai": "24 ธ.ค. 2569",

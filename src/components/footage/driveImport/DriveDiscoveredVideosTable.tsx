@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  GitCompareArrows,
   Inbox,
   Search,
   Sparkles,
@@ -15,8 +16,15 @@ import {
   RecursiveScanResult,
 } from '../../../services/driveScannerService';
 import { hasLeadingRankPrefix } from '../../../utils/fileNameGenerator';
+import { SimilarityLevel } from '../../../utils/footageSimilarityIndex';
 import { ReconciledCategoryResult } from '../../../utils/tagReconciler';
 import { DriveClipIdPrefix } from './driveImport.types';
+
+export interface DriveVideoSimilaritySummary {
+  score: number;
+  level: SimilarityLevel;
+  count: number;
+}
 
 interface DriveDiscoveredVideosTableProps {
   scanResult: RecursiveScanResult;
@@ -35,6 +43,8 @@ interface DriveDiscoveredVideosTableProps {
   hideDuplicates: boolean;
   onToggleHideDuplicates: () => void;
   onSelectOnlyNew: () => void;
+  similarSummaryByVideoId?: Map<string, DriveVideoSimilaritySummary>;
+  onCompareVideo?: (video: DiscoveredDriveVideo) => void;
 }
 
 export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProps> = ({
@@ -54,8 +64,24 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
   hideDuplicates,
   onToggleHideDuplicates,
   onSelectOnlyNew,
+  similarSummaryByVideoId,
+  onCompareVideo,
 }) => {
   const hasDuplicates = scanResult.totalDuplicates > 0;
+
+  let similarNewCount = 0;
+  if (similarSummaryByVideoId) {
+    for (const v of displayedVideos.slice(0, 150)) {
+      if (v.isDuplicate) continue;
+      const summary = similarSummaryByVideoId.get(v.id);
+      if (
+        summary &&
+        (summary.level === 'EXACT_MEDIA' || summary.level === 'HIGH_SIMILARITY')
+      ) {
+        similarNewCount += 1;
+      }
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -83,6 +109,14 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
             </span>
           ) : (
             <span className="text-slate-500">ไม่พบไฟล์ซ้ำ</span>
+          )}
+          {similarNewCount > 0 && (
+            <>
+              <span className="text-slate-300">·</span>
+              <span className="font-mono tabular-nums font-semibold text-amber-700">
+                คล้ายในคลัง {similarNewCount.toLocaleString()}
+              </span>
+            </>
           )}
         </div>
 
@@ -184,12 +218,18 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
               <th className="py-2 px-3 w-36">โฟลเดอร์</th>
               <th className="py-2 px-3 w-44">หมวดหมู่</th>
               <th className="py-2 px-3 w-20 text-right">ความยาว</th>
+              {onCompareVideo && (
+                <th className="py-2 px-2.5 w-14 text-center">เทียบ</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-indigo-50 font-mono text-xs">
             {displayedVideos.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-500 font-sans">
+                <td
+                  colSpan={onCompareVideo ? 7 : 6}
+                  className="py-8 text-center text-slate-500 font-sans"
+                >
                   {hideDuplicates && hasDuplicates
                     ? 'ซ่อนคลิปที่เคยนำเข้าแล้วทั้งหมด ไม่พบคลิปใหม่เพิ่มเติมในมุมมองนี้'
                     : 'ไม่พบคลิปวิดีโอตรงตามเงื่อนไขที่เลือก'}
@@ -199,6 +239,14 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
               displayedVideos.slice(0, 150).map((video, idx) => {
                 const isSelected = selectedVideoIds.has(video.id);
                 const isDuplicate = Boolean(video.isDuplicate);
+                const simSummary = similarSummaryByVideoId?.get(video.id);
+                const hasHighSimilarity =
+                  !isDuplicate &&
+                  Boolean(
+                    simSummary &&
+                      (simSummary.level === 'EXACT_MEDIA' ||
+                        simSummary.level === 'HIGH_SIMILARITY')
+                  );
                 const previewId = `${idPrefix}-${String(
                   computedFootageCount + idx + 1
                 ).padStart(idPrefix === 'CLP' ? 3 : 4, '0')}`;
@@ -245,6 +293,18 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
                           </span>
                         )}
                         <span className="truncate">{video.cleanTitle}</span>
+                        {hasHighSimilarity && simSummary && (
+                          <span
+                            className={`shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded font-mono tabular-nums border ${
+                              simSummary.level === 'EXACT_MEDIA'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                            title={`พบคลิปใกล้เคียง ${simSummary.count} รายการในคลัง (สูงสุด ${simSummary.score}%)`}
+                          >
+                            คล้าย {simSummary.score}%
+                          </span>
+                        )}
                         {hasLeadingRankPrefix(video.name) && (
                           <span
                             className="shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-mono"
@@ -285,6 +345,34 @@ export const DriveDiscoveredVideosTable: React.FC<DriveDiscoveredVideosTableProp
                     <td className="py-1.5 px-3 text-right text-slate-500 font-mono tabular-nums">
                       {video.durationSec}s
                     </td>
+                    {onCompareVideo && (
+                      <td className="py-1.5 px-2 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCompareVideo(video);
+                          }}
+                          aria-label={`เปรียบเทียบคลิป ${video.cleanTitle} กับคลังฟุตเทจ`}
+                          title={
+                            isDuplicate
+                              ? 'เปิดตารางเทียบไฟล์ซ้ำกับคลัง'
+                              : hasHighSimilarity && simSummary
+                              ? `เปิดตารางเทียบ (คล้าย ${simSummary.score}% · ${simSummary.count} รายการ)`
+                              : 'เปิดตารางเทียบกับคลังฟุตเทจ'
+                          }
+                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors cursor-pointer ${
+                            isDuplicate || simSummary?.level === 'EXACT_MEDIA'
+                              ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                              : hasHighSimilarity
+                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-slate-200/90'
+                          }`}
+                        >
+                          <GitCompareArrows className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Clock, Copy, Check, FileText, Quote, X } from 'lucide-react';
 import { DuplicateMatch } from '../../../utils/duplicateDetector';
+import { SimilarFootageResult } from '../../../utils/footageSimilarityIndex';
 import { DuplicateWarningBanner } from '../DuplicateWarningBanner';
 
 interface DirectStepDetailsProps {
@@ -12,7 +13,10 @@ interface DirectStepDetailsProps {
   setDurationSec: (val: number) => void;
   previewFileName: string;
   duplicateMatch?: DuplicateMatch | null;
+  similarResult?: SimilarFootageResult | null;
   onViewFootage?: (footageId: string) => void;
+  onOpenCompare?: () => void;
+  suppressCompareAction?: boolean;
   onNext: () => void;
 }
 
@@ -25,7 +29,10 @@ export const DirectStepDetails: React.FC<DirectStepDetailsProps> = ({
   setDurationSec,
   previewFileName,
   duplicateMatch,
+  similarResult,
   onViewFootage,
+  onOpenCompare,
+  suppressCompareAction = false,
   onNext,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -85,7 +92,13 @@ export const DirectStepDetails: React.FC<DirectStepDetailsProps> = ({
           />
 
           {/* Duplicate Footage Warning Banner */}
-          <DuplicateWarningBanner match={duplicateMatch || null} onViewFootage={onViewFootage} />
+          <DuplicateWarningBanner
+            match={duplicateMatch || null}
+            similarResult={similarResult || null}
+            onViewFootage={onViewFootage}
+            onOpenCompare={onOpenCompare}
+            suppressActions={suppressCompareAction}
+          />
         </div>
 
         {/* Catchphrase / Punchline Input (Optional) */}

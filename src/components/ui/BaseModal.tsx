@@ -22,6 +22,7 @@ export interface BaseModalProps {
   footer?: React.ReactNode;
   maxWidthClass?: string;
   heightClass?: string;
+  fitWidthOnDesktop?: boolean;
   fullScreen?: boolean;
   bodyClassName?: string;
   closeOnBackdropClick?: boolean;
@@ -42,6 +43,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   footer,
   maxWidthClass = 'max-w-4xl',
   heightClass = 'max-h-[90dvh] sm:max-h-[85dvh]',
+  fitWidthOnDesktop = false,
   fullScreen = false,
   bodyClassName = 'p-3.5 sm:p-5 bg-white/55',
   closeOnBackdropClick = true,
@@ -169,7 +171,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
             className={`relative z-10 pointer-events-auto flex flex-col overflow-hidden ios-glass-modal border border-white/90 ${
               fullScreen
                 ? 'w-screen h-dvh rounded-none'
-                : `w-full ${maxWidthClass} ${heightClass} rounded-t-3xl sm:rounded-3xl`
+                : `${fitWidthOnDesktop ? 'w-full lg:w-auto' : 'w-full'} ${maxWidthClass} ${heightClass} rounded-t-3xl sm:rounded-3xl`
             }`}
           >
             {/* Mobile Bottom Sheet Top Drag Pill Indicator */}

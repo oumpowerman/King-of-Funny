@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 
 interface DirectModalTopBarProps {
@@ -21,7 +22,7 @@ export const DirectModalTopBar: React.FC<DirectModalTopBarProps> = ({
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-1 p-1 bg-gradient-to-r from-sky-50/85 via-indigo-50/70 to-pink-50/80 rounded-xl border border-indigo-100/90">
+    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100/80 wood:bg-[#EFE6D8] rounded-xl border border-indigo-100/80 wood:border-[#DFD2C0]">
       {steps.map((s) => {
         const isActive = currentStep === s.num;
         const isPassed = currentStep > s.num;
@@ -33,28 +34,41 @@ export const DirectModalTopBar: React.FC<DirectModalTopBarProps> = ({
             type="button"
             disabled={!canClick}
             onClick={() => canClick && onSelectStep(s.num)}
-            className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap min-w-0 ${
+            className={`relative flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40 ${
               isActive
-                ? 'ios-primary-btn text-white'
+                ? 'text-white'
                 : isPassed
-                ? 'bg-sky-50/95 text-indigo-700 hover:bg-sky-100/80 border border-sky-200/70 cursor-pointer'
+                ? 'text-indigo-700 hover:text-indigo-900 cursor-pointer'
                 : canClick
-                ? 'bg-white/80 text-slate-700 hover:bg-white hover:text-indigo-700 border border-indigo-100/70 cursor-pointer'
+                ? 'text-slate-700 hover:text-indigo-700 cursor-pointer'
                 : 'text-slate-400 cursor-not-allowed'
             }`}
           >
+            {isActive && (
+              <motion.span
+                layoutId="direct-modal-active-step-pill"
+                transition={{
+                  type: 'spring',
+                  stiffness: 420,
+                  damping: 34,
+                  mass: 0.8,
+                }}
+                className="absolute inset-0 rounded-lg ios-primary-btn shadow-xs"
+              />
+            )}
+
             <span
-              className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono tabular-nums font-bold shrink-0 ${
+              className={`relative z-10 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono tabular-nums font-bold shrink-0 ${
                 isActive
                   ? 'bg-white/95 text-indigo-600'
                   : isPassed
                   ? 'bg-indigo-500 text-white'
-                  : 'bg-indigo-100/80 text-indigo-500'
+                  : 'bg-white/90 text-slate-500 border border-slate-200/80'
               }`}
             >
               {isPassed ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : s.num}
             </span>
-            <span className="truncate">{s.label}</span>
+            <span className="relative z-10 truncate">{s.label}</span>
           </button>
         );
       })}

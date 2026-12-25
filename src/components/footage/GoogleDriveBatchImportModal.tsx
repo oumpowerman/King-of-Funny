@@ -1,7 +1,20 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { FolderDown } from 'lucide-react';
+import { useCMS } from '../../context/CMSContext';
+import { DiscoveredDriveVideo } from '../../services/driveScannerService';
+import {
+  buildFootageSimilarityIndex,
+  searchSimilarFootages,
+} from '../../utils/footageSimilarityIndex';
 import { BaseModal } from '../ui/BaseModal';
-import { DriveDiscoveredVideosTable } from './driveImport/DriveDiscoveredVideosTable';
+import {
+  FootageDuplicateCompareModal,
+  IncomingCompareTarget,
+} from './compare/FootageDuplicateCompareModal';
+import {
+  DriveDiscoveredVideosTable,
+  DriveVideoSimilaritySummary,
+} from './driveImport/DriveDiscoveredVideosTable';
 import { DriveImportModalFooter } from './driveImport/DriveImportModalFooter';
 import { DriveImportModeBar } from './driveImport/DriveImportModeBar';
 import { DriveImportSuccessView } from './driveImport/DriveImportSuccessView';
@@ -15,11 +28,88 @@ export type { DriveCategoryStrategy } from './driveImport/driveImport.types';
 
 export const GoogleDriveBatchImportModal: React.FC = () => {
   const driveImport = useGoogleDriveBatchImport();
+  const { computedFootage, tags, setTraceabilityFootageId } = useCMS();
+  const [compareVideoId, setCompareVideoId] = useState<string | null>(null);
+
+  const similarityIndex = useMemo(
+    () => buildFootageSimilarityIndex(computedFootage),
+    [computedFootage]
+  );
+
+  // Precompute lightweight similarity hints only for the visible slice (<= 150 rows)
+  const similarSummaryByVideoId = useMemo(() => {
+    const map = new Map<string, DriveVideoSimilaritySummary>();
+    if (!driveImport.isGoogleDriveBatchModalOpen || !driveImport.scanResult) {
+      return map;
+    }
+
+    for (const video of driveImport.displayedVideos.slice(0, 150)) {
+      const result = searchSimilarFootages(
+        similarityIndex,
+        {
+          title: video.cleanTitle,
+          driveFileUrl: video.webViewLink,
+          durationSec: video.durationSec,
+        },
+        { limit: 5 }
+      );
+      const top = result.candidates[0];
+      if (top) {
+        map.set(video.id, {
+          score: top.score,
+          level: top.level,
+          count: result.candidates.length,
+        });
+      }
+    }
+    return map;
+  }, [
+    driveImport.isGoogleDriveBatchModalOpen,
+    driveImport.scanResult,
+    driveImport.displayedVideos,
+    similarityIndex,
+  ]);
+
+  const compareVideo: DiscoveredDriveVideo | null = useMemo(() => {
+    if (!compareVideoId || !driveImport.scanResult) return null;
+    return (
+      driveImport.scanResult.videos.find((v) => v.id === compareVideoId) ?? null
+    );
+  }, [compareVideoId, driveImport.scanResult]);
+
+  const incomingCompareTarget = useMemo<IncomingCompareTarget | null>(() => {
+    if (!compareVideo) return null;
+    const folderName =
+      compareVideo.parentFolderName || driveImport.scanResult?.rootFolderName || '';
+    const reconciled = driveImport.folderCategoryMap.get(folderName);
+    const targetTags =
+      reconciled && !reconciled.isNew && reconciled.tagId
+        ? [reconciled.tagId]
+        : [];
+    return {
+      title: compareVideo.cleanTitle,
+      driveFileUrl: compareVideo.webViewLink,
+      durationSec: compareVideo.durationSec,
+      tags: targetTags,
+      sourceLabel: `Google Drive · ${folderName || 'โฟลเดอร์หลัก'}`,
+      isSelectedForImport: driveImport.selectedVideoIds.has(compareVideo.id),
+    };
+  }, [
+    compareVideo,
+    driveImport.scanResult?.rootFolderName,
+    driveImport.folderCategoryMap,
+    driveImport.selectedVideoIds,
+  ]);
+
+  const handleCloseModal = () => {
+    setCompareVideoId(null);
+    driveImport.handleClose();
+  };
 
   return (
     <BaseModal
       isOpen={driveImport.isGoogleDriveBatchModalOpen}
-      onClose={driveImport.handleClose}
+      onClose={handleCloseModal}
       closeOnBackdropClick={!driveImport.isImporting}
       closeOnEsc={!driveImport.isImporting}
       maxWidthClass="max-w-[96vw] xl:max-w-[1580px]"
@@ -161,6 +251,8 @@ export const GoogleDriveBatchImportModal: React.FC = () => {
                       driveImport.handleToggleHideDuplicates
                     }
                     onSelectOnlyNew={driveImport.handleSelectOnlyNew}
+                    similarSummaryByVideoId={similarSummaryByVideoId}
+                    onCompareVideo={(video) => setCompareVideoId(video.id)}
                   />
                 </div>
               )}
@@ -180,6 +272,21 @@ export const GoogleDriveBatchImportModal: React.FC = () => {
           )}
         </>
       )}
+
+      <FootageDuplicateCompareModal
+        isOpen={Boolean(compareVideo)}
+        onClose={() => setCompareVideoId(null)}
+        incoming={incomingCompareTarget}
+        similarityIndex={similarityIndex}
+        allFootage={computedFootage}
+        tags={tags}
+        onViewFootage={setTraceabilityFootageId}
+        onToggleBatchSelection={
+          compareVideo
+            ? () => driveImport.handleToggleOne(compareVideo.id)
+            : undefined
+        }
+      />
     </BaseModal>
   );
 };

@@ -8,6 +8,7 @@ interface TagSelectorInputProps {
   helperText?: string;
   allowMultipleSubcategories?: boolean;
   hideHeaderAndTray?: boolean;
+  embedded?: boolean;
 }
 
 export const TagSelectorInput: React.FC<TagSelectorInputProps> = ({
@@ -17,6 +18,7 @@ export const TagSelectorInput: React.FC<TagSelectorInputProps> = ({
   helperText = 'เลือกหมวดหลักก่อน แล้วเลือกบุคคลหรือหมวดย่อยที่ปรากฏในคลิป',
   allowMultipleSubcategories = true,
   hideHeaderAndTray = false,
+  embedded = false,
 }) => {
   return (
     <CascadeCategorySelector
@@ -26,6 +28,7 @@ export const TagSelectorInput: React.FC<TagSelectorInputProps> = ({
       helperText={helperText}
       allowMultipleSubcategories={allowMultipleSubcategories}
       hideHeaderAndTray={hideHeaderAndTray}
+      embedded={embedded}
     />
   );
 };
